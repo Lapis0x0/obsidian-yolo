@@ -2,6 +2,15 @@
 
 ## 安装和启动
 
+### 在社区插件里搜不到 YOLO
+
+YOLO 已不在 Obsidian 官方社区插件目录中。请按 [快速开始](./getting-started.md#安装) 里的步骤用 BRAT 或手动安装。被移出目录的原因见 [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_zh-CN.md#为什么不在官方插件目录)。
+
+### 以后怎么更新 YOLO
+
+- **桌面端**：YOLO 自带的更新器会继续更新主插件和模块，可以在 **设置 → YOLO → 其他 → 更新方式** 里调整。
+- **移动端**：模块仍会在应用内更新，但主插件不会自动更新。在 BRAT 里添加 `Lapis0x0/obsidian-yolo`，之后由 BRAT 负责更新。
+
 ### 装了之后没反应 / 和别的插件冲突
 
 **YOLO 不能和 [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer) 同时启用。** YOLO 由它分支而来，两者会互相冲突。先禁用或卸载 Smart Composer。

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 
 import { useLanguage } from '../../contexts/language-context'
 import { usePlugin } from '../../contexts/plugin-context'
-import { openCommunityPluginsSettings } from '../../core/update/openCommunityPluginsSettings'
+import { openInstallGuide } from '../../core/update/openInstallGuide'
 import { normalizePluginVersion } from '../../core/update/updateChecker'
 import { useInstallationIncompleteBanner } from '../../hooks/useInstallationIncompleteBanner'
 import { usePluginUpdate } from '../../hooks/usePluginUpdate'
@@ -22,9 +22,8 @@ function repairFilesMatch(
 }
 
 export function InstallationIncompleteBanner(): ReactNode {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const plugin = usePlugin()
-  const { app } = plugin
   const { detail, dismissed, dismiss } = useInstallationIncompleteBanner()
   const { state: updateState, canSelfUpdate, applyUpdate } = usePluginUpdate()
 
@@ -78,7 +77,7 @@ export function InstallationIncompleteBanner(): ReactNode {
 
   const resolveCtaLabel = (): string => {
     if (!hasSelfUpdate) {
-      return t('update.updateInCommunityPlugins', 'Update in community plugins')
+      return t('update.openInstallGuide', 'How to update')
     }
     if (isReadyForTarget) {
       return t('update.repairAndReload', 'Repair and reload')
@@ -136,7 +135,7 @@ export function InstallationIncompleteBanner(): ReactNode {
           disabled={ctaDisabled}
           onClick={() => {
             if (!hasSelfUpdate) {
-              openCommunityPluginsSettings(app)
+              openInstallGuide(language)
               return
             }
             if (isReadyForTarget) {

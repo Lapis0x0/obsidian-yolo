@@ -1545,11 +1545,11 @@ export const it: DeepPartial<TranslationKeys> = {
       pluginUpdateModeAutoDesc:
         'Le nuove versioni vengono scaricate e installate automaticamente, poi mostrate con le note di rilascio. Si ricarica solo YOLO, non Obsidian, e attende la fine delle attività AI in corso.',
       pluginUpdateModeAutoDescUnavailable:
-        'I moduli si aggiornano automaticamente. Il Core non può installarsi da solo su questo dispositivo, quindi le nuove versioni vengono comunque segnalate con un collegamento ai plugin della community.',
+        'I moduli si aggiornano automaticamente. Il Core non può installarsi da solo su questo dispositivo e YOLO non è nella directory della community di Obsidian, quindi usa BRAT per tenere aggiornato il Core.',
       pluginUpdateModeNotifyDesc:
         'Le nuove versioni vengono segnalate e scaricate in background, pronte da installare quando confermi.',
       pluginUpdateModeOffDesc:
-        'Le nuove versioni non vengono segnalate. Aggiorna manualmente dai plugin della community o da Impostazioni → Moduli.',
+        'Le nuove versioni non vengono segnalate. Aggiorna i moduli manualmente da Impostazioni → Moduli e il Core con BRAT o con un download manuale.',
       resetSettings: 'Ripristina impostazioni',
       resetSettingsDesc:
         'Ripristina tutte le impostazioni ai valori predefiniti.',
@@ -2617,7 +2617,7 @@ export const it: DeepPartial<TranslationKeys> = {
     downloadFailed: 'Download non riuscito',
     installFailed: 'Installazione non riuscita',
     viewOnGitHub: 'Vedi su GitHub',
-    updateInCommunityPlugins: 'Aggiorna dai plugin community',
+    openInstallGuide: 'Come aggiornare',
     manualInstallOnGitHub:
       'Non riesci ad aggiornare? Installa manualmente da GitHub',
     modulesFollowedCore: '{modules} aggiornato insieme a YOLO',

@@ -2,6 +2,15 @@
 
 ## Installazione e avvio
 
+### Non trovo YOLO tra i plugin della community
+
+YOLO non è più presente nella directory ufficiale dei plugin della community di Obsidian. Installalo con BRAT o manualmente, come descritto nella [Guida rapida](./getting-started.md#installazione). Il [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_it.md#perché-yolo-non-è-nella-directory-della-community) spiega perché è stato rimosso.
+
+### Come tengo aggiornato YOLO adesso
+
+- **Desktop**: l'aggiornamento integrato di YOLO continua ad aggiornare sia il plugin sia i moduli. Puoi cambiarlo in **Impostazioni → YOLO → Altro → Aggiornamenti**.
+- **Mobile**: i moduli si aggiornano ancora dall'app, ma il plugin principale non si aggiorna da solo. Aggiungi `Lapis0x0/obsidian-yolo` in BRAT e sarà BRAT a gestire gli aggiornamenti.
+
 ### L'ho installato e non succede niente / va in conflitto con un altro plugin
 
 **YOLO non può essere attivo insieme a [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer).** YOLO nasce come suo fork e i due entrano in conflitto. Disabilita o disinstalla prima Smart Composer.

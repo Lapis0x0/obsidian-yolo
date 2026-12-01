@@ -1679,11 +1679,11 @@ export const en: TranslationKeys = {
       pluginUpdateModeAutoDesc:
         'New versions are downloaded and installed automatically, then shown with their release notes. Only YOLO reloads, not Obsidian, and it waits for running AI tasks to finish.',
       pluginUpdateModeAutoDescUnavailable:
-        'Modules update automatically. The core cannot install itself on this device, so new versions are still announced with a link to community plugins.',
+        "Modules update automatically. The core can't install itself on this device, and YOLO isn't in Obsidian's Community directory, so use BRAT to keep the core updated.",
       pluginUpdateModeNotifyDesc:
         'New versions are announced and downloaded in the background, ready to install when you confirm.',
       pluginUpdateModeOffDesc:
-        "New versions aren't announced. Update by hand in community plugins or Settings → Modules.",
+        "New versions aren't announced. Update modules by hand in Settings → Modules, and update the core with BRAT or a manual download.",
       exportConfig: 'Export settings',
       exportConfigDesc:
         'Export current plugin settings to a JSON file for use in other vaults.',
@@ -2896,7 +2896,7 @@ export const en: TranslationKeys = {
     downloadFailed: 'Download failed',
     installFailed: 'Install failed',
     viewOnGitHub: 'View on GitHub',
-    updateInCommunityPlugins: 'Update in community plugins',
+    openInstallGuide: 'How to update',
     manualInstallOnGitHub: "Can't update? Install manually from GitHub",
     modulesFollowedCore: '{modules} updated along with YOLO',
     updatesAvailable: '{count} updates available',

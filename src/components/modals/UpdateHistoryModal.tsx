@@ -57,11 +57,11 @@ function UpdateHistoryModalComponent({
     primaryCta,
     hasSelfUpdate,
     isSelfUpdateError,
-    showCommunityPluginsFallback,
+    showInstallGuideFallback,
     releaseUrl,
-    openCommunityPlugins,
+    openInstallGuide,
   } = usePluginUpdatePrimaryCta({
-    onOpenCommunityPlugins: onClose,
+    onOpenInstallGuide: onClose,
   })
   const moduleOffers = useModuleUpdates()
   const moduleOffer = updateTarget
@@ -340,19 +340,19 @@ function UpdateHistoryModalComponent({
               </div>
             ) : null}
             <div className="yolo-update-history-footer-actions">
-              {!moduleOffer && showCommunityPluginsFallback && hasSelfUpdate ? (
+              {!moduleOffer && showInstallGuideFallback && hasSelfUpdate ? (
                 <button
                   type="button"
                   className="yolo-update-toast-secondary-btn"
                   title={t(
-                    'update.updateInCommunityPlugins',
-                    'Update in community plugins',
+                    'update.openInstallGuide',
+                    'How to update',
                   )}
-                  onClick={openCommunityPlugins}
+                  onClick={openInstallGuide}
                 >
                   {t(
-                    'update.updateInCommunityPlugins',
-                    'Update in community plugins',
+                    'update.openInstallGuide',
+                    'How to update',
                   )}
                 </button>
               ) : null}

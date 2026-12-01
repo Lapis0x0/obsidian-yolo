@@ -4,16 +4,18 @@
 
 ## 安装
 
-### 从社区插件市场（推荐）
+YOLO 已不在 Obsidian 官方社区插件目录中，在 Obsidian 里搜不到。原因见 [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_zh-CN.md#为什么不在官方插件目录)。
 
-1. 打开 Obsidian 设置 → **社区插件** → **浏览**
-2. 搜索 **YOLO**
-3. 点击安装，然后启用
+### 通过 BRAT 安装（推荐，桌面端和移动端都适用）
+
+1. 打开 Obsidian 设置 → **第三方插件** → **浏览**，搜索 **BRAT**，安装并启用
+2. 在 BRAT 设置里点 **Add beta plugin**，填入 `Lapis0x0/obsidian-yolo`
+3. 安装完成后启用 **YOLO**，之后 BRAT 会自动检查更新
 
 ### 手动安装
 
-1. 从 [Releases](https://github.com/Lapis0x0/obsidian-yolo/releases) 下载最新版的 `main.js`、`manifest.json`、`styles.css`
-2. 在库里创建目录 `<你的库>/.obsidian/plugins/obsidian-yolo/`
+1. 从 [Releases](https://github.com/Lapis0x0/obsidian-yolo/releases/latest) 下载最新版的 `main.js`、`manifest.json`、`styles.css`
+2. 在库里创建目录 `<你的库>/.obsidian/plugins/yolo/`
 3. 把三个文件放进去，回到 Obsidian 设置里启用插件
 
 > **YOLO 不能和 [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer) 同时启用。** YOLO 由 Smart Composer 分支而来，两者会互相冲突。请先禁用或卸载 Smart Composer。

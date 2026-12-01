@@ -215,7 +215,7 @@ import {
   ModuleUpdateController,
   type ModuleUpdateOffer,
 } from './core/update/moduleUpdateController'
-import { openCommunityPluginsSettings } from './core/update/openCommunityPluginsSettings'
+import { openInstallGuide } from './core/update/openInstallGuide'
 import {
   type PluginUpdateState,
   applyRepairFiles,
@@ -4053,7 +4053,7 @@ ${validationResult.error.issues.map((v) => v.message).join('\n')}`)
           )
         : null
     if (!result?.hasUpdate || !result.assets) {
-      openCommunityPluginsSettings(this.app)
+      openInstallGuide(this.resolveObsidianLanguage())
       return
     }
     await this.downloadPluginRelease(result.latestVersion, result.assets)
@@ -4063,7 +4063,7 @@ ${validationResult.error.issues.map((v) => v.message).join('\n')}`)
       state.version !== normalizePluginVersion(result.latestVersion)
     ) {
       new Notice(this.t('update.downloadFailed', 'Download failed'))
-      openCommunityPluginsSettings(this.app)
+      openInstallGuide(this.resolveObsidianLanguage())
       return
     }
     // Reloads the window on success. A too-old Obsidian opens its own modal.

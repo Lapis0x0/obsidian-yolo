@@ -1573,11 +1573,11 @@ export const zh: TranslationKeys = {
       pluginUpdateModeAutoDesc:
         '检测到新版本后自动下载并安装，完成后展示更新内容。只重载 YOLO 自身，不会重启 Obsidian；有 AI 任务在运行时会等它结束。',
       pluginUpdateModeAutoDescUnavailable:
-        '模块会自动更新；主插件在此设备上无法自动安装，检测到新版本时仍会提醒你前往社区插件更新。',
+        '模块会自动更新；主插件在此设备上无法自动安装。YOLO 不在 Obsidian 官方插件目录中，建议用 BRAT 来更新主插件。',
       pluginUpdateModeNotifyDesc:
         '检测到新版本时提醒你，并在后台提前下载好，确认后即可安装。',
       pluginUpdateModeOffDesc:
-        '不提醒新版本。需要时可以在社区插件或「设置 → 模块」中手动更新。',
+        '不提醒新版本。需要时可以在「设置 → 模块」中手动更新模块，主插件可以通过 BRAT 或手动下载来更新。',
       exportConfig: '导出配置',
       exportConfigDesc:
         '将当前插件配置导出为 JSON 文件，方便在其他笔记库中导入使用。',
@@ -2726,7 +2726,7 @@ export const zh: TranslationKeys = {
     downloadFailed: '下载失败',
     installFailed: '安装失败',
     viewOnGitHub: '在 GitHub 查看',
-    updateInCommunityPlugins: '在社区插件中更新',
+    openInstallGuide: '查看更新方法',
     manualInstallOnGitHub: '无法更新？前往 GitHub 手动安装',
     modulesFollowedCore: '{modules} 已随 YOLO 一起更新',
     updatesAvailable: '{count} 项更新',

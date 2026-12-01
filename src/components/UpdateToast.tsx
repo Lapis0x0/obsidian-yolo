@@ -160,11 +160,11 @@ function UpdateToast() {
     primaryCta,
     hasSelfUpdate,
     isSelfUpdateError,
-    showCommunityPluginsFallback,
+    showInstallGuideFallback,
     releaseUrl,
-    openCommunityPlugins,
+    openInstallGuide,
   } = usePluginUpdatePrimaryCta({
-    onOpenCommunityPlugins: () => setHiddenForSession(true),
+    onOpenInstallGuide: () => setHiddenForSession(true),
   })
 
   const [exiting, setExiting] = useState(false)
@@ -486,19 +486,19 @@ function UpdateToast() {
                 {t('update.autoUpdateLater')}
               </button>
             ) : null}
-            {coreUpdate && showCommunityPluginsFallback && hasSelfUpdate ? (
+            {coreUpdate && showInstallGuideFallback && hasSelfUpdate ? (
               <button
                 type="button"
                 className="yolo-update-toast-secondary-btn"
                 title={t(
-                  'update.updateInCommunityPlugins',
-                  'Update in community plugins',
+                  'update.openInstallGuide',
+                  'How to update',
                 )}
-                onClick={openCommunityPlugins}
+                onClick={openInstallGuide}
               >
                 {t(
-                  'update.updateInCommunityPlugins',
-                  'Update in community plugins',
+                  'update.openInstallGuide',
+                  'How to update',
                 )}
               </button>
             ) : null}

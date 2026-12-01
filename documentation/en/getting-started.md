@@ -4,16 +4,18 @@ This page takes you from nothing to a working YOLO: install it, configure a mode
 
 ## Install
 
-### From the community plugin store (recommended)
+YOLO is no longer listed in Obsidian's official Community Plugins directory, so you can't find it by searching inside Obsidian. The [README](https://github.com/Lapis0x0/obsidian-yolo#why-yolo-isnt-in-the-community-directory) explains why.
 
-1. Open Obsidian settings → **Community plugins** → **Browse**
-2. Search for **YOLO**
-3. Install it, then enable it
+### With BRAT (recommended, desktop and mobile)
+
+1. Open Obsidian settings → **Community plugins** → **Browse**, search for **BRAT**, then install and enable it
+2. In BRAT's settings, click **Add beta plugin** and enter `Lapis0x0/obsidian-yolo`
+3. Enable **YOLO** once it's installed. BRAT will check for updates from then on
 
 ### Manual install
 
-1. Download the latest `main.js`, `manifest.json` and `styles.css` from [Releases](https://github.com/Lapis0x0/obsidian-yolo/releases)
-2. Create the folder `<your vault>/.obsidian/plugins/obsidian-yolo/`
+1. Download the latest `main.js`, `manifest.json` and `styles.css` from [Releases](https://github.com/Lapis0x0/obsidian-yolo/releases/latest)
+2. Create the folder `<your vault>/.obsidian/plugins/yolo/`
 3. Drop the three files in there, go back to Obsidian settings and enable the plugin
 
 > **YOLO cannot be enabled alongside [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer).** YOLO is a fork of Smart Composer, and the two conflict with each other. Disable or uninstall Smart Composer first.

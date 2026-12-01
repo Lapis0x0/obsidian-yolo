@@ -32,6 +32,9 @@
   QQ 群: <code>793057867</code> | <a href="./assets/wechat-group.png">微信群</a>
 </p>
 
+> [!NOTE]
+> YOLO 已不在 Obsidian 官方社区插件目录中，项目照常开发和维护。新用户请通过 [BRAT 或手动下载](#安装与更新) 安装，已安装的用户不受影响。原因见 [为什么不在官方插件目录](#为什么不在官方插件目录)。
+
 ## Sponsors
 
 <table>
@@ -101,28 +104,80 @@
 | 🎛️ 多模型支持 | OpenAI、Claude、Gemini、DeepSeek 等主流模型，自由切换 |
 | 🌍 i18n 国际化 | 原生多语言支持 |
 
-## Quick Start
+## 安装与更新
 
-1. 打开 Obsidian 设置 → 社区插件 → 浏览 → 搜索 **"YOLO"**
-2. 安装并启用
-3. 在插件设置中配置你的 API Key，或者使用你自己的 ChatGPT OAuth / Gemini OAuth：
-   - [OpenAI](https://platform.openai.com/api-keys) / [Anthropic](https://console.anthropic.com/settings/keys) / [Gemini](https://aistudio.google.com/apikey) / [Groq](https://console.groq.com/keys)
-4. 打开侧边栏，开始对话——或者在编辑器里输入 `@` 试试 Quick Ask
+### 通过 BRAT 安装（推荐，桌面端和移动端都适用）
 
-## Installation
+[BRAT](https://obsidian.md/plugins?id=obsidian42-brat) 是官方社区插件目录里的一个插件，用来安装 GitHub 上的插件并自动检查更新。
 
-### 社区插件商店（推荐）
-
-见上方 Quick Start。
+1. 打开 **设置 → 第三方插件 → 浏览**，搜索 **BRAT**，安装并启用
+2. 在 BRAT 设置里点 **Add beta plugin**，填入 `Lapis0x0/obsidian-yolo`
+3. 安装完成后启用 **YOLO**，之后 BRAT 会自动检查更新
 
 ### 手动安装
 
-1. 前往 [Releases](https://github.com/Lapis0x0/obsidian-yolo/releases) 下载最新版本的 `main.js`、`manifest.json`、`styles.css`
-2. 在 Vault 插件目录下创建文件夹：`<vault>/.obsidian/plugins/obsidian-yolo/`
-3. 将文件复制到该文件夹，然后在 Obsidian 设置中启用插件
+1. 从 [最新 Release](https://github.com/Lapis0x0/obsidian-yolo/releases/latest) 下载 `main.js`、`manifest.json`、`styles.css`
+2. 在 Vault 里创建文件夹 `<vault>/.obsidian/plugins/yolo/`
+3. 把三个文件放进去，然后在 **设置 → 第三方插件** 里刷新并启用 **YOLO**
+
+### 已经装过 YOLO 的用户
+
+- 现有的插件、设置和数据都不受影响，照常使用就行。
+- **桌面端**：YOLO 自带的更新器会继续更新主插件和模块，可以在 **设置 → YOLO → 其他 → 更新方式** 里调整。
+- **移动端**：模块仍会在应用内更新，但主插件不会自动更新。建议按上面的步骤用 BRAT 添加 `Lapis0x0/obsidian-yolo`。
+
+### 快速上手
+
+1. 在插件设置里配置 API Key（[OpenAI](https://platform.openai.com/api-keys) / [Anthropic](https://console.anthropic.com/settings/keys) / [Gemini](https://aistudio.google.com/apikey) / [Groq](https://console.groq.com/keys)），或者用你自己的 ChatGPT OAuth / Gemini OAuth 登录
+2. 打开侧边栏开始对话，或者在编辑器里输入 `@` 试试 Quick Ask
 
 > [!WARNING]
-> YOLO 无法与 [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer) 共存，请在使用前禁用或卸载 Smart Composer。
+> YOLO 无法与 [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer) 共存，使用前请先禁用或卸载 Smart Composer。
+
+## 为什么不在官方插件目录
+
+简单说：YOLO 的模块和运行时组件是按需下载的，这和 Obsidian 新的审核规则冲突，我们决定保留这套设计。
+
+<details>
+<summary>展开看完整说明</summary>
+
+**发生了什么**
+
+2026 年 11 月底，Obsidian 按新的自动审核规则把 YOLO 移出了官方社区插件目录。主要原因是：**桌面端的主插件自动更新，以及模块和运行时组件的按需下载。官方政策要求插件不能自行安装或更新自身及其依赖**。
+
+官方目录面向所有用户，需要保证插件运行的每一行代码都在上架时审查过，不能安装后再从外部拉取代码，**我们完全可以理解官方政策本身的权衡**。
+
+**为什么 YOLO 要拆分出模块和组件**
+
+随着不断的开发，YOLO 的功能会越来越多，但大多数用户只会用到其中一小部分。我们不想让 YOLO 变成一个什么都往里塞、每个人都需要全量下载的臃肿插件，所以把它拆成了以下几部分：
+
+- **主插件**只放对话、写作这类几乎人人都用的功能，尽量保持轻量。
+- **模块**是白板这类大的独立功能。想用就在设置里装上，不用就完全不占地方，不需要了也可以随时停用或卸载。
+- **运行时组件**是某些功能背后很重的依赖，比如 PDF 解析、本地嵌入模型的推理引擎。只有你第一次用到这些功能时才会下载。光本地嵌入引擎就有约 27MB，不用这个功能的人完全不会下载它。
+
+这样做对你的好处是：
+
+- 插件本体小，你只为自己用的功能花空间和流量。
+- 模块可以单独更新。白板修了个 bug，不用等主插件下一次发版。
+
+**合规意味着什么**
+
+按新规则，插件运行的所有代码都必须在审核过的 `main.js` 里。对 YOLO 来说，只有两条路：把模块和运行时组件全塞回主插件，或者直接砍掉。
+
+- **全塞回去**：现在的 `main.js` 约 5.8MB，全部打进去会让每个用户多下载 9MB 以上的代码，本地嵌入还需要再保存一个约 27MB 的 WASM，不管用不用这些功能都得一起下载。任何模块或组件有一点改动，都需要重新发布整个主插件。
+- **全砍掉**：本地知识库、PDF 解析、白板这些功能就没了，YOLO 会变成残废状态。
+
+这两条路我们都不想走，所以 YOLO 决定保留现在的架构，离开官方目录。
+
+**怎么自己核实**
+
+不在官方目录里，就没有官方审核替你把关，**用不用取决于你是否信任这个仓库**。下面这几点可以自行审阅：
+
+- **来源固定**：模块和运行时组件只从我们维护的列表下载，不会加载任意第三方仓库。
+- **完整性校验**：下载下来的文件都会先过一遍 SHA-256 校验，通过了才会使用。
+- **全部开源**：主插件、模块、运行时组件的源码都在这个仓库里。Obsidian 的扫描器也确认过，发布的 `main.js` 和开源代码逐字节一致。
+
+</details>
 
 ## Roadmap
 

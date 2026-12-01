@@ -34,6 +34,9 @@
   </a>
 </p>
 
+> [!NOTE]
+> YOLO ya no está en el directorio oficial de complementos de la comunidad de Obsidian. El desarrollo sigue con normalidad. Los usuarios nuevos pueden instalarlo con [BRAT o descarga manual](#instalación-y-actualizaciones); las instalaciones existentes siguen funcionando. Consulta [Por qué YOLO no está en el directorio de la comunidad](#por-qué-yolo-no-está-en-el-directorio-de-la-comunidad).
+
 ## Sponsors
 
 <table>
@@ -103,28 +106,80 @@ Además de las capacidades principales anteriores, YOLO también ofrece:
 | 🎛️ Soporte multimodelo | OpenAI, Claude, Gemini, DeepSeek y otros modelos populares, cambia libremente |
 | 🌍 i18n | Soporte multilingüe nativo |
 
-## Inicio rápido
+## Instalación y actualizaciones
 
-1. Abre los Ajustes de Obsidian → Complementos de la comunidad → Explorar → Busca **"YOLO"**
-2. Instálalo y actívalo
-3. Configura tu clave de API en los ajustes del complemento, o usa tu propio ChatGPT OAuth / Gemini OAuth:
-   - [OpenAI](https://platform.openai.com/api-keys) / [Anthropic](https://console.anthropic.com/settings/keys) / [Gemini](https://aistudio.google.com/apikey) / [Groq](https://console.groq.com/keys)
-4. Abre la barra lateral para empezar a chatear, o prueba Quick Ask escribiendo `@` en el editor
+### Instalar con BRAT (recomendado, escritorio y móvil)
 
-## Instalación
+[BRAT](https://obsidian.md/plugins?id=obsidian42-brat) es un complemento del directorio oficial de la comunidad que instala complementos desde GitHub y los mantiene actualizados.
 
-### Tienda de complementos de la comunidad (recomendado)
-
-Consulta el Inicio rápido más arriba.
+1. Abre **Ajustes → Complementos de la comunidad → Explorar**, busca **BRAT**, instálalo y actívalo
+2. En los ajustes de BRAT, haz clic en **Add beta plugin** e introduce `Lapis0x0/obsidian-yolo`
+3. Activa **YOLO** cuando se haya instalado. A partir de ahí, BRAT buscará actualizaciones
 
 ### Instalación manual
 
-1. Ve a [Releases](https://github.com/Lapis0x0/obsidian-yolo/releases) y descarga los últimos `main.js`, `manifest.json`, `styles.css`
-2. Crea la carpeta: `<vault>/.obsidian/plugins/obsidian-yolo/`
-3. Copia los archivos en esa carpeta y luego activa el complemento en los Ajustes de Obsidian
+1. Descarga `main.js`, `manifest.json` y `styles.css` de la [última versión](https://github.com/Lapis0x0/obsidian-yolo/releases/latest)
+2. Crea la carpeta `<vault>/.obsidian/plugins/yolo/`
+3. Pon los tres archivos en ella y luego recarga y activa **YOLO** en **Ajustes → Complementos de la comunidad**
+
+### ¿Ya usas YOLO?
+
+- El complemento, tus ajustes y tus datos no cambian.
+- **Escritorio**: el actualizador integrado de YOLO sigue actualizando tanto el complemento como sus módulos. Puedes cambiarlo en **Ajustes → YOLO → Other → Updates**.
+- **Móvil**: los módulos se siguen actualizando desde la app, pero el complemento principal no se actualiza solo. Añade `Lapis0x0/obsidian-yolo` con BRAT como se explica arriba.
+
+### Primeros pasos
+
+1. Configura una clave de API en los ajustes del complemento ([OpenAI](https://platform.openai.com/api-keys) / [Anthropic](https://console.anthropic.com/settings/keys) / [Gemini](https://aistudio.google.com/apikey) / [Groq](https://console.groq.com/keys)), o inicia sesión con tu propio ChatGPT OAuth / Gemini OAuth
+2. Abre la barra lateral para empezar a chatear, o escribe `@` en el editor para probar Quick Ask
 
 > [!WARNING]
-> YOLO no puede coexistir con [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer). Desactiva o desinstala Smart Composer antes de usar YOLO.
+> YOLO no puede funcionar junto con [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer). Desactiva o desinstala Smart Composer antes de usar YOLO.
+
+## Por qué YOLO no está en el directorio de la comunidad
+
+En resumen: YOLO descarga sus módulos y componentes de ejecución cuando hacen falta, y eso choca con las nuevas reglas de revisión de Obsidian. Decidimos mantener este diseño.
+
+<details>
+<summary>Leer la explicación completa</summary>
+
+**Qué pasó**
+
+A finales de noviembre de 2026, tras introducir nuevas comprobaciones de revisión automáticas, Obsidian retiró YOLO del directorio oficial de complementos de la comunidad. **Los motivos son dos: el actualizador automático integrado de YOLO en escritorio y la descarga bajo demanda de módulos y componentes de ejecución. Ambos chocan con la regla de Obsidian que prohíbe a los complementos instalarse o actualizarse a sí mismos o a sus dependencias.**
+
+Un directorio oficial da servicio a todos los usuarios de Obsidian, así que necesita que todo el código que ejecuta un complemento se revise en el momento del envío, no que se descargue después de instalarlo. **Entendemos el equilibrio que hay detrás de esa regla.**
+
+**Por qué YOLO separa módulos y componentes**
+
+YOLO tiene muchas funciones, pero la mayoría de la gente solo usa algunas. No queríamos que se convirtiera en un único complemento enorme que todo el mundo tenga que descargar entero, así que lo dividimos en partes que añades cuando las necesitas:
+
+- El **complemento principal** incluye las funciones que usa casi todo el mundo, como el chat y la ayuda para escribir, y tratamos de que siga siendo ligero.
+- Los **módulos** son funciones más grandes e independientes, como la pizarra (Whiteboard). Si la quieres, la instalas desde los ajustes. Si no, no ocupa espacio, y puedes desactivarla o desinstalarla cuando quieras.
+- Los **componentes de ejecución** son las dependencias pesadas que hay detrás de algunas funciones, como el análisis de PDF o el motor que ejecuta los modelos de embeddings locales. Solo se descargan la primera vez que usas esas funciones. Solo el motor de embeddings locales ocupa unos 27 MB, y si nunca usas embeddings locales, nunca lo descargas.
+
+Qué significa para ti:
+
+- El complemento sigue siendo ligero, y solo gastas espacio y datos en lo que usas.
+- Los módulos se actualizan por su cuenta. Un arreglo en la pizarra no tiene que esperar a la siguiente versión del complemento.
+
+**Qué supondría cumplir las reglas**
+
+Con las nuevas reglas, todo el código que ejecuta un complemento tiene que estar en el `main.js` revisado en el envío. Para YOLO quedan dos opciones:
+
+- **Meterlo todo en `main.js`**: `main.js` ya ocupa unos 5,8 MB. Volver a incluir todos los módulos y componentes de ejecución añadiría más de 9 MB de código para cada usuario, además de un archivo WASM de unos 27 MB para los embeddings locales, uses o no esas funciones. Cualquier pequeño arreglo en un módulo o componente obligaría además a publicar de nuevo todo el complemento.
+- **Eliminar esas funciones**: las bases de conocimiento locales, el análisis de PDF y la pizarra desaparecerían, y YOLO quedaría muy limitado.
+
+No queríamos ninguna de las dos, así que YOLO mantiene su diseño actual y deja el directorio oficial.
+
+**Qué puedes comprobar por tu cuenta**
+
+Fuera del directorio oficial no hay ninguna revisión de Obsidian que avale el complemento, así que **usar YOLO depende de que confíes en este repositorio**. Esto es lo que puedes comprobar:
+
+- **Fuentes fijas**: los módulos y componentes de ejecución solo se descargan del catálogo que mantenemos nosotros, nunca de repositorios de terceros cualesquiera.
+- **Comprobaciones de integridad**: cada archivo descargado tiene que pasar una comprobación SHA-256 antes de usarse.
+- **Código abierto**: el código del complemento, los módulos y los componentes de ejecución está todo en este repositorio. El propio escáner de Obsidian confirmó que el `main.js` publicado coincide byte a byte con el código fuente.
+
+</details>
 
 ## Hoja de ruta
 

@@ -1,8 +1,7 @@
 import { useCallback, useMemo } from 'react'
 
 import { useLanguage } from '../contexts/language-context'
-import { usePlugin } from '../contexts/plugin-context'
-import { openCommunityPluginsSettings } from '../core/update/openCommunityPluginsSettings'
+import { openInstallGuide as openInstallGuidePage } from '../core/update/openInstallGuide'
 
 import { usePluginUpdate } from './usePluginUpdate'
 import { useUpdateCheck } from './useUpdateCheck'
@@ -14,26 +13,24 @@ export type PluginUpdatePrimaryCta = {
 }
 
 export type UsePluginUpdatePrimaryCtaOptions = {
-  onOpenCommunityPlugins?: () => void
+  onOpenInstallGuide?: () => void
 }
 
 export type UsePluginUpdatePrimaryCtaResult = {
   primaryCta: PluginUpdatePrimaryCta
   hasSelfUpdate: boolean
   isSelfUpdateError: boolean
-  showCommunityPluginsFallback: boolean
+  showInstallGuideFallback: boolean
   releaseUrl: string | null
   latestVersion: string | null
-  openCommunityPlugins: () => void
+  openInstallGuide: () => void
 }
 
 export function usePluginUpdatePrimaryCta(
   options: UsePluginUpdatePrimaryCtaOptions = {},
 ): UsePluginUpdatePrimaryCtaResult {
-  const { onOpenCommunityPlugins } = options
-  const { t } = useLanguage()
-  const plugin = usePlugin()
-  const { app } = plugin
+  const { onOpenInstallGuide } = options
+  const { t, language } = useLanguage()
   const { result } = useUpdateCheck()
   const {
     state: updateState,
@@ -48,17 +45,17 @@ export function usePluginUpdatePrimaryCta(
   const latestVersion = result?.latestVersion ?? null
   const releaseUrl = result?.releaseUrl ?? null
 
-  const openCommunityPlugins = useCallback(() => {
-    openCommunityPluginsSettings(app)
-    onOpenCommunityPlugins?.()
-  }, [app, onOpenCommunityPlugins])
+  const openInstallGuide = useCallback(() => {
+    openInstallGuidePage(language)
+    onOpenInstallGuide?.()
+  }, [language, onOpenInstallGuide])
 
   const primaryCta = useMemo((): PluginUpdatePrimaryCta => {
     if (!hasSelfUpdate) {
       return {
-        label: t('update.goUpdate', 'Update'),
+        label: t('update.openInstallGuide', 'How to update'),
         disabled: false,
-        onClick: openCommunityPlugins,
+        onClick: openInstallGuide,
       }
     }
 
@@ -112,7 +109,7 @@ export function usePluginUpdatePrimaryCta(
   }, [
     applyUpdate,
     hasSelfUpdate,
-    openCommunityPlugins,
+    openInstallGuide,
     result,
     startDownload,
     t,
@@ -124,15 +121,15 @@ export function usePluginUpdatePrimaryCta(
     updateState.status === 'error' &&
     updateState.version === (latestVersion ?? '')
 
-  const showCommunityPluginsFallback = !hasSelfUpdate || isSelfUpdateError
+  const showInstallGuideFallback = !hasSelfUpdate || isSelfUpdateError
 
   return {
     primaryCta,
     hasSelfUpdate,
     isSelfUpdateError,
-    showCommunityPluginsFallback,
+    showInstallGuideFallback,
     releaseUrl,
     latestVersion,
-    openCommunityPlugins,
+    openInstallGuide,
   }
 }

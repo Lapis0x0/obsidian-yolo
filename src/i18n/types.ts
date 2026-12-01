@@ -2505,7 +2505,7 @@ export type TranslationKeys = {
     downloadFailed: string
     installFailed: string
     viewOnGitHub: string
-    updateInCommunityPlugins: string
+    openInstallGuide: string
     manualInstallOnGitHub: string
     modulesFollowedCore: string
     updatesAvailable: string
