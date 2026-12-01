@@ -35,7 +35,50 @@
 </p>
 
 > [!NOTE]
-> YOLO ya no está en el directorio oficial de complementos de la comunidad de Obsidian. El desarrollo sigue con normalidad. Los usuarios nuevos pueden instalarlo con [BRAT o descarga manual](#instalación-y-actualizaciones); las instalaciones existentes siguen funcionando. Consulta [Por qué YOLO no está en el directorio de la comunidad](#por-qué-yolo-no-está-en-el-directorio-de-la-comunidad).
+> YOLO ya no está en el directorio oficial de complementos de la comunidad de Obsidian. El desarrollo sigue con normalidad. Los usuarios nuevos pueden instalarlo con [BRAT o descarga manual](#instalación-y-actualizaciones); las instalaciones existentes siguen funcionando.
+>
+> <details>
+> <summary>¿Por qué YOLO no está en el directorio de la comunidad?</summary>
+>
+> En resumen: YOLO descarga sus módulos y componentes de ejecución cuando hacen falta, y eso choca con las nuevas reglas de revisión de Obsidian. Decidimos mantener este diseño.
+>
+> **Qué pasó**
+>
+> A finales de noviembre de 2026, tras introducir nuevas comprobaciones de revisión automáticas, Obsidian retiró YOLO del directorio oficial de complementos de la comunidad. **Los motivos son dos: el actualizador automático integrado de YOLO en escritorio y la descarga bajo demanda de módulos y componentes de ejecución. Ambos chocan con la regla de Obsidian que prohíbe a los complementos instalarse o actualizarse a sí mismos o a sus dependencias.**
+>
+> Un directorio oficial da servicio a todos los usuarios de Obsidian, así que necesita que todo el código que ejecuta un complemento se revise en el momento del envío, no que se descargue después de instalarlo. **Entendemos el equilibrio que hay detrás de esa regla.**
+>
+> **Por qué YOLO separa módulos y componentes**
+>
+> YOLO tiene muchas funciones, pero la mayoría de la gente solo usa algunas. No queríamos que se convirtiera en un único complemento enorme que todo el mundo tenga que descargar entero, así que lo dividimos en partes que añades cuando las necesitas:
+>
+> - El **complemento principal** incluye las funciones que usa casi todo el mundo, como el chat y la ayuda para escribir, y tratamos de que siga siendo ligero.
+> - Los **módulos** son funciones más grandes e independientes, como la pizarra (Whiteboard). Si la quieres, la instalas desde los ajustes. Si no, no ocupa espacio, y puedes desactivarla o desinstalarla cuando quieras.
+> - Los **componentes de ejecución** son las dependencias pesadas que hay detrás de algunas funciones, como el análisis de PDF o el motor que ejecuta los modelos de embeddings locales. Solo se descargan la primera vez que usas esas funciones. Solo el motor de embeddings locales ocupa unos 27 MB, y si nunca usas embeddings locales, nunca lo descargas.
+>
+> Qué significa para ti:
+>
+> - El complemento sigue siendo ligero, y solo gastas espacio y datos en lo que usas.
+> - Los módulos se actualizan por su cuenta. Un arreglo en la pizarra no tiene que esperar a la siguiente versión del complemento.
+>
+> **Qué supondría cumplir las reglas**
+>
+> Con las nuevas reglas, todo el código que ejecuta un complemento tiene que estar en el `main.js` revisado en el envío. Para YOLO quedan dos opciones:
+>
+> - **Meterlo todo en `main.js`**: `main.js` ya ocupa unos 5,8 MB. Volver a incluir todos los módulos y componentes de ejecución añadiría más de 9 MB de código para cada usuario, además de un archivo WASM de unos 27 MB para los embeddings locales, uses o no esas funciones. Cualquier pequeño arreglo en un módulo o componente obligaría además a publicar de nuevo todo el complemento.
+> - **Eliminar esas funciones**: las bases de conocimiento locales, el análisis de PDF y la pizarra desaparecerían, y YOLO quedaría muy limitado.
+>
+> No queríamos ninguna de las dos, así que YOLO mantiene su diseño actual y deja el directorio oficial.
+>
+> **Qué puedes comprobar por tu cuenta**
+>
+> Fuera del directorio oficial no hay ninguna revisión de Obsidian que avale el complemento, así que **usar YOLO depende de que confíes en este repositorio**. Esto es lo que puedes comprobar:
+>
+> - **Fuentes fijas**: los módulos y componentes de ejecución solo se descargan del catálogo que mantenemos nosotros, nunca de repositorios de terceros cualesquiera.
+> - **Comprobaciones de integridad**: cada archivo descargado tiene que pasar una comprobación SHA-256 antes de usarse.
+> - **Código abierto**: el código del complemento, los módulos y los componentes de ejecución está todo en este repositorio. El propio escáner de Obsidian confirmó que el `main.js` publicado coincide byte a byte con el código fuente.
+>
+> </details>
 
 ## Sponsors
 
@@ -135,51 +178,6 @@ Además de las capacidades principales anteriores, YOLO también ofrece:
 
 > [!WARNING]
 > YOLO no puede funcionar junto con [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer). Desactiva o desinstala Smart Composer antes de usar YOLO.
-
-## Por qué YOLO no está en el directorio de la comunidad
-
-En resumen: YOLO descarga sus módulos y componentes de ejecución cuando hacen falta, y eso choca con las nuevas reglas de revisión de Obsidian. Decidimos mantener este diseño.
-
-<details>
-<summary>Leer la explicación completa</summary>
-
-**Qué pasó**
-
-A finales de noviembre de 2026, tras introducir nuevas comprobaciones de revisión automáticas, Obsidian retiró YOLO del directorio oficial de complementos de la comunidad. **Los motivos son dos: el actualizador automático integrado de YOLO en escritorio y la descarga bajo demanda de módulos y componentes de ejecución. Ambos chocan con la regla de Obsidian que prohíbe a los complementos instalarse o actualizarse a sí mismos o a sus dependencias.**
-
-Un directorio oficial da servicio a todos los usuarios de Obsidian, así que necesita que todo el código que ejecuta un complemento se revise en el momento del envío, no que se descargue después de instalarlo. **Entendemos el equilibrio que hay detrás de esa regla.**
-
-**Por qué YOLO separa módulos y componentes**
-
-YOLO tiene muchas funciones, pero la mayoría de la gente solo usa algunas. No queríamos que se convirtiera en un único complemento enorme que todo el mundo tenga que descargar entero, así que lo dividimos en partes que añades cuando las necesitas:
-
-- El **complemento principal** incluye las funciones que usa casi todo el mundo, como el chat y la ayuda para escribir, y tratamos de que siga siendo ligero.
-- Los **módulos** son funciones más grandes e independientes, como la pizarra (Whiteboard). Si la quieres, la instalas desde los ajustes. Si no, no ocupa espacio, y puedes desactivarla o desinstalarla cuando quieras.
-- Los **componentes de ejecución** son las dependencias pesadas que hay detrás de algunas funciones, como el análisis de PDF o el motor que ejecuta los modelos de embeddings locales. Solo se descargan la primera vez que usas esas funciones. Solo el motor de embeddings locales ocupa unos 27 MB, y si nunca usas embeddings locales, nunca lo descargas.
-
-Qué significa para ti:
-
-- El complemento sigue siendo ligero, y solo gastas espacio y datos en lo que usas.
-- Los módulos se actualizan por su cuenta. Un arreglo en la pizarra no tiene que esperar a la siguiente versión del complemento.
-
-**Qué supondría cumplir las reglas**
-
-Con las nuevas reglas, todo el código que ejecuta un complemento tiene que estar en el `main.js` revisado en el envío. Para YOLO quedan dos opciones:
-
-- **Meterlo todo en `main.js`**: `main.js` ya ocupa unos 5,8 MB. Volver a incluir todos los módulos y componentes de ejecución añadiría más de 9 MB de código para cada usuario, además de un archivo WASM de unos 27 MB para los embeddings locales, uses o no esas funciones. Cualquier pequeño arreglo en un módulo o componente obligaría además a publicar de nuevo todo el complemento.
-- **Eliminar esas funciones**: las bases de conocimiento locales, el análisis de PDF y la pizarra desaparecerían, y YOLO quedaría muy limitado.
-
-No queríamos ninguna de las dos, así que YOLO mantiene su diseño actual y deja el directorio oficial.
-
-**Qué puedes comprobar por tu cuenta**
-
-Fuera del directorio oficial no hay ninguna revisión de Obsidian que avale el complemento, así que **usar YOLO depende de que confíes en este repositorio**. Esto es lo que puedes comprobar:
-
-- **Fuentes fijas**: los módulos y componentes de ejecución solo se descargan del catálogo que mantenemos nosotros, nunca de repositorios de terceros cualesquiera.
-- **Comprobaciones de integridad**: cada archivo descargado tiene que pasar una comprobación SHA-256 antes de usarse.
-- **Código abierto**: el código del complemento, los módulos y los componentes de ejecución está todo en este repositorio. El propio escáner de Obsidian confirmó que el `main.js` publicado coincide byte a byte con el código fuente.
-
-</details>
 
 ## Hoja de ruta
 

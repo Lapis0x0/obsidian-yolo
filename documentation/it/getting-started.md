@@ -4,7 +4,7 @@ Questa pagina ti porta da zero a YOLO installato, con un modello funzionante e l
 
 ## Installazione
 
-YOLO non è più presente nella directory ufficiale dei plugin della community di Obsidian, quindi non lo trovi cercandolo dentro Obsidian. Il [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_it.md#perché-yolo-non-è-nella-directory-della-community) spiega perché.
+YOLO non è più presente nella directory ufficiale dei plugin della community di Obsidian, quindi non lo trovi cercandolo dentro Obsidian. Il [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_it.md) spiega perché.
 
 ### Con BRAT (consigliato, desktop e mobile)
 

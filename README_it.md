@@ -35,7 +35,50 @@
 </p>
 
 > [!NOTE]
-> YOLO non è più presente nella directory ufficiale dei plugin della community di Obsidian. Lo sviluppo continua normalmente. I nuovi utenti possono installarlo tramite [BRAT o download manuale](#installazione-e-aggiornamenti); le installazioni esistenti continuano a funzionare. Vedi [Perché YOLO non è nella directory della community](#perché-yolo-non-è-nella-directory-della-community).
+> YOLO non è più presente nella directory ufficiale dei plugin della community di Obsidian. Lo sviluppo continua normalmente. I nuovi utenti possono installarlo tramite [BRAT o download manuale](#installazione-e-aggiornamenti); le installazioni esistenti continuano a funzionare.
+>
+> <details>
+> <summary>Perché YOLO non è nella directory della community?</summary>
+>
+> In breve: YOLO scarica i suoi moduli e componenti runtime quando servono, e questo è in conflitto con le nuove regole di revisione di Obsidian. Abbiamo scelto di mantenere questo design.
+>
+> **Cosa è successo**
+>
+> A fine novembre 2026, dopo aver introdotto nuovi controlli di revisione automatici, Obsidian ha rimosso YOLO dalla directory ufficiale dei plugin della community. **I motivi sono due: l'aggiornamento automatico integrato di YOLO su desktop e il download su richiesta di moduli e componenti runtime. Entrambi sono in conflitto con la regola di Obsidian che vieta ai plugin di installare o aggiornare se stessi o le proprie dipendenze.**
+>
+> Una directory ufficiale serve tutti gli utenti di Obsidian, quindi ha bisogno che tutto il codice eseguito da un plugin venga revisionato al momento dell'invio, non scaricato dopo l'installazione. **Capiamo il compromesso dietro questa regola.**
+>
+> **Perché YOLO separa moduli e componenti**
+>
+> YOLO ha molte funzionalità, ma la maggior parte delle persone ne usa solo una parte. Non volevamo che diventasse un unico grande plugin da scaricare per intero, quindi l'abbiamo diviso in parti da aggiungere quando servono:
+>
+> - Il **plugin principale** contiene le funzionalità che usano quasi tutti, come la chat e l'aiuto alla scrittura, e cerchiamo di mantenerlo leggero.
+> - I **moduli** sono funzionalità più grandi e indipendenti, come la Whiteboard. Se ti serve, lo installi dalle impostazioni. Se no, non occupa spazio, e puoi disabilitarlo o disinstallarlo quando vuoi.
+> - I **componenti runtime** sono le dipendenze pesanti dietro alcune funzionalità, come l'analisi dei PDF o il motore che esegue i modelli di embedding locali. Vengono scaricati solo la prima volta che usi quelle funzionalità. Il solo motore di embedding locale pesa circa 27 MB, e se non usi gli embedding locali non lo scarichi mai.
+>
+> Cosa significa per te:
+>
+> - Il plugin resta leggero, e spendi spazio e banda solo per ciò che usi.
+> - I moduli si aggiornano per conto loro. Una correzione alla Whiteboard non deve aspettare la prossima release del plugin.
+>
+> **Cosa significherebbe adeguarsi**
+>
+> Con le nuove regole, tutto il codice eseguito da un plugin deve stare nel `main.js` revisionato al momento dell'invio. Per YOLO restano due opzioni:
+>
+> - **Mettere tutto in `main.js`**: `main.js` pesa già circa 5,8 MB. Reinserire tutti i moduli e i componenti runtime aggiungerebbe più di 9 MB di codice per ogni utente, più un file WASM di circa 27 MB per gli embedding locali, che tu usi o meno queste funzionalità. Ogni piccola correzione a un modulo o a un componente richiederebbe anche una nuova release dell'intero plugin.
+> - **Eliminare quelle funzionalità**: knowledge base locali, analisi dei PDF e Whiteboard sparirebbero, e YOLO ne uscirebbe fortemente limitato.
+>
+> Non volevamo nessuna delle due, quindi YOLO mantiene il design attuale e lascia la directory ufficiale.
+>
+> **Cosa puoi verificare da solo**
+>
+> Fuori dalla directory ufficiale non c'è una revisione di Obsidian che garantisca per il plugin, quindi **usare YOLO significa fidarsi di questo repository**. Ecco cosa puoi controllare:
+>
+> - **Fonti fisse**: moduli e componenti runtime vengono scaricati solo dal catalogo che manteniamo noi, mai da repository di terze parti qualsiasi.
+> - **Controlli di integrità**: ogni file scaricato deve superare un controllo SHA-256 prima di essere usato.
+> - **Open source**: il codice del plugin, dei moduli e dei componenti runtime è tutto in questo repository. Lo scanner di Obsidian ha confermato che il `main.js` pubblicato corrisponde al sorgente byte per byte.
+>
+> </details>
 
 ## Sponsors
 
@@ -135,51 +178,6 @@ Oltre alle capacità principali sopra descritte, YOLO fornisce anche:
 
 > [!WARNING]
 > YOLO non può funzionare insieme a [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer). Disabilita o disinstalla Smart Composer prima di usare YOLO.
-
-## Perché YOLO non è nella directory della community
-
-In breve: YOLO scarica i suoi moduli e componenti runtime quando servono, e questo è in conflitto con le nuove regole di revisione di Obsidian. Abbiamo scelto di mantenere questo design.
-
-<details>
-<summary>Leggi la spiegazione completa</summary>
-
-**Cosa è successo**
-
-A fine novembre 2026, dopo aver introdotto nuovi controlli di revisione automatici, Obsidian ha rimosso YOLO dalla directory ufficiale dei plugin della community. **I motivi sono due: l'aggiornamento automatico integrato di YOLO su desktop e il download su richiesta di moduli e componenti runtime. Entrambi sono in conflitto con la regola di Obsidian che vieta ai plugin di installare o aggiornare se stessi o le proprie dipendenze.**
-
-Una directory ufficiale serve tutti gli utenti di Obsidian, quindi ha bisogno che tutto il codice eseguito da un plugin venga revisionato al momento dell'invio, non scaricato dopo l'installazione. **Capiamo il compromesso dietro questa regola.**
-
-**Perché YOLO separa moduli e componenti**
-
-YOLO ha molte funzionalità, ma la maggior parte delle persone ne usa solo una parte. Non volevamo che diventasse un unico grande plugin da scaricare per intero, quindi l'abbiamo diviso in parti da aggiungere quando servono:
-
-- Il **plugin principale** contiene le funzionalità che usano quasi tutti, come la chat e l'aiuto alla scrittura, e cerchiamo di mantenerlo leggero.
-- I **moduli** sono funzionalità più grandi e indipendenti, come la Whiteboard. Se ti serve, lo installi dalle impostazioni. Se no, non occupa spazio, e puoi disabilitarlo o disinstallarlo quando vuoi.
-- I **componenti runtime** sono le dipendenze pesanti dietro alcune funzionalità, come l'analisi dei PDF o il motore che esegue i modelli di embedding locali. Vengono scaricati solo la prima volta che usi quelle funzionalità. Il solo motore di embedding locale pesa circa 27 MB, e se non usi gli embedding locali non lo scarichi mai.
-
-Cosa significa per te:
-
-- Il plugin resta leggero, e spendi spazio e banda solo per ciò che usi.
-- I moduli si aggiornano per conto loro. Una correzione alla Whiteboard non deve aspettare la prossima release del plugin.
-
-**Cosa significherebbe adeguarsi**
-
-Con le nuove regole, tutto il codice eseguito da un plugin deve stare nel `main.js` revisionato al momento dell'invio. Per YOLO restano due opzioni:
-
-- **Mettere tutto in `main.js`**: `main.js` pesa già circa 5,8 MB. Reinserire tutti i moduli e i componenti runtime aggiungerebbe più di 9 MB di codice per ogni utente, più un file WASM di circa 27 MB per gli embedding locali, che tu usi o meno queste funzionalità. Ogni piccola correzione a un modulo o a un componente richiederebbe anche una nuova release dell'intero plugin.
-- **Eliminare quelle funzionalità**: knowledge base locali, analisi dei PDF e Whiteboard sparirebbero, e YOLO ne uscirebbe fortemente limitato.
-
-Non volevamo nessuna delle due, quindi YOLO mantiene il design attuale e lascia la directory ufficiale.
-
-**Cosa puoi verificare da solo**
-
-Fuori dalla directory ufficiale non c'è una revisione di Obsidian che garantisca per il plugin, quindi **usare YOLO significa fidarsi di questo repository**. Ecco cosa puoi controllare:
-
-- **Fonti fisse**: moduli e componenti runtime vengono scaricati solo dal catalogo che manteniamo noi, mai da repository di terze parti qualsiasi.
-- **Controlli di integrità**: ogni file scaricato deve superare un controllo SHA-256 prima di essere usato.
-- **Open source**: il codice del plugin, dei moduli e dei componenti runtime è tutto in questo repository. Lo scanner di Obsidian ha confermato che il `main.js` pubblicato corrisponde al sorgente byte per byte.
-
-</details>
 
 ## Roadmap
 

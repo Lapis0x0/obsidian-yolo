@@ -35,7 +35,50 @@
 </p>
 
 > [!NOTE]
-> YOLO is no longer listed in the official Obsidian Community Plugins directory. Development continues as usual. New users can install via [BRAT or manual download](#installation-and-updates); existing installations keep working. See [Why YOLO isn't in the Community directory](#why-yolo-isnt-in-the-community-directory).
+> YOLO is no longer listed in the official Obsidian Community Plugins directory. Development continues as usual. New users can install via [BRAT or manual download](#installation-and-updates); existing installations keep working.
+>
+> <details>
+> <summary>Why isn't YOLO in the Community directory?</summary>
+>
+> In short: YOLO downloads its modules and runtime components on demand, which conflicts with Obsidian's new review rules. We chose to keep that design.
+>
+> **What happened**
+>
+> In late November 2026, Obsidian removed YOLO from the official Community Plugins directory after rolling out new automated review checks. **Two things triggered the removal: YOLO's built-in desktop auto-updater, and on-demand downloads for modules and runtime components. Both conflict with Obsidian's rule against plugins installing or updating themselves or their dependencies.**
+>
+> An official directory serves every Obsidian user, so it needs all the code a plugin runs to be reviewed at submission time, not fetched after install. **We understand the trade-off behind that policy.**
+>
+> **Why YOLO splits out modules and components**
+>
+> YOLO has a lot of features, but most people only use some of them. We didn't want it to turn into one big plugin that everyone has to download in full, so we split it into pieces you add as you need them:
+>
+> - The **core plugin** has the features almost everyone uses, like chat and writing help, and we try to keep it small.
+> - **Modules** are larger standalone features like the Whiteboard. Install one from settings if you want it. If you don't, it takes up no space, and you can disable or uninstall it any time.
+> - **Runtime components** are the heavy dependencies behind certain features, like PDF parsing or the engine that runs local embedding models. They only download the first time you use those features. The local embedding engine alone is about 27 MB, and if you never use local embeddings, you never download it.
+>
+> What this means for you:
+>
+> - The plugin itself stays small, and you only spend disk space and bandwidth on what you use.
+> - Modules update on their own. A Whiteboard bug fix doesn't have to wait for the next plugin release.
+>
+> **What compliance would mean**
+>
+> Under the new rules, all code a plugin runs has to live in the `main.js` reviewed at submission. For YOLO, that leaves two options:
+>
+> - **Bundle everything into `main.js`**: `main.js` is already about 5.8 MB. Pulling all modules and runtime components back in would add more than 9 MB of code for every user, plus a roughly 27 MB WASM file for local embeddings, whether you use those features or not. Any small fix to a module or component would also require releasing the whole plugin again.
+> - **Drop those features**: local knowledge bases, PDF parsing, and the Whiteboard would all be gone, and YOLO would be left badly crippled.
+>
+> We didn't want either, so YOLO is keeping its current design and leaving the official directory.
+>
+> **What you can verify yourself**
+>
+> Outside the official directory, there's no Obsidian review vouching for the plugin, so **using YOLO comes down to trusting this repository**. Here is what you can check:
+>
+> - **Fixed sources**: modules and runtime components only download from the catalog we maintain, never from arbitrary third-party repositories.
+> - **Integrity checks**: every downloaded file must pass a SHA-256 check before it is used.
+> - **Open source**: the source for the plugin, modules, and runtime components is all in this repository. Obsidian's own scanner confirmed that the released `main.js` matches the source byte for byte.
+>
+> </details>
 
 ## Sponsors
 
@@ -135,51 +178,6 @@ Beyond the core capabilities above, YOLO also provides:
 
 > [!WARNING]
 > YOLO can't run alongside [Smart Composer](https://github.com/glowingjade/obsidian-smart-composer). Disable or uninstall Smart Composer before using YOLO.
-
-## Why YOLO isn't in the Community directory
-
-In short: YOLO downloads its modules and runtime components on demand, which conflicts with Obsidian's new review rules. We chose to keep that design.
-
-<details>
-<summary>Read the full explanation</summary>
-
-**What happened**
-
-In late November 2026, Obsidian removed YOLO from the official Community Plugins directory after rolling out new automated review checks. **Two things triggered the removal: YOLO's built-in desktop auto-updater, and on-demand downloads for modules and runtime components. Both conflict with Obsidian's rule against plugins installing or updating themselves or their dependencies.**
-
-An official directory serves every Obsidian user, so it needs all the code a plugin runs to be reviewed at submission time, not fetched after install. **We understand the trade-off behind that policy.**
-
-**Why YOLO splits out modules and components**
-
-YOLO has a lot of features, but most people only use some of them. We didn't want it to turn into one big plugin that everyone has to download in full, so we split it into pieces you add as you need them:
-
-- The **core plugin** has the features almost everyone uses, like chat and writing help, and we try to keep it small.
-- **Modules** are larger standalone features like the Whiteboard. Install one from settings if you want it. If you don't, it takes up no space, and you can disable or uninstall it any time.
-- **Runtime components** are the heavy dependencies behind certain features, like PDF parsing or the engine that runs local embedding models. They only download the first time you use those features. The local embedding engine alone is about 27 MB, and if you never use local embeddings, you never download it.
-
-What this means for you:
-
-- The plugin itself stays small, and you only spend disk space and bandwidth on what you use.
-- Modules update on their own. A Whiteboard bug fix doesn't have to wait for the next plugin release.
-
-**What compliance would mean**
-
-Under the new rules, all code a plugin runs has to live in the `main.js` reviewed at submission. For YOLO, that leaves two options:
-
-- **Bundle everything into `main.js`**: `main.js` is already about 5.8 MB. Pulling all modules and runtime components back in would add more than 9 MB of code for every user, plus a roughly 27 MB WASM file for local embeddings, whether you use those features or not. Any small fix to a module or component would also require releasing the whole plugin again.
-- **Drop those features**: local knowledge bases, PDF parsing, and the Whiteboard would all be gone, and YOLO would be left badly crippled.
-
-We didn't want either, so YOLO is keeping its current design and leaving the official directory.
-
-**What you can verify yourself**
-
-Outside the official directory, there's no Obsidian review vouching for the plugin, so **using YOLO comes down to trusting this repository**. Here is what you can check:
-
-- **Fixed sources**: modules and runtime components only download from the catalog we maintain, never from arbitrary third-party repositories.
-- **Integrity checks**: every downloaded file must pass a SHA-256 check before it is used.
-- **Open source**: the source for the plugin, modules, and runtime components is all in this repository. Obsidian's own scanner confirmed that the released `main.js` matches the source byte for byte.
-
-</details>
 
 ## Roadmap
 

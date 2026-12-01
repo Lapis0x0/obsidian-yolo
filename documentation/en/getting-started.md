@@ -4,7 +4,7 @@ This page takes you from nothing to a working YOLO: install it, configure a mode
 
 ## Install
 
-YOLO is no longer listed in Obsidian's official Community Plugins directory, so you can't find it by searching inside Obsidian. The [README](https://github.com/Lapis0x0/obsidian-yolo#why-yolo-isnt-in-the-community-directory) explains why.
+YOLO is no longer listed in Obsidian's official Community Plugins directory, so you can't find it by searching inside Obsidian. The [README](https://github.com/Lapis0x0/obsidian-yolo#readme) explains why.
 
 ### With BRAT (recommended, desktop and mobile)
 

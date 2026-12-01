@@ -4,7 +4,7 @@
 
 ### 在社区插件里搜不到 YOLO
 
-YOLO 已不在 Obsidian 官方社区插件目录中。请按 [快速开始](./getting-started.md#安装) 里的步骤用 BRAT 或手动安装。被移出目录的原因见 [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_zh-CN.md#为什么不在官方插件目录)。
+YOLO 已不在 Obsidian 官方社区插件目录中。请按 [快速开始](./getting-started.md#安装) 里的步骤用 BRAT 或手动安装。被移出目录的原因见 [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_zh-CN.md)。
 
 ### 以后怎么更新 YOLO
 

@@ -4,7 +4,7 @@
 
 ## 安装
 
-YOLO 已不在 Obsidian 官方社区插件目录中，在 Obsidian 里搜不到。原因见 [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_zh-CN.md#为什么不在官方插件目录)。
+YOLO 已不在 Obsidian 官方社区插件目录中，在 Obsidian 里搜不到。原因见 [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_zh-CN.md)。
 
 ### 通过 BRAT 安装（推荐，桌面端和移动端都适用）
 

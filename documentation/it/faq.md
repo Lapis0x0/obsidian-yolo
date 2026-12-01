@@ -4,7 +4,7 @@
 
 ### Non trovo YOLO tra i plugin della community
 
-YOLO non è più presente nella directory ufficiale dei plugin della community di Obsidian. Installalo con BRAT o manualmente, come descritto nella [Guida rapida](./getting-started.md#installazione). Il [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_it.md#perché-yolo-non-è-nella-directory-della-community) spiega perché è stato rimosso.
+YOLO non è più presente nella directory ufficiale dei plugin della community di Obsidian. Installalo con BRAT o manualmente, come descritto nella [Guida rapida](./getting-started.md#installazione). Il [README](https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_it.md) spiega perché è stato rimosso.
 
 ### Come tengo aggiornato YOLO adesso
 

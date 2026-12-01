@@ -4,7 +4,7 @@
 
 ### I can't find YOLO in Community plugins
 
-YOLO is no longer listed in Obsidian's official Community Plugins directory. Install it with BRAT or manually, as described in [Getting started](./getting-started.md#install). The [README](https://github.com/Lapis0x0/obsidian-yolo#why-yolo-isnt-in-the-community-directory) explains why it was removed.
+YOLO is no longer listed in Obsidian's official Community Plugins directory. Install it with BRAT or manually, as described in [Getting started](./getting-started.md#install). The [README](https://github.com/Lapis0x0/obsidian-yolo#readme) explains why it was removed.
 
 ### How do I keep YOLO updated now
 
