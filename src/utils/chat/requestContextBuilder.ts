@@ -40,7 +40,10 @@ import {
 } from '../../core/skills/skillPolicy'
 import { readPromptSnapshotEntries } from '../../database/json/chat/promptSnapshotStore'
 import type { YoloSettings } from '../../settings/schema/setting.types'
-import type { AssistantWorkspaceScope } from '../../types/assistant.types'
+import type {
+  Assistant,
+  AssistantWorkspaceScope,
+} from '../../types/assistant.types'
 import type {
   ChatAssistantMessage,
   ChatConversationCompactionLike,
@@ -210,7 +213,6 @@ const stripUserSelectedSkillsFromMessage = (
 }
 
 type RequestContextBuilderOptions = {
-  includeSkills?: boolean
   /**
    * Optional per-conversation system-prompt snapshot store. When omitted the
    * builder degrades to computing the system prompt fresh on every call
@@ -584,7 +586,14 @@ function getMentionedFileProperties(
 export class RequestContextBuilder {
   private app: App
   private settings: YoloSettings
-  private includeSkills: boolean
+  /**
+   * The assistant this conversation runs as. Always present: chat surfaces
+   * and `agent-api` resolve an unknown or missing id to the default assistant
+   * before building. A module chat mode still passes one but sets
+   * `contextPolicy.useAssistant: false`, which is the only way a request ends
+   * up without assistant instructions, memory, or skill preferences.
+   */
+  private readonly assistant: Assistant
   private readonly getProject: () => ChatProject | null
   private systemPromptSnapshotStore?: SystemPromptSnapshotStore
   private getPromptSourceRevision?: () => number
@@ -596,11 +605,12 @@ export class RequestContextBuilder {
   constructor(
     app: App,
     settings: YoloSettings,
+    assistant: Assistant,
     options?: RequestContextBuilderOptions,
   ) {
     this.app = app
     this.settings = settings
-    this.includeSkills = options?.includeSkills ?? true
+    this.assistant = assistant
     this.systemPromptSnapshotStore = options?.systemPromptSnapshotStore
     this.getPromptSourceRevision = options?.getPromptSourceRevision
     this.promptSourcePathsCallback = options?.promptSourcePathsCallback
@@ -616,7 +626,7 @@ export class RequestContextBuilder {
    * context and take neither.
    */
   private resolveScopeContext(
-    assistant: ReturnType<RequestContextBuilder['getCurrentAssistant']>,
+    assistant: Assistant | null,
     useAssistant: boolean,
   ): {
     workspaceScope: AssistantWorkspaceScope | undefined
@@ -639,16 +649,9 @@ export class RequestContextBuilder {
     return this.settings.chatOptions?.mentionContextMode ?? 'light'
   }
 
-  /**
-   * Resolve the assistant referenced by `settings.currentAssistantId`.
-   * Returns null when no assistant is selected or the selected id is not found,
-   * so callers can treat both cases as "no assistant".
-   */
-  private getCurrentAssistant() {
-    const currentAssistantId = this.settings.currentAssistantId
-    if (!currentAssistantId) return null
-    const assistants = this.settings.assistants ?? []
-    return assistants.find((a) => a.id === currentAssistantId) ?? null
+  /** The assistant whose settings apply to this request, or null in a module chat mode. */
+  private getActiveAssistant(useAssistant: boolean): Assistant | null {
+    return useAssistant ? this.assistant : null
   }
 
   public async generateRequestMessages(args: {
@@ -2055,14 +2058,13 @@ ${entries}
     moduleChatModeId?: string,
     modeEnvironmentPrompt?: string,
   ): string {
-    // `useAssistant === false` (module chat modes) makes `getCurrentAssistant`
-    // return null below, which already changes the `assistant` field of this
-    // fingerprint whenever an assistant WAS selected. The explicit
-    // `useAssistant`/`modePersonaPrompt` entries below additionally cover the
-    // "no assistant selected either way" edge case, and the persona text
-    // itself, which the `assistant` field can't see.
+    // A module chat mode (`useAssistant === false`) has no active assistant,
+    // so the `assistant` field of this fingerprint already changes when a
+    // conversation moves into or out of one. `useAssistant` is listed anyway
+    // to state the policy directly, and `modePersonaPrompt` because the
+    // persona text itself is invisible to the `assistant` field.
     const useAssistant = contextPolicy?.useAssistant ?? true
-    const assistant = useAssistant ? this.getCurrentAssistant() : null
+    const assistant = this.getActiveAssistant(useAssistant)
     const latestCompaction = getLatestChatConversationCompaction(compaction)
     // The exact memory indexes this request will read. Captures baseDir, the
     // assistant name, AND the sibling-driven duplicate index — so a same-named
@@ -2072,7 +2074,7 @@ ${entries}
     // never reach the system prompt, so editing one must not evict the prefix.
     const memoryPaths = resolveMemoryIndexPaths({
       settings: this.settings,
-      assistantId: this.settings.currentAssistantId,
+      assistantId: this.assistant.id,
       projectId: useAssistant ? this.getProject()?.id : undefined,
     })
 
@@ -2101,7 +2103,6 @@ ${entries}
       modeEnvironmentPrompt: modeEnvironmentPrompt?.trim() ?? '',
       useAssistant,
       modePersonaPrompt: modePersonaPrompt?.trim() ?? '',
-      includeSkills: this.includeSkills,
       systemPrompt: this.settings.systemPrompt ?? '',
       // Normalize the same way the real path/skill lookups do, so cosmetic-only
       // edits (trailing slash, whitespace) don't needlessly evict the snapshot.
@@ -2109,7 +2110,7 @@ ${entries}
       disabledSkillIds: [...(this.settings.skills?.disabledSkillIds ?? [])]
         .map((id) => id.trim())
         .sort(),
-      currentAssistantId: this.settings.currentAssistantId ?? '',
+      currentAssistantId: this.assistant.id,
       // Distinguishes module modes whose `modePersonaPrompt` text happens to
       // be identical (unlikely but not disallowed) — the mode's declared
       // skill set can still differ, and that's what `<available_skills>`
@@ -2176,7 +2177,7 @@ ${entries}
     // fall out below for free (each already keys off `currentAssistant`).
     // Only the assistant-instructions section and skills policy need an
     // explicit branch — see `buildCustomInstructionsSubsections`.
-    const currentAssistant = useAssistant ? this.getCurrentAssistant() : null
+    const currentAssistant = this.getActiveAssistant(useAssistant)
 
     // Custom-instructions block — split into sub-sections so that memory /
     // skills / system text can be counted independently. Order MUST match the
@@ -2311,7 +2312,7 @@ ${entries}
     moduleChatModeId?: string,
   ): Promise<SystemPromptSections> {
     const sections: SystemPromptSections = []
-    const currentAssistant = useAssistant ? this.getCurrentAssistant() : null
+    const currentAssistant = this.getActiveAssistant(useAssistant)
 
     // Custom system prompt (global). `![[Note]]` embeds written here are
     // expanded to the note's text in place; see expandPromptEmbeds. This and
@@ -2418,37 +2419,32 @@ ${memoryLocationRule}
 </memory_rules>`,
     })
 
-    if (this.includeSkills) {
-      const disabledSkillNames = this.settings.skills?.disabledSkillIds ?? []
-      const skillScope: LiteSkillScope | undefined = moduleChatModeId
-        ? { moduleChatModeId }
-        : undefined
-      // Module chat modes bypass assistant skill preferences entirely: the
-      // allowed set is the mode's own declared skills (scoped by
-      // `moduleChatModeId`) plus every enabled vault skill. Built-in modes
-      // keep the exact prior behavior: no assistant selected means no skills.
-      const enabledSkillEntries =
-        useAssistant && !currentAssistant
-          ? []
-          : (
-              await listLiteSkillEntries(this.app, {
-                settings: this.settings,
-                scope: skillScope,
-              })
-            ).filter((skill) =>
-              isSkillEnabledForAssistant({
-                assistant: useAssistant ? currentAssistant : null,
-                skillName: skill.name,
-                disabledSkillNames,
-                defaultLoadMode: skill.mode,
-              }),
-            )
+    const disabledSkillNames = this.settings.skills?.disabledSkillIds ?? []
+    const skillScope: LiteSkillScope | undefined = moduleChatModeId
+      ? { moduleChatModeId }
+      : undefined
+    // A module chat mode has no active assistant, so assistant skill
+    // preferences do not apply: the allowed set is the mode's own declared
+    // skills (scoped by `moduleChatModeId`) plus every globally enabled skill.
+    const enabledSkillEntries = (
+      await listLiteSkillEntries(this.app, {
+        settings: this.settings,
+        scope: skillScope,
+      })
+    ).filter((skill) =>
+      isSkillEnabledForAssistant({
+        assistant: currentAssistant,
+        skillName: skill.name,
+        disabledSkillNames,
+        defaultLoadMode: skill.mode,
+      }),
+    )
 
-      if (enabledSkillEntries.length > 0) {
-        sections.push({
-          bucket: 'skills',
-          id: 'skills.available',
-          content: `<available_skills>
+    if (enabledSkillEntries.length > 0) {
+      sections.push({
+        bucket: 'skills',
+        id: 'skills.available',
+        content: `<available_skills>
 ${enabledSkillEntries
   .map(
     (skill) =>
@@ -2456,46 +2452,46 @@ ${enabledSkillEntries
   )
   .join('\n')}
 </available_skills>`,
-        })
+      })
 
-        sections.push({
-          bucket: 'skills',
-          id: 'skills.usage-rules',
-          content: `<skills_usage_rules>
+      sections.push({
+        bucket: 'skills',
+        id: 'skills.usage-rules',
+        content: `<skills_usage_rules>
 - To use a skill, read its full body from the listed path, exactly as written.
 - Skills in <always_on_skills> or <user_selected_skills> are already loaded.
 </skills_usage_rules>`,
-        })
-      }
-
-      const alwaysSkills = enabledSkillEntries.filter((skill) => {
-        return (
-          resolveAssistantSkillPolicy({
-            assistant: currentAssistant,
-            skillName: skill.name,
-            defaultLoadMode: skill.mode,
-          }).loadMode === 'always'
-        )
       })
-      if (alwaysSkills.length > 0) {
-        const loadedAlwaysSkills = await Promise.all(
-          alwaysSkills.map((skill) =>
-            getLiteSkillDocument({
-              app: this.app,
-              name: skill.name,
-              settings: this.settings,
-              scope: skillScope,
-            }),
-          ),
-        )
-        const validAlwaysSkills = loadedAlwaysSkills.filter(
-          (skill): skill is NonNullable<typeof skill> => Boolean(skill),
-        )
-        if (validAlwaysSkills.length > 0) {
-          sections.push({
-            bucket: 'skills',
-            id: 'skills.always-on',
-            content: `<always_on_skills>
+    }
+
+    const alwaysSkills = enabledSkillEntries.filter((skill) => {
+      return (
+        resolveAssistantSkillPolicy({
+          assistant: currentAssistant,
+          skillName: skill.name,
+          defaultLoadMode: skill.mode,
+        }).loadMode === 'always'
+      )
+    })
+    if (alwaysSkills.length > 0) {
+      const loadedAlwaysSkills = await Promise.all(
+        alwaysSkills.map((skill) =>
+          getLiteSkillDocument({
+            app: this.app,
+            name: skill.name,
+            settings: this.settings,
+            scope: skillScope,
+          }),
+        ),
+      )
+      const validAlwaysSkills = loadedAlwaysSkills.filter(
+        (skill): skill is NonNullable<typeof skill> => Boolean(skill),
+      )
+      if (validAlwaysSkills.length > 0) {
+        sections.push({
+          bucket: 'skills',
+          id: 'skills.always-on',
+          content: `<always_on_skills>
 ${validAlwaysSkills
   .map(
     (skill) => `<skill name="${skill.entry.name}" path="${skill.entry.path}">
@@ -2504,8 +2500,7 @@ ${skill.content}
   )
   .join('\n\n')}
 </always_on_skills>`,
-          })
-        }
+        })
       }
     }
 

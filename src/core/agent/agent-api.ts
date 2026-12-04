@@ -46,7 +46,7 @@ import type { YoloAgentCapability } from './capability-profile'
 import { resolveWorkspaceScopeForRuntimeInput } from './chat-runtime-inputs'
 import { resolveChatModeRuntime } from './chat-runtime-profiles'
 import { resolveAutoContextCompactionInput } from './compaction'
-import { DEFAULT_ASSISTANT_ID } from './default-assistant'
+import { resolveAssistantOrDefault } from './default-assistant'
 import { type AgentRunKind, HEADLESS_RUN } from './run-kind'
 import type {
   AgentConversationState,
@@ -487,13 +487,22 @@ export async function resolveAgentApiRunInput({
    */
   moduleToolSets?: readonly RegisteredModuleToolSetV1[]
 }): Promise<AgentApiRunInput> {
-  const assistantId =
-    request.assistantId ?? settings.currentAssistantId ?? DEFAULT_ASSISTANT_ID
-  const assistant =
-    settings.assistants.find((candidate) => candidate.id === assistantId) ??
-    null
+  // An explicit id must name a real assistant, as external agent tasks
+  // already require; only an absent one falls back (current, then default).
+  if (
+    request.assistantId !== undefined &&
+    !settings.assistants.some(
+      (candidate) => candidate.id === request.assistantId,
+    )
+  ) {
+    throw new Error(`Unknown assistantId: ${request.assistantId}`)
+  }
+  const assistant = resolveAssistantOrDefault(
+    settings.assistants,
+    request.assistantId ?? settings.currentAssistantId,
+  )
   const requestedModelId =
-    request.modelId || assistant?.modelId || settings.chatModelId
+    request.modelId || assistant.modelId || settings.chatModelId
   const resolvedClient = getChatModelClient({
     settings,
     modelId: requestedModelId,
@@ -535,12 +544,9 @@ export async function resolveAgentApiRunInput({
   })
   const requestContextBuilder = new RequestContextBuilder(
     app,
+    settings,
+    assistant,
     {
-      ...settings,
-      currentAssistantId: assistant?.id,
-    },
-    {
-      includeSkills: true,
       systemPromptSnapshotStore: agentService.getSystemPromptSnapshotStore(),
       getPromptSourceRevision: () =>
         agentService.getPromptSourceWatcher().getRevision(),
@@ -603,7 +609,7 @@ export async function resolveAgentApiRunInput({
       apiType: provider?.apiType ?? null,
       messages,
       conversationId,
-      assistantId: assistant?.id,
+      assistantId: assistant.id,
       sourceUserMessageId,
       requestContextBuilder,
       mcpManager,

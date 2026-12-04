@@ -25,6 +25,7 @@ import type {
   ToolChatMode,
 } from '../../../core/agent/chat-mode'
 import { resolveChatModeRuntime } from '../../../core/agent/chat-runtime-profiles'
+import { resolveAssistantOrDefault } from '../../../core/agent/default-assistant'
 import { CHAT_RUN } from '../../../core/agent/run-kind'
 import { getEnabledAssistantToolNames } from '../../../core/agent/tool-preferences'
 import { materializeTextEditPlan } from '../../../core/edits/textEditEngine'
@@ -282,18 +283,12 @@ export function QuickAskPanel({
   // override and takes precedence over the persisted quickAskAssistantId, but
   // we do NOT write it back to settings — the user's persisted preference is
   // preserved for future Quick Ask sessions. If the override does not match a
-  // known assistant (e.g. it was deleted), fall back to the persisted choice.
-  const [selectedAssistant, setSelectedAssistant] = useState<Assistant | null>(
-    () => {
-      const overrideAssistant = initialAssistantId
-        ? assistants.find((a) => a.id === initialAssistantId)
-        : null
-      if (overrideAssistant) return overrideAssistant
-      if (currentAssistantId) {
-        return assistants.find((a) => a.id === currentAssistantId) || null
-      }
-      return null
-    },
+  // known assistant (e.g. it was deleted), fall back to the persisted choice,
+  // and from there to the default assistant, exactly as the chat view does.
+  const [selectedAssistant, setSelectedAssistant] = useState<Assistant>(
+    () =>
+      assistants.find((a) => a.id === initialAssistantId) ??
+      resolveAssistantOrDefault(assistants, currentAssistantId),
   )
   const [conversationId] = useState(() => uuidv4())
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
@@ -510,10 +505,6 @@ export function QuickAskPanel({
 
   const allSkillEntries = useLiteSkillEntries(app, { settings })
   const availableSkills = useMemo(() => {
-    if (!selectedAssistant) {
-      return []
-    }
-
     const disabledSkillNames = settings.skills?.disabledSkillIds ?? []
     return allSkillEntries.filter((skill) =>
       isSkillEnabledForAssistant({
@@ -658,24 +649,13 @@ export function QuickAskPanel({
     }
   }, [mentionables, selectionMentionable])
 
-  // System prompt is intentionally minimal: Quick Ask's "current editor scene"
-  // (file path/title, cursor context, selection) is stamped onto each user
-  // message as it is sent — see editorSnapshotInjection below.
-  const requestContextBuilder = useMemo(() => {
-    const globalSystemPrompt = settings.systemPrompt || ''
-    const assistantPrompt = selectedAssistant?.systemPrompt || ''
-    const combinedSystemPrompt =
-      `${globalSystemPrompt}\n\n${assistantPrompt}`.trim()
-
-    return new RequestContextBuilder(
-      app,
-      {
-        ...settings,
-        currentAssistantId: selectedAssistant?.id,
-        systemPrompt: combinedSystemPrompt,
-      },
-      {
-        includeSkills: mode === 'agent' || mode === 'ask',
+  // Same system prompt assembly as the chat view. Quick Ask's "current editor
+  // scene" (file path/title, cursor context, selection) is not part of it: it
+  // is stamped onto each user message as it is sent — see
+  // editorSnapshotInjection below.
+  const requestContextBuilder = useMemo(
+    () =>
+      new RequestContextBuilder(app, settings, selectedAssistant, {
         systemPromptSnapshotStore: plugin
           .getAgentService()
           .getSystemPromptSnapshotStore(),
@@ -686,9 +666,9 @@ export function QuickAskPanel({
             .getAgentService()
             .getPromptSourceWatcher()
             .setWatchedPaths(paths),
-      },
-    )
-  }, [app, mode, selectedAssistant, settings, plugin])
+      }),
+    [app, selectedAssistant, settings, plugin],
+  )
 
   const editorSnapshotInjection =
     useMemo<EditorSnapshotInjection | null>(() => {
@@ -1053,15 +1033,15 @@ export function QuickAskPanel({
         })
         const effectiveModel = model
         const disabledSkillNames = settings.skills?.disabledSkillIds ?? []
-        const enabledSkillEntries = selectedAssistant
-          ? (await listLiteSkillEntries(app, { settings })).filter((skill) =>
-              isSkillEnabledForAssistant({
-                assistant: selectedAssistant,
-                skillName: skill.name,
-                disabledSkillNames,
-              }),
-            )
-          : []
+        const enabledSkillEntries = (
+          await listLiteSkillEntries(app, { settings })
+        ).filter((skill) =>
+          isSkillEnabledForAssistant({
+            assistant: selectedAssistant,
+            skillName: skill.name,
+            disabledSkillNames,
+          }),
+        )
         const allowedSkillPaths = enabledSkillEntries.map((skill) => skill.path)
 
         const agentService = plugin.getAgentService()
@@ -2028,7 +2008,7 @@ export function QuickAskPanel({
                 quickAskSurfacePreset.userMessage.showReasoningSelect
               }
               showPlaceholder={false}
-              currentAssistantId={selectedAssistant?.id}
+              currentAssistantId={selectedAssistant.id}
               currentChatMode={mode === 'continue' ? undefined : mode}
               allowAgentModeOption={
                 quickAskSurfacePreset.userMessage.allowAgentModeOption
@@ -2060,7 +2040,7 @@ export function QuickAskPanel({
       quickAskChatAreaClassName,
       quickAskSurfacePreset,
       registerChatUserInputRef,
-      selectedAssistant?.id,
+      selectedAssistant.id,
       setSettings,
       settings,
       submitMessage,
@@ -2098,7 +2078,7 @@ export function QuickAskPanel({
           settings.continuationOptions?.continuationModelId ?? '',
           settings.chatModelId,
           getQuickAskRenderVersionObjectId(settings.chatModels),
-          selectedAssistant?.id ?? '',
+          selectedAssistant.id ?? '',
           mode,
           quickAskSurfacePreset.userMessage.showReasoningSelect,
           quickAskSurfacePreset.userMessage.allowAgentModeOption,
@@ -2116,7 +2096,7 @@ export function QuickAskPanel({
       latestTimelineAssistantToolGroupKey,
       mode,
       quickAskSurfacePreset,
-      selectedAssistant?.id,
+      selectedAssistant.id,
       settings,
     ],
   )
@@ -2283,14 +2263,11 @@ export function QuickAskPanel({
                             }
                           }}
                         >
-                          {selectedAssistant && (
-                            <span className="yolo-quick-ask-assistant-icon">
-                              {renderAssistantIcon(selectedAssistant.icon, 14)}
-                            </span>
-                          )}
+                          <span className="yolo-quick-ask-assistant-icon">
+                            {renderAssistantIcon(selectedAssistant.icon, 14)}
+                          </span>
                           <span className="yolo-quick-ask-assistant-name">
-                            {selectedAssistant?.name ||
-                              t('quickAsk.noAssistant', 'No Assistant')}
+                            {selectedAssistant.name}
                           </span>
                           {isAssistantMenuOpen ? (
                             <ChevronUp size={12} />
@@ -2313,12 +2290,12 @@ export function QuickAskPanel({
                       >
                         <AssistantSelectMenu
                           assistants={assistants}
-                          currentAssistantId={selectedAssistant?.id}
+                          currentAssistantId={selectedAssistant.id}
                           onSelect={(assistant) => {
                             setSelectedAssistant(assistant)
                             void setSettings({
                               ...settings,
-                              quickAskAssistantId: assistant?.id,
+                              quickAskAssistantId: assistant.id,
                             })
                             setMenuOpen('assistant', false)
                             requestAnimationFrame(() => {

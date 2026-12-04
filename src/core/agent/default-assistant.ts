@@ -16,6 +16,31 @@ const DEFAULT_ASSISTANT_SYSTEM_PROMPT = ''
 export const isDefaultAssistantId = (assistantId?: string | null): boolean =>
   assistantId === DEFAULT_ASSISTANT_ID
 
+/**
+ * The assistant `assistantId` names, or the default assistant when it names
+ * none or one that no longer exists. Every surface that runs a conversation
+ * resolves its assistant through this, so "no assistant" never reaches prompt
+ * assembly. Settings always hold a default assistant
+ * (`ensureDefaultAssistantInSettings` runs on every load and save), so a
+ * missing one is a broken invariant, not a state to paper over.
+ */
+export const resolveAssistantOrDefault = (
+  assistants: readonly Assistant[],
+  assistantId: string | null | undefined,
+): Assistant => {
+  const named = assistantId
+    ? assistants.find((assistant) => assistant.id === assistantId)
+    : undefined
+  if (named) return named
+  const defaultAssistant = assistants.find((assistant) =>
+    isDefaultAssistantId(assistant.id),
+  )
+  if (!defaultAssistant) {
+    throw new Error('[YOLO] Settings hold no default assistant.')
+  }
+  return defaultAssistant
+}
+
 export const createDefaultAssistant = (): Assistant => ({
   id: DEFAULT_ASSISTANT_ID,
   name: DEFAULT_ASSISTANT_NAME,

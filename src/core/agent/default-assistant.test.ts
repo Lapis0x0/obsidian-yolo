@@ -2,7 +2,9 @@ import { parseYoloSettings } from '../../settings/schema/settings'
 
 import {
   DEFAULT_ASSISTANT_ID,
+  createDefaultAssistant,
   ensureDefaultAssistantInSettings,
+  resolveAssistantOrDefault,
 } from './default-assistant'
 
 const createBaseSettings = () =>
@@ -163,5 +165,30 @@ describe('ensureDefaultAssistantInSettings', () => {
 
     const fixedResult = ensureDefaultAssistantInSettings(fixedSettings)
     expect(fixedResult.assistants[0]?.modelId).toBe('model-a')
+  })
+})
+
+describe('resolveAssistantOrDefault', () => {
+  const defaultAssistant = createDefaultAssistant()
+  const writer = { ...createDefaultAssistant(), id: 'writer', name: 'Writer' }
+  const assistants = [defaultAssistant, writer]
+
+  it('returns the assistant the id names', () => {
+    expect(resolveAssistantOrDefault(assistants, 'writer')).toBe(writer)
+  })
+
+  it('falls back to the default assistant for a missing or unknown id', () => {
+    expect(resolveAssistantOrDefault(assistants, undefined)).toBe(
+      defaultAssistant,
+    )
+    expect(resolveAssistantOrDefault(assistants, 'deleted')).toBe(
+      defaultAssistant,
+    )
+  })
+
+  it('throws when settings break the always-a-default invariant', () => {
+    expect(() => resolveAssistantOrDefault([writer], 'deleted')).toThrow(
+      'no default assistant',
+    )
   })
 })

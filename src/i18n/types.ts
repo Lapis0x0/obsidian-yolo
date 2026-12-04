@@ -2256,8 +2256,6 @@ export type TranslationKeys = {
   // Quick Ask
   quickAsk?: {
     selectAssistant?: string
-    noAssistant?: string
-    noAssistantDescription?: string
     navigationHint?: string
     inputPlaceholder?: string
     continuePlaceholder?: string

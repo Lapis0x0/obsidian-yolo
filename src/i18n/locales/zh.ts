@@ -2464,8 +2464,6 @@ export const zh: TranslationKeys = {
 
   quickAsk: {
     selectAssistant: '选择助手',
-    noAssistant: '无助手',
-    noAssistantDescription: '使用默认系统提示词',
     navigationHint: '↑↓ 导航，Enter 选择，Esc 取消',
     inputPlaceholder: '输入问题...',
     continuePlaceholder: '留空则直接续写，或输入具体要求…',

@@ -296,6 +296,17 @@ describe('agent api helpers', () => {
     )
   })
 
+  it('rejects an explicit assistant id that names no assistant', async () => {
+    await expect(
+      resolveAgentApiRunInput(
+        buildResolveAgentApiRunInputArgs({
+          prompt: 'hi',
+          assistantId: 'deleted-assistant',
+        }),
+      ),
+    ).rejects.toThrow('Unknown assistantId: deleted-assistant')
+  })
+
   it('throws when neither prompt nor messages is provided', async () => {
     await expect(
       resolveAgentApiRunInput(buildResolveAgentApiRunInputArgs({})),

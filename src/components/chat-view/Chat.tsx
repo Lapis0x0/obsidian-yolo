@@ -32,6 +32,7 @@ import {
   isModuleChatMode,
 } from '../../core/agent/chat-mode'
 import { getLatestAssistantContextUsage } from '../../core/agent/compaction'
+import { resolveAssistantOrDefault } from '../../core/agent/default-assistant'
 import { subagentTaskRegistry } from '../../core/agent/subagent/task-registry'
 import {
   type ChatRuntimeId,
@@ -524,12 +525,13 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     initialReasoningLevel,
     getReasoningLevelForModelId,
   })
-  const effectiveSettings = useMemo(
-    () => ({
-      ...settings,
-      currentAssistantId: conversationAssistantId,
-    }),
-    [conversationAssistantId, settings],
+  // An id the conversation remembers can name an assistant deleted since; the
+  // preferences hook re-points it, and until then the request runs as the
+  // default assistant rather than as no assistant at all.
+  const conversationAssistant = useMemo(
+    () =>
+      resolveAssistantOrDefault(settings.assistants, conversationAssistantId),
+    [conversationAssistantId, settings.assistants],
   )
   // 当前对话所属的项目。由 useConversationProject 在下方求出后写入；请求上下文
   // 在发请求时经 getter 读取，对话进出项目不必重建 builder。
@@ -539,7 +541,7 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     [],
   )
   const requestContextBuilder = useMemo(() => {
-    return new RequestContextBuilder(app, effectiveSettings, {
+    return new RequestContextBuilder(app, settings, conversationAssistant, {
       getProject: () => conversationProjectRef.current,
       systemPromptSnapshotStore: agentService.getSystemPromptSnapshotStore(),
       getPromptSourceRevision: () =>
@@ -547,8 +549,8 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
       promptSourcePathsCallback: (paths) =>
         agentService.getPromptSourceWatcher().setWatchedPaths(paths),
     })
-  }, [app, effectiveSettings, agentService])
-  // Recreated whenever `effectiveSettings` changes — ChatSessionController
+  }, [app, settings, conversationAssistant, agentService])
+  // Recreated whenever settings or the assistant change — ChatSessionController
   // reads it through this ref (never a captured reference) so a settings
   // change doesn't leave the controller calling a stale instance.
   const requestContextBuilderRef = useLatestRef(requestContextBuilder)

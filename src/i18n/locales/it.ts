@@ -2488,8 +2488,6 @@ export const it: DeepPartial<TranslationKeys> = {
 
   quickAsk: {
     selectAssistant: 'Seleziona un assistente',
-    noAssistant: 'Nessun assistente',
-    noAssistantDescription: 'Usa prompt di sistema predefinito',
     navigationHint: '↑↓ per navigare, Invio per selezionare, Esc per annullare',
     inputPlaceholder: 'Fai una domanda...',
     continuePlaceholder:

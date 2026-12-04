@@ -2615,8 +2615,6 @@ export const en: TranslationKeys = {
 
   quickAsk: {
     selectAssistant: 'Select an assistant',
-    noAssistant: 'No assistant',
-    noAssistantDescription: 'Use default system prompt',
     navigationHint: 'Use ↑/↓ to navigate, enter to select, esc to cancel',
     inputPlaceholder: 'Ask a question...',
     continuePlaceholder:
