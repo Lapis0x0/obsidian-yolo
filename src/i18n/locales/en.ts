@@ -1836,8 +1836,6 @@ export const en: TranslationKeys = {
       deleteTitle: 'Delete project',
       deleteMessage: 'Its conversations are kept and move back to Recent.',
       create: 'Create project',
-      expand: 'Show conversations',
-      collapse: 'Hide conversations',
       noConversations: 'No conversations yet',
       moveToProject: 'Move to project',
       removeFromProject: 'Remove from project',

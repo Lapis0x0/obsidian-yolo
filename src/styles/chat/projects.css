@@ -91,7 +91,7 @@ ul.yolo-chat-sidebar-project-list {
 }
 
 .yolo-chat-sidebar-project-item:not(.is-open):has(
-    > .yolo-chat-sidebar-project:is(:hover, .is-active)
+    > .yolo-chat-sidebar-project:is(:hover, .is-active, .is-menu-open)
   )::before {
   background: var(--background-modifier-hover);
 }
@@ -120,7 +120,11 @@ ul.yolo-chat-sidebar-project-list {
 }
 
 .yolo-chat-sidebar-project-item.is-expanded
-  button.yolo-chat-sidebar-project-conversation:is(:hover, .is-active) {
+  button.yolo-chat-sidebar-project-conversation:is(
+    :hover,
+    .is-active,
+    .is-menu-open
+  ) {
   background: color-mix(in srgb, var(--yolo-project-color) 14%, transparent);
 }
 
@@ -152,7 +156,7 @@ ul.yolo-chat-sidebar-project-list {
 }
 
 /* 悬停、选中的底色画在项目条目的伪元素上（见上） */
-.yolo-chat-sidebar-project:is(:hover, .is-active) {
+.yolo-chat-sidebar-project:is(:hover, .is-active, .is-menu-open) {
   color: var(--text-normal);
 }
 
@@ -201,7 +205,7 @@ button.yolo-chat-sidebar-project-main {
   white-space: nowrap;
 }
 
-/* 行尾：平时是对话数或状态点，悬停或展开时换成展开箭头 */
+/* 行尾：平时是对话数或状态点，悬停时换成 ⋯ 和新对话两个按钮 */
 .yolo-chat-sidebar-project-meta {
   display: flex;
   flex-shrink: 0;
@@ -214,41 +218,68 @@ button.yolo-chat-sidebar-project-main {
   font-variant-numeric: tabular-nums;
 }
 
-.yolo-chat-sidebar-project button.yolo-chat-sidebar-project-toggle {
+/* 按钮平时不占位置，名字可以用满整行；看不见时仍能用 Tab 走到 */
+.yolo-chat-sidebar-project-actions {
   position: absolute;
   inset-inline-end: 4px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.yolo-chat-sidebar-project button.yolo-chat-sidebar-project-action {
   display: grid;
   place-items: center;
   width: 24px;
   height: 24px;
   padding: 0;
   border-radius: var(--radius-s);
-  color: var(--text-faint);
-  opacity: 0;
+  color: var(--text-muted);
 }
 
-.yolo-chat-sidebar-project button.yolo-chat-sidebar-project-toggle:hover {
+.yolo-chat-sidebar-project button.yolo-chat-sidebar-project-action:hover {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
-.yolo-chat-sidebar-project-toggle svg {
-  transition: transform var(--yolo-anim-duration-feedback)
-    var(--yolo-anim-ease-out);
-}
-
-.yolo-chat-sidebar-project-toggle[aria-expanded='true'] svg {
-  transform: rotate(90deg);
-}
-
-.yolo-chat-sidebar-project:is(:hover, .is-expanded, :focus-within)
+.yolo-chat-sidebar-project:is(
+    :hover,
+    .is-menu-open,
+    :has(.yolo-chat-sidebar-project-action:focus-visible)
+  )
   .yolo-chat-sidebar-project-meta {
-  opacity: 0;
+  width: 58px;
+  padding: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
-.yolo-chat-sidebar-project:is(:hover, .is-expanded, :focus-within)
-  button.yolo-chat-sidebar-project-toggle {
+.yolo-chat-sidebar-project:is(
+    :hover,
+    .is-menu-open,
+    :has(.yolo-chat-sidebar-project-action:focus-visible)
+  )
+  .yolo-chat-sidebar-project-actions {
   opacity: 1;
+  pointer-events: auto;
+}
+
+/* 触屏没有悬停：按钮常驻，排在对话数后面 */
+@media (hover: none) {
+  .yolo-chat-sidebar-project .yolo-chat-sidebar-project-meta {
+    width: auto;
+    padding-inline-end: 4px;
+    visibility: visible;
+  }
+
+  .yolo-chat-sidebar-project .yolo-chat-sidebar-project-actions {
+    position: static;
+    flex-shrink: 0;
+    margin-inline-end: 4px;
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 /* 展开的对话：左侧一条细线把它们挂在项目下面 */
@@ -293,14 +324,106 @@ button.yolo-chat-sidebar-project-conversation {
   white-space: nowrap;
 }
 
-button.yolo-chat-sidebar-project-conversation:hover {
+button.yolo-chat-sidebar-project-conversation:is(
+    :hover,
+    .is-active,
+    .is-menu-open
+  ) {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
-button.yolo-chat-sidebar-project-conversation.is-active {
+.yolo-chat-sidebar-project-conversation.is-retrying
+  .yolo-chat-sidebar-project-conversation-title {
+  opacity: 0.45;
+}
+
+/* 行尾的 ⋯：悬停时出现，盖在行上，不改变标题的宽度。运行时标记、状态点让位
+ * 给它；没有这些时标题的尾部在它下面淡出 */
+li.yolo-chat-sidebar-project-conversation-row {
+  position: relative;
+}
+
+button.yolo-chat-sidebar-project-conversation {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+button.yolo-chat-sidebar-project-conversation-more {
+  position: absolute;
+  inset-block-start: calc((100% - 24px) / 2);
+  /* 与下面对话列表的 ⋯ 同一列 */
+  inset-inline-end: 11px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+button.yolo-chat-sidebar-project-conversation-more:is(
+    :hover,
+    [aria-expanded='true']
+  ) {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
+}
+
+.yolo-chat-sidebar-project-conversation-row:is(
+    :hover,
+    :has(> [aria-expanded='true']),
+    :has(> .yolo-chat-sidebar-project-conversation-more:focus-visible)
+  ) {
+  > .yolo-chat-sidebar-project-conversation-more {
+    opacity: 1;
+  }
+
+  > .yolo-chat-sidebar-project-conversation
+    > :not(.yolo-chat-sidebar-project-conversation-title) {
+    opacity: 0;
+  }
+
+  > .yolo-chat-sidebar-project-conversation
+    > .yolo-chat-sidebar-project-conversation-title:last-child {
+    mask-image: linear-gradient(to left, transparent 25px, #000 49px);
+  }
+}
+
+/* 指针停在 ⋯ 上时，行仍然是悬停的样子 */
+.yolo-chat-sidebar-project-conversation-row:hover
+  > button.yolo-chat-sidebar-project-conversation {
+  background: color-mix(in srgb, var(--yolo-project-color) 14%, transparent);
+  color: var(--text-normal);
+}
+
+/* 拖动、落位时不显形：被拖的行自己移动，⋯ 留在原处 */
+.yolo-chat-sidebar-scroll[data-sorting]
+  button.yolo-chat-sidebar-project-conversation-more,
+.yolo-chat-sidebar-project-conversation[data-sort-state]
+  ~ button.yolo-chat-sidebar-project-conversation-more {
+  opacity: 0;
+}
+
+/* 改名：输入框占住这一行，文字左缘与标题对齐 */
+.yolo-chat-sidebar-project-conversation-editor {
+  display: flex;
+  align-items: center;
+  height: var(--yolo-chat-sidebar-row-height);
+}
+
+input[type='text'].yolo-chat-sidebar-project-conversation-input {
+  width: 100%;
+  height: 28px;
+  padding: 0 9px;
+  font-size: var(--yolo-font-ui-emphasis);
 }
 
 button.yolo-chat-sidebar-project-more {

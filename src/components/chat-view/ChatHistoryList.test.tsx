@@ -72,16 +72,19 @@ import type { ChatConversationMetadata } from '../../database/json/chat/types'
 
 import {
   ChatHistoryList,
-  clampContextMenuPosition,
   computeMiddleTruncatedTitle,
   computeNextHighlightedIndex,
-  navigateContextMenu,
-  registerChatListMenuKeys,
   registerChatListPanelKeys,
-  resolveChatListDeleteConfirmation,
   resolveChatListSearchKeyboardAction,
   splitTitleForMiddleTruncation,
 } from './ChatHistoryList'
+import {
+  clampContextMenuPosition,
+  navigateContextMenu,
+  placeSubmenu,
+  registerContextMenuKeys,
+} from './ContextMenu'
+import { resolveDeleteConfirmation } from './useDeleteConfirmation'
 
 const chat = (
   id: string,
@@ -254,38 +257,40 @@ describe('ChatHistoryList', () => {
     expect(html.match(/data-runtime-id=/g)).toHaveLength(3)
   })
 
-  // 侧边栏一行只有两百多像素：悬停只露删除和 ⋯，改名 / 置顶 / 重试命名 /
-  // 导出都收进 ⋯ 菜单。删除仍常驻行内（issue #567），排在 ⋯ 之前。
-  it('renders only delete and more inline, delete first, always reachable by Tab', () => {
-    const rows = historyRows(createTree([chat('yolo', 'Normal')]))
-    expect(rows).toHaveLength(1)
-    const row = rows[0]
+  // 悬停只露 ⋯，其余操作都在菜单里。Mod+Backspace 等确认时才露出删除，
+  // 给键盘操作一个看得见的提示。
+  it('renders only the more button inline until a keyboard delete awaits confirmation', () => {
+    const row = historyRows(createTree([chat('yolo', 'Normal')]))[0]
     if (!row) throw new Error('expected a row')
-    const html = renderToStaticMarkup(
-      (unwrapMemoType(row.type) as (props: typeof row.props) => ReactElement)(
-        row.props,
-      ),
+    const render = unwrapMemoType(row.type) as (
+      props: typeof row.props,
+    ) => ReactElement
+
+    const idle = renderToStaticMarkup(render(row.props))
+    expect(idle).toContain('yolo-chat-list-more-button')
+    expect(idle).not.toContain('yolo-chat-list-delete-button')
+
+    const confirming = renderToStaticMarkup(
+      render({ ...row.props, isConfirmingDelete: true }),
     )
+    expect(confirming).toContain('yolo-chat-list-delete-button')
+    expect(confirming).toContain('aria-label="Click again to delete"')
 
-    const deleteIndex = html.indexOf('yolo-chat-list-delete-button')
-    const moreIndex = html.indexOf('yolo-chat-list-more-button')
-    expect(deleteIndex).toBeGreaterThan(-1)
-    expect(moreIndex).toBeGreaterThan(deleteIndex)
-    expect(html).not.toContain('aria-label="Edit"')
-    expect(html).not.toContain('aria-label="Pin"')
-    expect(html).not.toContain('aria-label="Retry title"')
-
-    const tagStart = html.lastIndexOf('<button', deleteIndex)
-    const tagEnd = html.indexOf('>', tagStart)
-    const deleteButtonTag = html.slice(tagStart, tagEnd + 1)
-    expect(deleteButtonTag).toContain('aria-label="Delete"')
-    expect(deleteButtonTag).not.toContain('tabindex')
+    // 菜单里的删除自己会改文案，行内不再重复提示
+    const inMenu = renderToStaticMarkup(
+      render({
+        ...row.props,
+        isConfirmingDelete: true,
+        isContextMenuOpen: true,
+      }),
+    )
+    expect(inMenu).not.toContain('yolo-chat-list-delete-button')
   })
 
   // issue #567：点击误触治理。选中会话是靠 motion.li 的 onClick 触发的，
   // 所以每个操作图标点击不得冒泡到条目本身——断言的
   // 落点是「点完操作图标之后 onSelect 没被调过」，而不是检查某个内部布尔值。
-  // 覆盖面是行内剩下的两个按钮：删除与 ⋯。
+  // 覆盖面是行内的两个按钮：⋯ 与等待确认时的删除。
   describe('action icon clicks do not select the row or leak past the actions area', () => {
     // itemHandlers.onRetryTitle 的 .finally() 和 useDeleteConfirmation 的
     // request() 都用 window.setTimeout 做反馈时长/自动复位；jest 的
@@ -305,12 +310,15 @@ describe('ChatHistoryList', () => {
       ;(global as { window?: unknown }).window = originalWindow
     })
 
-    const buildRow = () => {
+    const buildRow = (props?: Record<string, unknown>) => {
       const { tree, mocks } = createInteractionTree([chat('yolo', 'Normal')])
       const rows = historyRows(tree)
       const row = rows[0]
       if (!row) throw new Error('expected a row')
-      return { rendered: renderRow(row), mocks }
+      return {
+        rendered: renderRow({ ...row, props: { ...row.props, ...props } }),
+        mocks,
+      }
     }
 
     it('stops clicks at the actions container before they can reach the row', () => {
@@ -328,8 +336,8 @@ describe('ChatHistoryList', () => {
       expect(mocks.onSelect).not.toHaveBeenCalled()
     })
 
-    it('inline delete click (first press, entering confirm state) stops propagation and never selects the row', () => {
-      const { rendered, mocks } = buildRow()
+    it('inline delete click (confirming a keyboard delete) stops propagation and never selects the row', () => {
+      const { rendered, mocks } = buildRow({ isConfirmingDelete: true })
       const deleteButton = findButtonByClass(
         rendered,
         'yolo-chat-list-delete-button',
@@ -816,17 +824,17 @@ describe('resolveChatListSearchKeyboardAction', () => {
 // issue #567：删除两步确认的判定，从原先 ChatListItem 内部的
 // useDeleteConfirmation 提升为纯函数——键盘 Mod+Backspace 和行内删除按钮现在
 // 共用同一份状态，见 ChatHistoryList.tsx 里这个函数头注释。
-describe('resolveChatListDeleteConfirmation', () => {
+describe('resolveDeleteConfirmation', () => {
   it('arms when nothing is currently pending confirmation', () => {
-    expect(resolveChatListDeleteConfirmation(null, 'a')).toBe('arm')
+    expect(resolveDeleteConfirmation(null, 'a')).toBe('arm')
   })
 
   it('arms when a different row is pending confirmation (switching target does not confirm)', () => {
-    expect(resolveChatListDeleteConfirmation('a', 'b')).toBe('arm')
+    expect(resolveDeleteConfirmation('a', 'b')).toBe('arm')
   })
 
   it('confirms when the same row is pressed again', () => {
-    expect(resolveChatListDeleteConfirmation('a', 'a')).toBe('confirm')
+    expect(resolveDeleteConfirmation('a', 'a')).toBe('confirm')
   })
 })
 
@@ -906,24 +914,77 @@ describe('registerChatListPanelKeys', () => {
   })
 })
 
-describe('registerChatListMenuKeys', () => {
+describe('registerContextMenuKeys', () => {
+  const menuHandlers = () => ({
+    onEscape: jest.fn(),
+    onMove: jest.fn(),
+    onEnterSubmenu: jest.fn(),
+    onLeaveSubmenu: jest.fn(),
+  })
+
   it('consumes Escape by closing only the menu', () => {
     const scope = createFakeScope()
-    const onEscape = jest.fn()
-    const onMove = jest.fn()
-    registerChatListMenuKeys(scope, { onEscape, onMove })
+    const h = menuHandlers()
+    registerContextMenuKeys(scope, h)
     expect(scope.trigger([], 'Escape')).toBe(false)
-    expect(onEscape).toHaveBeenCalledTimes(1)
-    expect(onMove).not.toHaveBeenCalled()
+    expect(h.onEscape).toHaveBeenCalledTimes(1)
+    expect(h.onMove).not.toHaveBeenCalled()
   })
 
   it('moves between menu items with arrows without touching the list', () => {
     const scope = createFakeScope()
-    const onEscape = jest.fn()
-    const onMove = jest.fn()
-    registerChatListMenuKeys(scope, { onEscape, onMove })
+    const h = menuHandlers()
+    registerContextMenuKeys(scope, h)
     expect(scope.trigger([], 'ArrowUp')).toBe(false)
-    expect(onMove).toHaveBeenCalledWith('ArrowUp')
+    expect(h.onMove).toHaveBeenCalledWith('ArrowUp')
+  })
+
+  it('enters and leaves the submenu with the horizontal arrows', () => {
+    const scope = createFakeScope()
+    const h = menuHandlers()
+    registerContextMenuKeys(scope, h)
+    expect(scope.trigger([], 'ArrowRight')).toBe(false)
+    expect(h.onEnterSubmenu).toHaveBeenCalledTimes(1)
+    expect(scope.trigger([], 'ArrowLeft')).toBe(false)
+    expect(h.onLeaveSubmenu).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('placeSubmenu', () => {
+  const size = { width: 180, height: 160 }
+  const viewport = { width: 1000, height: 700 }
+
+  it('opens to the right of the menu, level with the item that opens it', () => {
+    expect(
+      placeSubmenu({
+        menu: { left: 200, right: 350 },
+        triggerTop: 300,
+        size,
+        viewport,
+      }),
+    ).toEqual({ top: 295, left: 347 })
+  })
+
+  it('flips to the left when the right side has no room', () => {
+    expect(
+      placeSubmenu({
+        menu: { left: 800, right: 950 },
+        triggerTop: 300,
+        size,
+        viewport,
+      }),
+    ).toEqual({ top: 295, left: 623 })
+  })
+
+  it('stays inside a viewport too narrow for either side', () => {
+    expect(
+      placeSubmenu({
+        menu: { left: 100, right: 250 },
+        triggerTop: 690,
+        size,
+        viewport: { width: 360, height: 700 },
+      }),
+    ).toEqual({ top: 532, left: 172 })
   })
 })
 

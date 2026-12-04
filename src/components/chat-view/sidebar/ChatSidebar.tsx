@@ -61,6 +61,7 @@ type ChatSidebarProps = {
   onOpenProject: (project: ChatProject) => void
   /** 不传项目表示新建 */
   onOpenProjectSettings: (project?: ChatProject) => void
+  onDeleteProject: (project: ChatProject) => void
   onMoveToProject: (conversationId: string, projectId: string | null) => unknown
   /** 拖动对话后写下它的新位置（所属项目、是否置顶、排序） */
   onPlaceConversation: (
@@ -100,6 +101,7 @@ export function ChatSidebar({
   currentProjectId,
   onOpenProject,
   onOpenProjectSettings,
+  onDeleteProject,
   onMoveToProject,
   onPlaceConversation,
   handleRef,
@@ -331,8 +333,14 @@ export function ChatSidebar({
                 onOpenProject(project)
                 closeIfDrawer()
               }}
+              onOpenProjectSettings={onOpenProjectSettings}
+              onDeleteProject={onDeleteProject}
               onCreateProject={() => onOpenProjectSettings()}
               onMoveToProject={onMoveToProject}
+              onDeleteConversation={onDeleteConversation}
+              onUpdateTitle={onUpdateTitle}
+              onRetryTitle={onRetryTitle}
+              onExportConversation={onExportConversation}
               onSelectConversation={(conversationId) => {
                 closeIfDrawer()
                 if (conversationId === currentConversationId) return

@@ -1,7 +1,6 @@
 import { ChevronDown, MoreHorizontal, PanelLeft, Plus } from 'lucide-react'
 import { Platform } from 'obsidian'
-import type { KeyboardEvent } from 'react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useLanguage } from '../../contexts/language-context'
@@ -16,6 +15,7 @@ import ContextUsagePopover, {
   type ChatContextUsage,
 } from './ContextUsagePopover'
 import { PROJECT_ICONS, projectColorStyle } from './projects/projectAppearance'
+import { TitleEditor } from './TitleEditor'
 
 /**
  * ChatView 在 Obsidian 原生视图标题栏里留出的两个挂载点：标题区（放面包屑）
@@ -152,6 +152,7 @@ export function ChatHeader({
         {renaming && canRename ? (
           <TitleEditor
             title={title}
+            className="yolo-chat-topbar-title-input"
             ariaLabel={t(
               'chat.paneTitle.editingAriaLabel',
               'Editing conversation title',
@@ -288,51 +289,6 @@ export function AgentSwitcher({
           <ChevronDown size={12} className="yolo-agent-switcher-chevron" />
         </>
       }
-    />
-  )
-}
-
-/**
- * 标题的原地编辑框：进入时全选，Enter 或失焦提交，Esc 放弃。空标题或没改动
- * 视为放弃，`onDone` 收到 null。
- */
-function TitleEditor({
-  title,
-  ariaLabel,
-  onDone,
-}: {
-  title: string
-  ariaLabel: string
-  onDone: (nextTitle: string | null) => void
-}) {
-  const settledRef = useRef(false)
-  const finish = (value: string | null) => {
-    if (settledRef.current) return
-    settledRef.current = true
-    const trimmed = value?.trim() ?? ''
-    onDone(trimmed && trimmed !== title ? trimmed : null)
-  }
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      finish(event.currentTarget.value)
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      finish(null)
-    }
-  }
-  return (
-    <input
-      className="yolo-chat-topbar-title-input"
-      defaultValue={title}
-      aria-label={ariaLabel}
-      spellCheck={false}
-      // 用户刚点了标题要改名，焦点就该落在编辑框里
-      autoFocus
-      onFocus={(event) => event.currentTarget.select()}
-      onKeyDown={handleKeyDown}
-      onBlur={(event) => finish(event.currentTarget.value)}
     />
   )
 }

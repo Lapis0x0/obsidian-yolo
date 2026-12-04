@@ -296,6 +296,23 @@ function DefaultAgentField({
   )
 }
 
+/** 删除项目前确认一次。项目设定弹窗和侧边栏项目的 ⋯ 菜单共用 */
+export function confirmDeleteProject(
+  app: App,
+  t: (keyPath: string, fallback?: string) => string,
+  onConfirm: () => void,
+) {
+  new ConfirmModal(app, {
+    title: t('chat.projects.deleteTitle', 'Delete project'),
+    message: t(
+      'chat.projects.deleteMessage',
+      'Its conversations are kept and move back to Recent.',
+    ),
+    ctaText: t('common.delete', 'Delete'),
+    onConfirm,
+  }).open()
+}
+
 function ProjectForm({
   project,
   cliRuntimeScope,
@@ -482,18 +499,10 @@ function ProjectForm({
             type="button"
             className="mod-warning"
             onClick={() => {
-              new ConfirmModal(app, {
-                title: t('chat.projects.deleteTitle', 'Delete project'),
-                message: t(
-                  'chat.projects.deleteMessage',
-                  'Its conversations are kept and move back to Recent.',
-                ),
-                ctaText: t('common.delete', 'Delete'),
-                onConfirm: () => {
-                  onDelete(project)
-                  onClose()
-                },
-              }).open()
+              confirmDeleteProject(app, t, () => {
+                onDelete(project)
+                onClose()
+              })
             }}
           >
             {t('common.delete', 'Delete')}

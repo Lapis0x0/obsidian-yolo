@@ -1572,8 +1572,6 @@ export type TranslationKeys = {
       deleteTitle?: string
       deleteMessage?: string
       create?: string
-      expand?: string
-      collapse?: string
       noConversations?: string
       moveToProject?: string
       removeFromProject?: string

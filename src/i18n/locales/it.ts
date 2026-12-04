@@ -1694,8 +1694,6 @@ export const it: DeepPartial<TranslationKeys> = {
       deleteMessage:
         'Le sue conversazioni vengono mantenute e tornano in Recenti.',
       create: 'Crea progetto',
-      expand: 'Mostra conversazioni',
-      collapse: 'Nascondi conversazioni',
       noConversations: 'Ancora nessuna conversazione',
       moveToProject: 'Sposta nel progetto',
       removeFromProject: 'Rimuovi dal progetto',

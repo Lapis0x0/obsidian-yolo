@@ -8,12 +8,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Download,
   Ellipsis,
-  FolderInput,
-  Pencil,
   Pin,
-  RotateCcw,
   Search,
   Trash2,
 } from 'lucide-react'
@@ -28,7 +24,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { createPortal } from 'react-dom'
 
 import { useApp } from '../../contexts/app-context'
 import { useLanguage } from '../../contexts/language-context'
@@ -51,11 +46,7 @@ import {
 import type { SerializedChatMessage } from '../../types/chat'
 import type { ContentPart } from '../../types/llm/request'
 import type { ChatProject } from '../../types/project.types'
-import {
-  getNodeBody,
-  getNodeDocument,
-  getNodeWindow,
-} from '../../utils/dom/window-context'
+import { getNodeDocument, getNodeWindow } from '../../utils/dom/window-context'
 
 import {
   type ChatHistorySection,
@@ -69,11 +60,14 @@ import {
   sortChatListForDisplay,
 } from './chat-history-list'
 import { editorStateToPlainText } from './chat-input/utils/editor-state-to-plain-text'
-import { showMoveToProjectMenu } from './projects/moveToProjectMenu'
+import type { ContextMenuAnchor } from './ContextMenu'
+import { ConversationMenu } from './ConversationMenu'
 import {
   SORT_CAPPED_ATTRIBUTE,
   sortableRowAttributes,
 } from './sidebar/useSidebarConversationSort'
+import { useDeleteConfirmation } from './useDeleteConfirmation'
+import { useLongPress } from './useLongPress'
 
 function useLatestRef<T>(value: T) {
   const ref = useRef(value)
@@ -131,96 +125,6 @@ export function registerChatListPanelKeys(
     runListAction(handlers.onTogglePin),
   )
   scope.register(['Mod'], 'R', () => runListAction(handlers.onRename))
-}
-
-export type ChatListMenuKeyHandlers = {
-  onEscape: () => void
-  onMove: (key: 'ArrowUp' | 'ArrowDown' | 'Home' | 'End') => void
-}
-
-/**
- * 自绘右键 / 长按菜单打开期间 push 的子 scope。Escape 只关菜单，不落到
- * 下面的弹层 scope——这就是「Esc 两次关弹层」在两次不同右键之间串号的根因
- * 修法。箭头在菜单项之间移动，不改列表高亮。
- */
-export function registerChatListMenuKeys(
-  scope: ChatListKeymapScope,
-  handlers: ChatListMenuKeyHandlers,
-): void {
-  scope.register([], 'Escape', () => {
-    handlers.onEscape()
-    return false
-  })
-  const move = (key: 'ArrowUp' | 'ArrowDown' | 'Home' | 'End'): false => {
-    handlers.onMove(key)
-    return false
-  }
-  scope.register([], 'ArrowUp', () => move('ArrowUp'))
-  scope.register([], 'ArrowDown', () => move('ArrowDown'))
-  scope.register([], 'Home', () => move('Home'))
-  scope.register([], 'End', () => move('End'))
-}
-
-/**
- * 自绘菜单项的键盘移动，从原先挂在菜单 DOM 上的 onKeyDown 抽出来，改由
- * menu scope 调用。菜单本身仍要能被聚焦（打开时 focus），但按键分发不再
- * 依赖那个节点是否在 popout 里接到了 React 事件。
- */
-export function navigateContextMenu(
-  menu: HTMLElement,
-  key: 'ArrowUp' | 'ArrowDown' | 'Home' | 'End',
-): void {
-  const items = Array.from(
-    menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
-  )
-  if (items.length === 0) return
-  const currentIndex = items.findIndex(
-    (item) => item === menu.ownerDocument.activeElement,
-  )
-  let nextIndex = 0
-  if (key === 'End') {
-    nextIndex = items.length - 1
-  } else if (key === 'ArrowUp') {
-    nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1
-  } else if (key === 'ArrowDown') {
-    nextIndex =
-      currentIndex === -1 || currentIndex === items.length - 1
-        ? 0
-        : currentIndex + 1
-  }
-  items[nextIndex]?.focus({ preventScroll: true })
-}
-
-/**
- * issue #567（追加需求）：ctx-menu 越界钳制的纯计算，从
- * useLayoutEffect 里抽出来单独测。基准是视口（viewport），不是母弹层的
- * contentRect——菜单已经 Portal 到 <body>（见 ChatListDropdown 组件里
- * createPortal 调用旁的注释），母弹层多窄都不该反过来钳住菜单，只需不超出
- * 屏幕。anchorMode 是 openContextMenu 记录的触发方式：'anchor'（长按，没有
- * 指针坐标，锚点取卡片底部）在下方放不下时整体翻到卡片上方；'pointer'
- * （鼠标右键）保持锚在点击处，不做翻转，只做越界钳制。
- */
-export function clampContextMenuPosition(params: {
-  position: { top: number; left: number }
-  menuSize: { width: number; height: number }
-  viewport: { width: number; height: number }
-  anchorMode: 'pointer' | 'anchor'
-  cardTop: number | null
-}): { top: number; left: number } {
-  const { position, menuSize, viewport, anchorMode, cardTop } = params
-  const maxLeft = Math.max(8, viewport.width - menuSize.width - 8)
-  const maxTop = Math.max(8, viewport.height - menuSize.height - 8)
-  let nextTop = position.top
-  if (
-    anchorMode === 'anchor' &&
-    cardTop !== null &&
-    position.top + menuSize.height > viewport.height
-  ) {
-    nextTop = Math.max(8, cardTop - menuSize.height - 6)
-  }
-  const nextLeft = Math.min(Math.max(8, position.left), maxLeft)
-  nextTop = Math.min(Math.max(8, nextTop), maxTop)
-  return { top: nextTop, left: nextLeft }
 }
 
 /**
@@ -295,21 +199,6 @@ export function resolveChatListSearchKeyboardAction(
     return { type: 'rename' }
   }
   return null
-}
-
-/**
- * issue #567：高亮行删除的两步确认判定，从原先 ChatListItem 内部的
- * useDeleteConfirmation 抽出来的纯逻辑。键盘删除快捷键（Mod+Backspace）和
- * 行内删除按钮现在必须共用同一份确认状态——不允许出现两套确认态各自数「这是
- * 第几下」，否则键盘按一下、鼠标再点一下会互相看不见对方的进度。状态本身也
- * 从 ChatListItem 提升到了 ChatListDropdown：键盘快捷键触发时事件源是搜索框，
- * 不在目标行的 DOM 内，行内 hook 拿不到。
- */
-export function resolveChatListDeleteConfirmation(
-  currentConfirmingId: string | null,
-  conversationId: string,
-): 'arm' | 'confirm' {
-  return currentConfirmingId === conversationId ? 'confirm' : 'arm'
 }
 
 /**
@@ -464,9 +353,6 @@ const CHAT_LIST_MOTION = {
    */
   layout: MOTION_LAYOUT_SPRING,
 } as const
-
-// 待确认态不应无限挂着，否则下一次不经意的点击就直接删除
-const DELETE_CONFIRM_TIMEOUT_MS = 3000
 
 /**
  * 置顶重排时，被移动的那一行最多可见地走这么多行的距离。
@@ -669,27 +555,22 @@ const ChatListItem = memo(function ChatListItem({
   const { t } = useLanguage()
   const moreActionsLabelId = useId()
   const itemRef = useRef<HTMLLIElement | null>(null)
-  const pressTimerRef = useRef<number | null>(null)
-  const pressStartRef = useRef<{ x: number; y: number; moved: boolean } | null>(
-    null,
-  )
   const [editingTitle, setEditingTitle] = useState(title)
   const resolvedTitle = displayTitle ?? title
   const { titleTextRef, truncatedTitle } =
     useMiddleTruncatedTitle(resolvedTitle)
   const reduceMotion = useReducedMotion()
   const isPresent = useIsPresent()
-  const deleteActionLabel = isConfirmingDelete
-    ? t('sidebar.chatList.confirmDelete', 'Click again to delete')
-    : t('common.delete', 'Delete')
-
-  const clearPress = useCallback(() => {
-    if (pressTimerRef.current !== null) {
-      window.clearTimeout(pressTimerRef.current)
-      pressTimerRef.current = null
-    }
-    pressStartRef.current = null
-  }, [])
+  const confirmDeleteLabel = t(
+    'sidebar.chatList.confirmDelete',
+    'Click again to delete',
+  )
+  const { handlers: longPressHandlers, cancel: cancelPress } =
+    useLongPress<HTMLLIElement>({
+      enabled: Boolean(isMobile) && !isEditing,
+      onLongPress: (element) => onOpenMenu(conversationId, element),
+      onTap: () => onSelect(conversationId),
+    })
 
   useEffect(() => {
     if (isFocused && shouldScrollIntoView && itemRef.current) {
@@ -704,60 +585,6 @@ const ChatListItem = memo(function ChatListItem({
       setEditingTitle(title)
     }
   }, [isEditing, title])
-
-  useEffect(() => clearPress, [clearPress])
-
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent<HTMLLIElement>) => {
-      if (!isMobile || !e.isPrimary || e.button !== 0 || isEditing) {
-        return
-      }
-      if (e.target instanceof Element && e.target.closest('button, input')) {
-        return
-      }
-      e.preventDefault()
-      pressStartRef.current = { x: e.clientX, y: e.clientY, moved: false }
-      pressTimerRef.current = window.setTimeout(() => {
-        pressTimerRef.current = null
-        pressStartRef.current = null
-        if (itemRef.current) {
-          onOpenMenu(conversationId, itemRef.current)
-        }
-      }, 420)
-    },
-    [conversationId, isEditing, isMobile, onOpenMenu],
-  )
-
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<HTMLLIElement>) => {
-      if (!isMobile || !pressStartRef.current) {
-        return
-      }
-      const dx = Math.abs(e.clientX - pressStartRef.current.x)
-      const dy = Math.abs(e.clientY - pressStartRef.current.y)
-      if (dx > 8 || dy > 8) {
-        pressStartRef.current.moved = true
-        clearPress()
-      }
-    },
-    [clearPress, isMobile],
-  )
-
-  const handlePointerUp = useCallback(() => {
-    if (!isMobile) {
-      return
-    }
-    if (pressTimerRef.current !== null) {
-      clearPress()
-      onSelect(conversationId)
-    }
-  }, [clearPress, conversationId, isMobile, onSelect])
-
-  const handlePointerCancel = useCallback(() => {
-    if (isMobile) {
-      clearPress()
-    }
-  }, [clearPress, isMobile])
 
   return (
     <motion.li
@@ -814,20 +641,11 @@ const ChatListItem = memo(function ChatListItem({
               )
             }
       }
-      onPointerDown={isMobile ? handlePointerDown : undefined}
-      onPointerMove={isMobile ? handlePointerMove : undefined}
-      onPointerUp={isMobile ? handlePointerUp : undefined}
-      onPointerCancel={isMobile ? handlePointerCancel : undefined}
+      {...longPressHandlers}
       onMouseEnter={() => onMouseEnter(conversationId)}
       onPointerLeave={() => {
-        if (isMobile) {
-          clearPress()
-        }
-        // 行内删除按钮常驻显示（不再依赖「更多」展开态），指针移出条目即视作
-        // 「移出一段时间」的复位条件之一，另一半是超时自动复位——两者现在都在
-        // ChatListDropdown 的 onMouseLeave 里完成（issue #567：确认态
-        // 提升到父组件后，行内不再持有自己的确认状态，见 resolveChatListDeleteConfirmation
-        // 旁的注释）。
+        cancelPress()
+        // 指针移出这一行，待确认的删除随之取消（见 useDeleteConfirmation）
         onMouseLeave(conversationId)
         if (isEditing || !itemRef.current) {
           return
@@ -944,31 +762,29 @@ const ChatListItem = memo(function ChatListItem({
             <Check />
           </button>
         ) : null}
-        {/* 侧边栏一行只有两百多像素，悬停只露删除和 ⋯ 两个图标，不能盖住半行
-            标题让点击落空。改名、置顶、重试命名、导出都在 ⋯ 菜单里，键盘
-            快捷键照旧。删除留在行内：两步确认（onRequestDelete），与
-            Mod+Backspace 共用一份状态。 */}
+        {/* 悬停只露 ⋯，其余操作都在它的菜单里，键盘快捷键照旧。Mod+Backspace
+            按了第一下、等确认时，才在这里露出删除：没有菜单可以提示还要再按
+            一下，也可以直接点它确认。 */}
         {!isMobile && !isEditing ? (
           <>
+            {isConfirmingDelete && !isContextMenuOpen ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onRequestDelete(conversationId)
+                }}
+                className="clickable-icon yolo-chat-list-dropdown-item-icon yolo-chat-list-delete-button is-confirming"
+                aria-label={confirmDeleteLabel}
+              >
+                <Trash2 size={16} />
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation()
-                onRequestDelete(conversationId)
-              }}
-              className={`clickable-icon yolo-chat-list-dropdown-item-icon yolo-chat-list-delete-button${
-                isConfirmingDelete ? ' is-confirming' : ''
-              }`}
-              aria-label={deleteActionLabel}
-              title={deleteActionLabel}
-            >
-              <Trash2 size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                if (itemRef.current) onOpenMenu(conversationId, itemRef.current)
+                onOpenMenu(conversationId, e.currentTarget)
               }}
               className={`clickable-icon yolo-chat-list-dropdown-item-icon yolo-chat-list-more-button${
                 isContextMenuOpen ? ' is-open' : ''
@@ -1146,36 +962,22 @@ export function ChatHistoryList({
    */
   const pinFlightIdRef = useRef<string | null>(null)
   const previousDisplayIndexRef = useRef<Map<string, number>>(new Map())
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null)
+  const [menu, setMenu] = useState<{
+    conversationId: string
+    anchor: ContextMenuAnchor
+  } | null>(null)
+  const activeMenuId = menu?.conversationId ?? null
   const activeMenuIdRef = useLatestRef(activeMenuId)
   const interacting = isPointerInside || isFocusWithin || activeMenuId !== null
-  const [menuPosition, setMenuPosition] = useState<{
-    top: number
-    left: number
-  } | null>(null)
-  // issue #567：删除的两步确认状态从 ChatListItem 提升上来（键盘快捷键
-  // 和行内按钮共用，见 resolveChatListDeleteConfirmation 旁的注释）。只有一行
-  // 能同时处于待确认态，用单个 nullable id 而不是 Set——语义上与 editingId/
-  // activeMenuId 是同一类「互斥的单行瞬时态」。
-  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
-    null,
-  )
   const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
-  const contextMenuRef = useRef<HTMLDivElement>(null)
-  const contextMenuAnchorRef = useRef<HTMLElement | null>(null)
   const searchCacheRef = useRef<
     Map<string, { updatedAt: number; text: string }>
   >(new Map())
   const searchIdRef = useRef(0)
   // 焦点所在条目的位置，用于它被删除后把焦点继承给顶上来的那条
   const focusedIndexRef = useRef<number | null>(null)
-  // confirmingDeleteId 的同步镜像：键盘快捷键处理器需要在同一次事件里立刻读到
-  // 「当前是不是已经在确认这一行」，不能等下一次渲染才看到 state——两次按键
-  // 之间没有渲染间隙保证。
-  const confirmingDeleteIdRef = useRef<string | null>(null)
-  const deleteConfirmTimerRef = useRef<number | null>(null)
   const isMobile = Platform.isMobileApp
   // CSS 侧的过渡有 tokens/motion.css 的全局兜底，这里额外用它跳过整段重排
   // FLIP：过渡被压成 0 之后，飞行态只剩「亮一下底色」的副作用，没有意义。
@@ -1214,16 +1016,12 @@ export function ChatHistoryList({
     [onDelete],
   )
 
-  // issue #567：删除两步确认的复位（超时/移出行/切换 tab/关闭弹层都
-  // 走这一个函数），对应旧 useDeleteConfirmation 里的 reset。
-  const resetDeleteConfirmationState = useCallback(() => {
-    if (deleteConfirmTimerRef.current !== null) {
-      window.clearTimeout(deleteConfirmTimerRef.current)
-      deleteConfirmTimerRef.current = null
-    }
-    confirmingDeleteIdRef.current = null
-    setConfirmingDeleteId(null)
-  }, [])
+  // 行内删除按钮、菜单、Mod+Backspace 共用一份两步确认
+  const {
+    confirmingId: confirmingDeleteId,
+    request: requestDelete,
+    reset: resetDeleteConfirmation,
+  } = useDeleteConfirmation(deleteConversation)
 
   // 有搜索词时搜索框必然在，收起搜索框总是连同清空搜索词一起做
   const isSearchVisible = isSearchOpen || searchQuery !== ''
@@ -1413,11 +1211,10 @@ export function ChatHistoryList({
     focusedIndexRef.current = null
     setScrollIntoViewConversationId(null)
     setIsHoveringArchiveRow(false)
-    setActiveMenuId(null)
-    setMenuPosition(null)
-    resetDeleteConfirmationState()
+    setMenu(null)
+    resetDeleteConfirmation()
     setOrderSnapshot(null)
-  }, [interacting, resetDeleteConfirmationState])
+  }, [interacting, resetDeleteConfirmation])
 
   /** 列表内部操作结束后焦点的落点：有搜索框就回搜索框，否则回列表根。 */
   const focusListHome = useCallback(() => {
@@ -1454,78 +1251,13 @@ export function ChatHistoryList({
     if (isSearchVisible) searchInputRef.current?.focus()
   }, [isSearchVisible])
 
-  // issue #567（追加需求）：菜单不再钳在母弹层（历史弹层本身很窄）
-  // 范围内，只需不超出视口。母弹层的 .yolo-popover-surface 有 overflow:hidden
-  // （src/styles/popover/surface.css，所有权归该文件），菜单若继续渲染在弹层
-  // DOM 内部会被物理裁剪——所以菜单改为 Portal 到 <body>（见下面 JSX 里的
-  // createPortal），定位坐标系随之从"相对弹层内容"换成"相对视口"
-  // （position: fixed + 视口坐标），不再需要 contentRect。
-  //
-  // 菜单宽度随内容自适应（popover.css 的 .yolo-chat-list-ctx-menu 从固定
-  // 176px 换成 min/max 夹住的 max-content），意味着这里再也不知道菜单的真实
-  // 尺寸——打开的一刻只能先给个粗略锚点，真正的越界钳制交给下面的
-  // useLayoutEffect，等菜单真的挂载测出宽高后再修正一次位置，commit 之后、
-  // 绘制之前完成，不会有可见的位置跳动。
-  // anchorMode 记的是「有没有指针坐标」：长按（无指针）时若下方放不下要整体
-  // 翻到卡片上方，鼠标右键（有指针）时保持锚在点击处，不做翻转。
-  const contextMenuAnchorModeRef = useRef<'pointer' | 'anchor'>('pointer')
-
-  const closeContextMenu = useCallback(() => {
-    setActiveMenuId(null)
-    setMenuPosition(null)
-    // 焦点回到搜索框或列表根，而不是右键那一行。关菜单后如果 focus 停在卡片
-    // 上，:focus-within 会让原条目继续显示 selected，再 hover / 方向键就会
-    // 出现两条同时高亮（pjeby 在 #567 里报的 phantom selection）。
-    focusListHome()
-  }, [focusListHome])
-
   const openContextMenu = useCallback(
-    (
-      chatId: string,
-      cardEl: HTMLElement,
-      pointer?: { clientX: number; clientY: number },
-    ) => {
-      const cardRect = cardEl.getBoundingClientRect()
-      // 视口坐标，不再减去弹层的 contentRect——菜单已经 Portal 到 <body>。
-      const anchorLeft = pointer?.clientX ?? cardRect.left
-      const anchorTop = pointer?.clientY ?? cardRect.bottom + 6
-      setFocusedConversationId(chatId)
-      contextMenuAnchorRef.current = cardEl
-      contextMenuAnchorModeRef.current = pointer ? 'pointer' : 'anchor'
-      setMenuPosition({
-        top: Math.max(8, anchorTop),
-        left: Math.max(8, anchorLeft),
-      })
-      setActiveMenuId(chatId)
+    (conversationId: string, anchor: ContextMenuAnchor) => {
+      setFocusedConversationId(conversationId)
+      setMenu({ conversationId, anchor })
     },
     [],
   )
-
-  // 菜单挂载测出真实宽高后的越界钳制 + 翻转，纯计算见上面的
-  // clampContextMenuPosition。基准是菜单所在 ownerDocument 的视口尺寸
-  // （popout 窗口场景下这不是主窗口），不是母弹层的 contentRect——母弹层多
-  // 窄都不该反过来钳住菜单。
-  useLayoutEffect(() => {
-    if (activeMenuId === null || !menuPosition) return
-    const menuEl = contextMenuRef.current
-    if (!menuEl) return
-    const ownerWindow = getNodeWindow(menuEl)
-    const menuRect = menuEl.getBoundingClientRect()
-    const cardEl = contextMenuAnchorRef.current
-    const next = clampContextMenuPosition({
-      position: menuPosition,
-      menuSize: { width: menuRect.width, height: menuRect.height },
-      viewport: {
-        width: ownerWindow.innerWidth,
-        height: ownerWindow.innerHeight,
-      },
-      anchorMode: contextMenuAnchorModeRef.current,
-      cardTop: cardEl ? cardEl.getBoundingClientRect().top : null,
-    })
-    if (next.left !== menuPosition.left || next.top !== menuPosition.top) {
-      setMenuPosition(next)
-    }
-  }, [activeMenuId, menuPosition])
 
   // ChatListItem 的 memo 契约要求回调 props 每帧引用稳定，但上游传入的动作
   // props（onSelect/onDelete/…）是 ChatHeader 每次渲染新建的内联闭包。这里
@@ -1537,7 +1269,6 @@ export function ChatHistoryList({
     onRetryTitle,
     onExportConversation,
     onUpdateTitle,
-    deleteConversation,
     retryingConversationIds,
     updatingTitleIds,
     focusListHome,
@@ -1550,13 +1281,8 @@ export function ChatHistoryList({
         setScrollIntoViewConversationId(null)
       },
       onMouseLeave: (conversationId: string) => {
-        // issue #567：指针移出这一行是待确认态的复位条件之一（另一半是
-        // 超时），确认态提升到父组件后挪到这里——只复位「正好是这一行」的确认，
-        // 不影响别的行（旧的行内 useDeleteConfirmation 天然只管自己，这里用 id
-        // 比对复刻同样的效果）。
-        if (confirmingDeleteIdRef.current === conversationId) {
-          resetDeleteConfirmationState()
-        }
+        // 指针移出这一行就取消它的待确认（另一半是超时）
+        resetDeleteConfirmation(conversationId)
       },
       onSelect: (conversationId: string) => {
         void Promise.resolve(
@@ -1565,29 +1291,7 @@ export function ChatHistoryList({
           console.error('Failed to select conversation', error)
         })
       },
-      // issue #567：两步确认——沿用 resolveChatListDeleteConfirmation
-      // 的判定，行内删除按钮和 Mod+Backspace 键盘快捷键都走这一个入口，共用
-      // 同一份 confirmingDeleteId，不会各自以为自己是「第一下」。
-      onRequestDelete: (conversationId: string) => {
-        const result = resolveChatListDeleteConfirmation(
-          confirmingDeleteIdRef.current,
-          conversationId,
-        )
-        if (result === 'arm') {
-          if (deleteConfirmTimerRef.current !== null) {
-            window.clearTimeout(deleteConfirmTimerRef.current)
-          }
-          confirmingDeleteIdRef.current = conversationId
-          setConfirmingDeleteId(conversationId)
-          deleteConfirmTimerRef.current = window.setTimeout(
-            resetDeleteConfirmationState,
-            DELETE_CONFIRM_TIMEOUT_MS,
-          )
-          return
-        }
-        resetDeleteConfirmationState()
-        itemActionsRef.current.deleteConversation(conversationId)
-      },
+      onRequestDelete: requestDelete,
       onTogglePinned: (conversationId: string) => {
         // 行内星标、Mod+Shift+S、右键菜单三个入口都走这里，重排位移因此只需
         // 在这一处挂号（真正开始位移的时机见 pinFlightIdRef 旁的 layout effect）
@@ -1672,11 +1376,10 @@ export function ChatHistoryList({
       // ⋯ 按钮与移动端长按共用：同一行再按一次 ⋯ 是收起
       onOpenMenu: (conversationId: string, cardEl: HTMLElement) => {
         if (activeMenuIdRef.current === conversationId) {
-          setActiveMenuId(null)
-          setMenuPosition(null)
+          setMenu(null)
           return
         }
-        openContextMenu(conversationId, cardEl)
+        openContextMenu(conversationId, { element: cardEl })
       },
       onContextMenu: (
         conversationId: string,
@@ -1687,52 +1390,20 @@ export function ChatHistoryList({
         if (Platform.isMobileApp) {
           return
         }
-        openContextMenu(conversationId, cardEl, { clientX, clientY })
+        openContextMenu(conversationId, {
+          element: cardEl,
+          pointer: { x: clientX, y: clientY },
+        })
       },
     }),
-    [itemActionsRef, openContextMenu, resetDeleteConfirmationState],
+    [
+      activeMenuIdRef,
+      itemActionsRef,
+      openContextMenu,
+      requestDelete,
+      resetDeleteConfirmation,
+    ],
   )
-
-  useEffect(() => {
-    if (activeMenuId !== null) {
-      contextMenuRef.current?.focus({ preventScroll: true })
-    }
-  }, [activeMenuId])
-
-  // 菜单 Portal 在列表之外，列表上的 onPointerDownCapture 只管得到列表内部的
-  // 点击；列表外（对话区、编辑器）的点击在这里关菜单。监听挂在菜单所在文档上，
-  // popout 窗口里同样生效。
-  useEffect(() => {
-    if (activeMenuId === null) return
-    const ownerDocument = getNodeDocument(rootRef.current)
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target
-      if (target instanceof Node) {
-        if (contextMenuRef.current?.contains(target)) return
-        if (listRef.current?.contains(target)) return
-      }
-      setActiveMenuId(null)
-      setMenuPosition(null)
-    }
-    // 列表自己不滚动，滚动发生在侧边栏的外层容器上；scroll 不冒泡，
-    // 在文档上用捕获阶段监听，任何滚动都关菜单（菜单按视口坐标定位）。
-    const handleScroll = (event: Event) => {
-      if (
-        event.target instanceof Node &&
-        contextMenuRef.current?.contains(event.target)
-      ) {
-        return
-      }
-      setActiveMenuId(null)
-      setMenuPosition(null)
-    }
-    ownerDocument.addEventListener('pointerdown', handlePointerDown, true)
-    ownerDocument.addEventListener('scroll', handleScroll, true)
-    return () => {
-      ownerDocument.removeEventListener('pointerdown', handlePointerDown, true)
-      ownerDocument.removeEventListener('scroll', handleScroll, true)
-    }
-  }, [activeMenuId])
 
   // 交互期间冻结排序：开始时给每个会话记下排序时间，期间新出现的会话补录一次，
   // 之后同样不再随运行状态换位——否则并行运行的会话会在指针底下反复换位。
@@ -2009,15 +1680,16 @@ export function ChatHistoryList({
     },
   })
 
-  const panelScopeRef = useRef<Scope | null>(null)
+  // 菜单要压在它上面；焦点进菜单时它才出现，所以是 state（见 ContextMenu）
+  const [panelScope, setPanelScope] = useState<Scope | null>(null)
 
   // 焦点在列表里期间把快捷键挂到 Obsidian keymap scope 上，而不是搜索框的
   // React onKeyDown。popout 窗口里宿主会在捕获层消费 Ctrl/Cmd 组合键，
   // DOM 监听根本收不到；scope 跨窗口有效（issue #567，pjeby）。
   useEffect(() => {
     if (!isFocusWithin) return
-    const panelScope = new Scope(app.keymap.scope)
-    registerChatListPanelKeys(panelScope, {
+    const scope = new Scope(app.keymap.scope)
+    registerChatListPanelKeys(scope, {
       onEscape: () => panelKeyHandlersRef.current.onEscape(),
       shouldIgnoreListKeys: () =>
         panelKeyHandlersRef.current.shouldIgnoreListKeys(),
@@ -2028,34 +1700,13 @@ export function ChatHistoryList({
       onTogglePin: () => panelKeyHandlersRef.current.onTogglePin(),
       onRename: () => panelKeyHandlersRef.current.onRename(),
     })
-    app.keymap.pushScope(panelScope)
-    panelScopeRef.current = panelScope
+    app.keymap.pushScope(scope)
+    setPanelScope(scope)
     return () => {
-      app.keymap.popScope(panelScope)
-      if (panelScopeRef.current === panelScope) {
-        panelScopeRef.current = null
-      }
+      app.keymap.popScope(scope)
+      setPanelScope(null)
     }
   }, [app, isFocusWithin, panelKeyHandlersRef])
-
-  // 自绘右键/长按菜单是独立的一层 scope：Esc 只关菜单。父 scope 是上面
-  // 刚 push 的弹层 scope，菜单关掉后自动回到弹层那一层。
-  useEffect(() => {
-    if (activeMenuId === null) return
-    const menuScope = new Scope(panelScopeRef.current ?? app.keymap.scope)
-    registerChatListMenuKeys(menuScope, {
-      onEscape: closeContextMenu,
-      onMove: (key) => {
-        const menu = contextMenuRef.current
-        if (!menu) return
-        navigateContextMenu(menu, key)
-      },
-    })
-    app.keymap.pushScope(menuScope)
-    return () => {
-      app.keymap.popScope(menuScope)
-    }
-  }, [activeMenuId, app, closeContextMenu])
 
   // 搜索框只拦「未注册给 scope 的键」的冒泡，避免打字漏到宿主热键。
   // 已注册的快捷键（含 Escape）不 stopPropagation，让 keymap 能在捕获/
@@ -2081,9 +1732,8 @@ export function ChatHistoryList({
   }
 
   const closeMenus = () => {
-    setActiveMenuId(null)
-    setMenuPosition(null)
-    resetDeleteConfirmationState()
+    setMenu(null)
+    resetDeleteConfirmation()
   }
 
   // 任务对话按时间排、不进项目；搜索结果不是列表本来的顺序，都不能拖
@@ -2193,19 +1843,6 @@ export function ChatHistoryList({
         className={`yolo-chat-history-list${collapse ? ' is-collapsing' : ''}${
           pinShift?.phase === 'invert' ? ' is-reordering' : ''
         }`}
-        onPointerDownCapture={(e) => {
-          if (activeMenuId === null) {
-            return
-          }
-          if (
-            e.target instanceof Element &&
-            e.target.closest('.yolo-chat-list-ctx-menu')
-          ) {
-            return
-          }
-          setActiveMenuId(null)
-          setMenuPosition(null)
-        }}
       >
         {scopedChatList.length === 0 ? (
           <li className="yolo-chat-list-dropdown-empty">
@@ -2351,161 +1988,41 @@ export function ChatHistoryList({
       {isSearchVisible && !Platform.isMobile ? (
         <ChatListKeyboardLegend />
       ) : null}
-      {activeMenuChat && menuPosition
-        ? createPortal(
-            // Portal 到 <body>：列表是独立滚动容器（overflow），菜单留在里面会被
-            // 裁剪。定位坐标系见 openContextMenu / 下面 useLayoutEffect 顶部注释。
-            <div
-              ref={contextMenuRef}
-              className="yolo-chat-list-ctx-menu is-open"
-              style={{ top: menuPosition.top, left: menuPosition.left }}
-              role="menu"
-              tabIndex={-1}
-              aria-label={t('sidebar.chatList.moreActions', 'More actions')}
-            >
-              {activeSection === 'user' ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-act="pin"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setActiveMenuId(null)
-                    setMenuPosition(null)
-                    // 走 itemHandlers 这一个入口（原先在这里重复了一遍
-                    // 置顶逻辑）：重排位移的挂号只在那里做，菜单不能绕过。
-                    itemHandlers.onTogglePinned(activeMenuChat.id)
-                  }}
-                >
-                  <Pin size={16} />
-                  <span>
-                    {activeMenuChat.isPinned
-                      ? t('sidebar.chatList.unpinConversation', 'Unpin')
-                      : t('sidebar.chatList.pinConversation', 'Pin')}
-                  </span>
-                </button>
-              ) : null}
-              <button
-                type="button"
-                role="menuitem"
-                data-act="rename"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setActiveMenuId(null)
-                  setMenuPosition(null)
-                  setEditingId(activeMenuChat.id)
-                }}
-              >
-                <Pencil size={16} />
-                <span>{t('common.edit', 'Edit')}</span>
-              </button>
-              {activeSection === 'user' &&
-              projects &&
-              projects.length > 0 &&
-              onMoveToProject ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-act="project"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    const rect = e.currentTarget.getBoundingClientRect()
-                    const doc = e.currentTarget.ownerDocument
-                    setActiveMenuId(null)
-                    setMenuPosition(null)
-                    showMoveToProjectMenu({
-                      projects,
-                      conversation: activeMenuChat,
-                      onMove: onMoveToProject,
-                      position: { x: rect.right, y: rect.top },
-                      doc,
-                      removeLabel: t(
-                        'chat.projects.removeFromProject',
-                        'Remove from project',
-                      ),
-                    })
-                  }}
-                >
-                  <FolderInput size={16} />
-                  <span>
-                    {t('chat.projects.moveToProject', 'Move to project')}
-                  </span>
-                </button>
-              ) : null}
-              {!activeMenuChat.cliSession ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-act="retitle"
-                  disabled={retryingConversationIds.has(activeMenuChat.id)}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setActiveMenuId(null)
-                    setMenuPosition(null)
-                    itemHandlers.onRetryTitle(activeMenuChat.id)
-                  }}
-                >
-                  <RotateCcw size={16} />
-                  <span>{t('sidebar.chatList.retryTitle', 'Retry title')}</span>
-                </button>
-              ) : null}
-              {!activeMenuChat.cliSession ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-act="export"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setActiveMenuId(null)
-                    setMenuPosition(null)
-                    void Promise.resolve(
-                      onExportConversation(activeMenuChat.id),
-                    ).catch((error) => {
-                      console.error('Failed to export conversation', error)
-                    })
-                  }}
-                >
-                  <Download size={16} />
-                  <span>{t('sidebar.chatList.exportShort', 'Export')}</span>
-                </button>
-              ) : null}
-              <hr />
-              {/* 两步确认与行内删除、Mod+Backspace 共用一份状态：第一下只改文案，
-                  菜单不关，第二下才删。 */}
-              <button
-                type="button"
-                role="menuitem"
-                data-act="delete"
-                className={`danger${
-                  confirmingDeleteId === activeMenuChat.id
-                    ? ' is-confirming'
-                    : ''
-                }`}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  const confirming =
-                    confirmingDeleteIdRef.current === activeMenuChat.id
-                  itemHandlers.onRequestDelete(activeMenuChat.id)
-                  if (confirming) {
-                    setActiveMenuId(null)
-                    setMenuPosition(null)
-                  }
-                }}
-              >
-                <Trash2 size={16} />
-                <span>
-                  {confirmingDeleteId === activeMenuChat.id
-                    ? t(
-                        'sidebar.chatList.confirmDelete',
-                        'Click again to delete',
-                      )
-                    : t('common.delete', 'Delete')}
-                </span>
-              </button>
-            </div>,
-            getNodeBody(rootRef.current),
-          )
-        : null}
+      {activeMenuChat && menu ? (
+        <ConversationMenu
+          key={activeMenuChat.id}
+          conversation={activeMenuChat}
+          anchor={menu.anchor}
+          parentScope={panelScope}
+          onClose={(reason) => {
+            setMenu(null)
+            // 焦点回到搜索框或列表根，而不是右键那一行。焦点停在行上的话，
+            // :focus-within 会让它一直显示选中，再悬停 / 方向键就会出现两条
+            // 同时高亮（pjeby 在 #567 里报的 phantom selection）。
+            if (reason === 'escape') focusListHome()
+          }}
+          onTogglePinned={
+            activeSection === 'user'
+              ? () => itemHandlers.onTogglePinned(activeMenuChat.id)
+              : undefined
+          }
+          onRename={() => itemHandlers.onStartEdit(activeMenuChat.id)}
+          projects={projects}
+          onMoveToProject={
+            activeSection === 'user' && onMoveToProject
+              ? (projectId) =>
+                  void onMoveToProject(activeMenuChat.id, projectId)
+              : undefined
+          }
+          retryingTitle={retryingConversationIds.has(activeMenuChat.id)}
+          onRetryTitle={() => itemHandlers.onRetryTitle(activeMenuChat.id)}
+          onExport={() => itemHandlers.onExport(activeMenuChat.id)}
+          confirmingDelete={confirmingDeleteId === activeMenuChat.id}
+          onRequestDelete={() =>
+            itemHandlers.onRequestDelete(activeMenuChat.id)
+          }
+        />
+      ) : null}
     </div>
   )
 }

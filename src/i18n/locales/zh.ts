@@ -1746,8 +1746,6 @@ export const zh: TranslationKeys = {
       deleteTitle: '删除项目',
       deleteMessage: '项目里的对话会保留，回到「最近」里。',
       create: '创建项目',
-      expand: '展开对话',
-      collapse: '收起对话',
       noConversations: '还没有对话',
       moveToProject: '移到项目',
       removeFromProject: '移出项目',

@@ -123,7 +123,10 @@ import {
 import { useSnippetEntries } from './hooks/useSnippetEntries'
 import { getInputOverlayReserveHeight } from './inputOverlayReserve'
 import { ProjectHomeBody, ProjectHomeHeader } from './projects/ProjectHome'
-import { ProjectSettingsModal } from './projects/ProjectSettingsModal'
+import {
+  ProjectSettingsModal,
+  confirmDeleteProject,
+} from './projects/ProjectSettingsModal'
 import { useConversationProject } from './projects/useConversationProject'
 import type { QueryProgressState } from './QueryProgress'
 import { ChatSidebar, type ChatSidebarHandle } from './sidebar/ChatSidebar'
@@ -1741,6 +1744,7 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
         !currentConversationPersisted &&
         conversationProjectRef.current?.id === project.id
       ) {
+        focusMainInput()
         return
       }
       enterProject(project.id)
@@ -1756,14 +1760,17 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
           : canUseCliRuntime)
       if (ref && usable) {
         startNewChatWithAgent(ref)
-        return
+      } else {
+        handleNewChat()
       }
-      handleNewChat()
+      // YOLO 的新对话会换一个自动聚焦的输入框；CLI 的沿用现有的，要在这里聚焦
+      focusMainInput()
     },
     [
       canUseCliRuntime,
       currentConversationPersisted,
       enterProject,
+      focusMainInput,
       handleNewChat,
       settings.assistants,
       startNewChatWithAgent,
@@ -1856,6 +1863,13 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
       currentProjectId={conversationProject?.id}
       onOpenProject={openProject}
       onOpenProjectSettings={openProjectSettings}
+      onDeleteProject={(project) =>
+        confirmDeleteProject(app, t, () => {
+          void deleteProject(project).catch((error: unknown) => {
+            console.error('Failed to delete project', error)
+          })
+        })
+      }
       onMoveToProject={setConversationProject}
       onPlaceConversation={placeConversation}
       cliRuntimeScope={canUseCliRuntime ? cliRuntimeScope : undefined}

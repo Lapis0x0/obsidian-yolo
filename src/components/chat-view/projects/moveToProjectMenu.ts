@@ -6,7 +6,7 @@ import { PROJECT_ICONS } from './projectAppearance'
 
 /**
  * 「移到项目」菜单：列出所有项目（勾选当前所在的），对话在项目里时多一项
- * 「移出项目」。历史列表的 ⋯ 菜单和侧边栏项目下的对话右键共用。
+ * 「移出项目」。给 Obsidian 原生的面板菜单用；侧边栏里的见 ConversationMenu。
  */
 export function showMoveToProjectMenu({
   projects,

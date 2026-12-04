@@ -818,7 +818,7 @@ button.yolo-chat-list-dropdown-archive-toggle:focus-visible
 .yolo-chat-list-ctx-menu {
   /*
    * issue #567 Step 3（追加需求）：菜单 createPortal 到 <body>（见
-   * ChatHistoryList.tsx），不再是列表滚动容器的 DOM 后代——
+   * ContextMenu.tsx），不再是列表滚动容器的 DOM 后代——
    * 逃开了 surface.css 那条 overflow:hidden 的物理裁剪，窄弹层里靠右侧会话
    * 弹出的菜单不会再被削掉。position 从 absolute（相对弹层内容定位）换成
    * fixed（相对视口），top/left 也随之变成视口坐标。z-index 必须盖过
@@ -832,12 +832,14 @@ button.yolo-chat-list-dropdown-archive-toggle:focus-visible
    * 宽度随内容自适应而不是固定死。width: max-content 让盒子撑到最长一行
    * 文案的自然宽度；min/max 兜住两端——短文案（如「置顶」）不再空荡，长文案
    * （如「Export conversation to vault」）到 max-width 才换行，而不是在固定
-   * 176px 里过早折断。真实渲染宽高由 ChatHistoryList.tsx 的 useLayoutEffect
+   * 176px 里过早折断。真实渲染宽高由 ContextMenu.tsx 的 useLayoutEffect
    * 量出来后再钳一次位置（基准是视口，不是母弹层），越界翻转同样在那处理。
    */
   width: max-content;
   min-width: 148px;
   max-width: 240px;
+  max-height: min(420px, calc(100vh - 16px));
+  overflow-y: auto;
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
@@ -889,6 +891,17 @@ button.yolo-chat-list-dropdown-archive-toggle:focus-visible
   flex-shrink: 0;
 }
 
+.yolo-chat-list-ctx-menu button .yolo-chat-list-ctx-menu-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.yolo-chat-list-ctx-menu button .yolo-chat-list-ctx-menu-chevron {
+  color: var(--text-faint);
+}
+
+/* 二级菜单展开着时，展开它的那一项保持高亮 */
+.yolo-chat-list-ctx-menu button[aria-expanded='true'],
 .yolo-chat-list-ctx-menu button:hover,
 .yolo-chat-list-ctx-menu button:focus-visible,
 .yolo-chat-list-ctx-menu button:active {
