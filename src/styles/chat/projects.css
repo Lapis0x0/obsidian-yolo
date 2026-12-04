@@ -387,8 +387,11 @@ body:not(.is-mobile)
     opacity: 1;
   }
 
+  /* 点名标识和状态点，不写成 :not(标题)：最右边没有类名可认的选择器，鼠标每
+   *移动一次，浏览器都要重算一大片元素的样式（侧边栏里扫过各行，样式计算从
+   * 约 800ms 降到约 100ms） */
   > .yolo-chat-sidebar-project-conversation
-    > :not(.yolo-chat-sidebar-project-conversation-title) {
+    > :is(.yolo-runtime-badge, .yolo-chat-run-dot) {
     opacity: 0;
   }
 
