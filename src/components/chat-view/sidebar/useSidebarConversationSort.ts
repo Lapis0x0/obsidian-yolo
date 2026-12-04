@@ -7,16 +7,29 @@ import {
   getChatConversationOrigin,
 } from '../../../database/json/chat/types'
 import type { ConversationPlacement } from '../../../hooks/useChatHistory'
-import {
-  MOTION_DURATION_ENTER_S,
-  MOTION_EASE_OUT_CSS,
-} from '../../../styles/tokens/motion'
+import { MOTION_EASE_OUT_CSS } from '../../../styles/tokens/motion'
 import type { ChatProject } from '../../../types/project.types'
 import {
   getSortKeyForInsert,
   selectProjectConversations,
   sortUserChatList,
 } from '../chat-history-list'
+
+import {
+  CARD_EXTEND_PROPERTY,
+  DROP_HISTORY_ATTRIBUTE,
+  DROP_PROJECT_ATTRIBUTE,
+  FOLLOWER_SELECTOR,
+  HISTORY_GROUP_ATTRIBUTE,
+  PIN_SLOT_CLASS,
+  PROJECT_PEEK_CLASS,
+  SORT_STATE_ATTRIBUTE,
+  captureList,
+  listMotionDuration,
+  paintHost,
+  playListChange,
+  projectColorOf,
+} from './sidebarListMotion'
 
 /**
  * 侧边栏里拖动对话。看得见的每一个对话列表——置顶、其余对话、每个展开的
@@ -28,10 +41,14 @@ import {
  * 拖动过程完全不经过 React：按下时量好各列表每一行的位置和各列表的范围，
  * 之后指针每移动一次只算出落在哪个列表的第几位，落点变了才给需要让位的几行
  * 写 transform；被拖的行自己用 transform 跟着指针上下走。松手时才通知 React
- * 一次（flushSync），然后用 FLIP 落位：提交前记下每一行在屏幕上的位置，提交
- * 后量新位置，从旧位置滑过去——跨列表移动会真的改变布局（项目卡片变矮，下面
- * 的列表整体上移），拖动时写的 transform 盖不住这些变化。用 dnd-kit 的话，
- * 指针每移动一次都会让所有可排序的行重渲染一遍，快速拖动时一直掉帧。
+ * 一次（flushSync），然后用 FLIP 落位（见 sidebarListMotion）：跨列表移动会
+ * 真的改变布局（项目卡片变矮，下面的列表整体上移），拖动时写的 transform 盖
+ * 不住这些变化。用 dnd-kit 的话，指针每移动一次都会让所有可排序的行重渲染
+ * 一遍，快速拖动时一直掉帧。
+ *
+ * 置顶区空着的时候只有一种样子：「置顶」标题，下面一个「拖到这里置顶」的
+ * 虚线框。拖进来时标题和虚线框一起出现，拖走最后一条时虚线框出现在它原来的
+ * 位置、列表不合拢，松手后才收起，进和出正好互为倒放。
  *
  * 行和目标都用 data 属性标出，React 不管这些属性，拖动中列表因为别的原因
  * 重渲染（比如流式回复刷新运行状态）也不会把它们冲掉。触屏上长按已经留给
@@ -57,71 +74,19 @@ export const sortableRowAttributes = (
 })
 
 /**
- * 项目条目（值是项目 id）：展开时是一个列表的范围，折叠时是整行的放下目标。
- * 对话列表：置顶和其余对话两个列表的范围。
- */
-export const DROP_PROJECT_ATTRIBUTE = 'data-drop-project'
-export const DROP_HISTORY_ATTRIBUTE = 'data-drop-history'
-/**
  * 列表的「更多」那一行上（值是列表的组）：还有没列出的对话，这个列表是满的。
  * 拖进来一条，最后一条就被挤进「更多」里，而不是列表变长。
  */
 export const SORT_CAPPED_ATTRIBUTE = 'data-sort-capped'
-/**
- * 满的项目列表里还没列出的下一条，叠在「再显示」那一行下面藏着：「再显示」
- * 像个口袋，拖出一条时下一条从口袋里滑上来补位，拖进一条时最后一条滑进
- * 口袋。拖动时口袋才有实色底、下一条才可见（见 projects.css）
- */
-export const PROJECT_PEEK_CLASS = 'yolo-chat-sidebar-project-peek'
 
 const DRAG_DISTANCE_PX = 5
 /** 指针离滚动区上下边缘这么近时自动滚动，越近越快 */
 const AUTO_SCROLL_EDGE_PX = 40
 const AUTO_SCROLL_MAX_SPEED_PX = 16
-/**
- * 项目卡片底边伸缩的距离，写在卡片上：卡片的底色和左侧细线画在伪元素上，
- * 拖动时按它伸长或缩短（见 projects.css），落位后 React 重排出真实的高度
- */
-const CARD_EXTEND_PROPERTY = '--yolo-sort-card-extend'
 /** 卡片上有它时，底边伸缩带过渡 */
 const CARD_SORTING_ATTRIBUTE = 'data-sort-card'
-/**
- * 被拖的行在某个项目里（展开的列表里，或悬在折叠的项目上）时带上这个属性，
- * 那个项目的颜色写在 HOST_COLOR_PROPERTY 上，行染成项目色（见 sidebar.css）
- */
-const HOST_ATTRIBUTE = 'data-sort-host'
-const HOST_COLOR_PROPERTY = '--yolo-sort-host-color'
-/** 项目条目内联的项目色（见 projectAppearance 的 projectColorStyle） */
-const PROJECT_COLOR_PROPERTY = '--yolo-project-color'
-
-/** 把行染成 color 那个项目的颜色；color 为空时撤掉，回到中性的灰 */
-const paintHost = (row: HTMLElement, color: string) => {
-  if (color) row.setAttribute(HOST_ATTRIBUTE, '')
-  else row.removeAttribute(HOST_ATTRIBUTE)
-  row.setCssProps({ [HOST_COLOR_PROPERTY]: color })
-}
 /** 「拖到这里置顶」比它占的那一行上下各收进一点 */
 const PIN_SLOT_INSET_PX = 3
-/** 项目卡片和对话列表：落位时整块移动，里面的元素只补自己相对它的位移 */
-const FLIP_BLOCK_SELECTOR = `[${DROP_PROJECT_ATTRIBUTE}], [${DROP_HISTORY_ATTRIBUTE}]`
-/**
- * 列表之后、列表变长时要跟着往下让的单行元素：「更多」「收起」、分组标题、
- * 折叠的更早对话、任务对话入口、空项目的占位。
- */
-const FOLLOWER_SELECTOR = [
-  '.yolo-chat-sidebar-project-more-row',
-  '.yolo-chat-sidebar-project-conversations-empty',
-  '.yolo-chat-history-group',
-  '.yolo-chat-list-dropdown-archive-row',
-  '.yolo-chat-history-task-entry',
-].join(', ')
-/** 落位时参与 FLIP 的元素：对话行、项目行、上面那些单行元素，以及整块 */
-const FLIP_SELECTOR = [
-  FLIP_BLOCK_SELECTOR,
-  '[data-sort-id]',
-  '.yolo-chat-sidebar-project',
-  FOLLOWER_SELECTOR,
-].join(', ')
 
 /** 滚动区里的范围：左右是视口坐标，上下是滚动内容坐标（滚动不改变它） */
 type Area = { left: number; right: number; top: number; bottom: number }
@@ -187,16 +152,19 @@ type DragSession = {
   over: CollapsedProject | null
   frame: number | null
   scope: Scope
-  /**
-   * 还没有置顶时临时出现的「拖到这里置顶」：对应的空置顶列表；指针进了
-   * trigger（「对话」分组标题）才打开，打开后到松手都留着
-   */
+  /** 空的置顶区（见文件头）。打开后到松手都留着 */
   pinSlot: {
     list: SortList
-    trigger: Area
-    /** 打开后插进对话列表那块的元素 */
-    element: HTMLElement | null
-    create: () => HTMLElement
+    /** 打开时置顶区多占的高度；拖走最后一条时它占的就是那一条的位置，为 0 */
+    extent: number
+    /**
+     * 指针进了这里才打开（「对话」分组标题）；为 null 时是拖走最后一条，被拖
+     * 的行离开置顶区就打开
+     */
+    trigger: Area | null
+    /** 虚线框，拖进来时还有标题；没打开时为空 */
+    elements: HTMLElement[]
+    create: () => HTMLElement[]
   } | null
 }
 
@@ -266,6 +234,7 @@ export function useSidebarConversationSort({
   onPlace,
   onExpandProject,
   pinSlotLabel,
+  pinTitleLabel,
 }: {
   app: App
   /** 侧边栏的滚动区：行和列表都在里面 */
@@ -277,6 +246,8 @@ export function useSidebarConversationSort({
   onExpandProject: (projectId: string) => void
   /** 「拖到这里置顶」的文字 */
   pinSlotLabel: string
+  /** 置顶的分组标题 */
+  pinTitleLabel: string
 }) {
   // 拖动跨越多次渲染，读的都是松手那一刻的数据
   const latestRef = useRef({
@@ -285,6 +256,7 @@ export function useSidebarConversationSort({
     onPlace,
     onExpandProject,
     pinSlotLabel,
+    pinTitleLabel,
   })
   latestRef.current = {
     chatList,
@@ -292,6 +264,7 @@ export function useSidebarConversationSort({
     onPlace,
     onExpandProject,
     pinSlotLabel,
+    pinTitleLabel,
   }
 
   useEffect(() => {
@@ -301,12 +274,10 @@ export function useSidebarConversationSort({
     const win = doc.defaultView
     if (!win) return
 
-    const duration = () =>
-      win.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 0
-        : MOTION_DURATION_ENTER_S * 1000
-    const transition = () =>
-      `transform ${duration()}ms ${MOTION_EASE_OUT_CSS}, opacity ${duration()}ms ${MOTION_EASE_OUT_CSS}`
+    const transition = () => {
+      const ms = listMotionDuration(win)
+      return `transform ${ms}ms ${MOTION_EASE_OUT_CSS}, opacity ${ms}ms ${MOTION_EASE_OUT_CSS}`
+    }
 
     let pending: {
       pointerId: number
@@ -386,8 +357,10 @@ export function useSidebarConversationSort({
       if (s.source !== active && !s.source.capped) {
         changes.set(s.source, -s.source.slot)
       }
-      // 「拖到这里置顶」打开后一直占着一行
-      if (s.pinSlot?.element) changes.set(s.pinSlot.list, s.pinSlot.list.slot)
+      // 拖进来的「置顶」标题和虚线框打开后一直占着
+      if (s.pinSlot?.extent && s.pinSlot.elements.length > 0) {
+        changes.set(s.pinSlot.list, s.pinSlot.extent)
+      }
       return changes
     }
 
@@ -439,8 +412,8 @@ export function useSidebarConversationSort({
       // 指针在哪个列表或折叠的项目上；都不在（比如分组标题、列表之间的
       // 空隙）时保持上一次的，不来回跳。有列表变长或变短时，它自己的底边
       // 和它下面的东西都挪了，按挪过之后的位置判断。owner 是这块范围所属
-      // 的列表：它自己变长变短只挪它的底边，不挪顶边（「拖到这里置顶」那
-      // 一行原本高度为 0，顶边和底边在同一处，不排除就会整块被挪走）
+      // 的列表：它自己变长变短只挪它的底边，不挪顶边（空的置顶区
+      // 打开前高度为 0，顶边和底边在同一处，不排除就会整块被挪走）
       const shiftAt = (y: number, owner?: SortList) => {
         let by = 0
         for (const [list, change] of s.changes) {
@@ -456,16 +429,16 @@ export function useSidebarConversationSort({
           bottom: area.bottom + shiftAt(area.bottom, owner) + own,
         }
       }
-      // 指针第一次到「对话」分组标题时打开「拖到这里置顶」。一开始就打开的
-      // 话，对话列表会在指针下整体往下让一行，刚拿起的行上面那一行就跳到它
-      // 下面去了；在标题上打开时，指针正好落在新出现的这一行里
+      // 指针第一次到「对话」分组标题时打开置顶区。一开始就打开的话，对话列表
+      // 会在指针下整体往下让，刚拿起的行上面那一行就跳到它下面去了；在标题上
+      // 打开时，指针正好落在新出现的置顶区里
       const slot = s.pinSlot
       if (
-        slot &&
-        !slot.element &&
+        slot?.trigger &&
+        slot.elements.length === 0 &&
         contains(seen(slot.trigger), s.pointerX, contentY)
       ) {
-        slot.element = slot.create()
+        slot.elements = slot.create()
         applyLengthChanges(s, getLengthChanges(s))
       }
       const list = s.lists.find((l) =>
@@ -489,15 +462,15 @@ export function useSidebarConversationSort({
         else c.element.removeAttribute('data-drop-active')
       }
       const host = s.over?.element ?? s.active?.card ?? null
-      paintHost(
-        s.row,
-        host?.style.getPropertyValue(PROJECT_COLOR_PROPERTY).trim() ?? '',
-      )
-      if (s.pinSlot?.element) {
-        if (s.active === s.pinSlot.list) {
-          s.pinSlot.element.setAttribute('data-drop-active', '')
+      paintHost(s.row, projectColorOf(host))
+      if (slot && !slot.trigger && slot.elements.length === 0) {
+        if (s.active !== slot.list) slot.elements = slot.create()
+      }
+      for (const element of slot?.elements ?? []) {
+        if (s.active === slot?.list) {
+          element.setAttribute('data-drop-active', '')
         } else {
-          s.pinSlot.element.removeAttribute('data-drop-active')
+          element.removeAttribute('data-drop-active')
         }
       }
       applyLengthChanges(s, getLengthChanges(s))
@@ -707,31 +680,52 @@ export function useSidebarConversationSort({
         }
         if (restList) lists.push(restList)
 
+        const historyTop = history.getBoundingClientRect().top
+        /** 虚线框，占住对话列表里 top 处的一行 */
+        const createSlot = (top: number, height: number) => {
+          const element = doc.createElement('div')
+          element.className = PIN_SLOT_CLASS
+          element.textContent = latestRef.current.pinSlotLabel
+          element.setCssProps({
+            top: `${top - historyTop + PIN_SLOT_INSET_PX}px`,
+            height: `${height - 2 * PIN_SLOT_INSET_PX}px`,
+          })
+          history.appendChild(element)
+          return element
+        }
+        // 拖走最后一条置顶：标题还在，虚线框占住它的位置，置顶区不变短
+        if (pinnedList && pinnedList.rows.length === 0) {
+          pinnedList.capped = true
+          pinSlot = {
+            list: pinnedList,
+            extent: 0,
+            trigger: null,
+            elements: [],
+            create: () => [createSlot(rowRect.top, rowRect.height)],
+          }
+        }
         // 还没有置顶时没有置顶列表可拖进去：拖到「对话」分组标题上时，标题
-        // 上面多出一行「拖到这里置顶」，标题和对话列表一起往下让一行（见
-        // getLengthChanges）。这一行打开前高度为 0，让位按列表变长处理
+        // 上面多出空的置顶区，标题和对话列表一起往下让（见 getLengthChanges）。
+        // 打开前它的高度为 0，让位按列表变长处理
         const header = history.querySelector<HTMLElement>(
           '.yolo-chat-history-group',
         )
         if (!pinnedList && restList && header) {
           const headerRect = header.getBoundingClientRect()
-          const historyRect = history.getBoundingClientRect()
           const height = restList.slot
           const create = () => {
-            const element = doc.createElement('div')
-            element.className = 'yolo-chat-sidebar-pin-slot'
-            element.textContent = latestRef.current.pinSlotLabel
-            element.setCssProps({
-              top: `${headerRect.top - historyRect.top + PIN_SLOT_INSET_PX}px`,
-              height: `${height - 2 * PIN_SLOT_INSET_PX}px`,
-            })
-            history.appendChild(element)
-            return element
+            const title = header.cloneNode() as HTMLElement
+            title.removeAttribute('style')
+            title.setAttribute(HISTORY_GROUP_ATTRIBUTE, 'pinned')
+            title.classList.add('yolo-chat-sidebar-pin-title')
+            title.textContent = latestRef.current.pinTitleLabel
+            title.setCssProps({ top: `${header.offsetTop}px` })
+            header.parentElement?.appendChild(title)
+            return [title, createSlot(headerRect.bottom, height)]
           }
           const top = contentY(headerRect.top)
           const area = { ...areaOf(header), top, bottom: top }
-          // 空的置顶列表：落点就是这一行本身。后面的分组标题等跟着往下让，
-          // 对话列表整体往下让
+          // 空的置顶列表。后面的分组标题等跟着往下让，对话列表整体往下让
           const list: SortList = {
             ...makeList('pinned', [], area, history),
             capped: true,
@@ -742,7 +736,13 @@ export function useSidebarConversationSort({
           list.listsBelow.push(restList)
           restList.area = { ...restList.area, top }
           lists.push(list)
-          pinSlot = { list, trigger: areaOf(header), element: null, create }
+          pinSlot = {
+            list,
+            extent: headerRect.height + height,
+            trigger: areaOf(header),
+            elements: [],
+            create,
+          }
         }
       }
       // 项目：展开的是列表，折叠的是整行目标
@@ -824,12 +824,8 @@ export function useSidebarConversationSort({
       container.setPointerCapture(p.pointerId)
       container.setAttribute('data-sorting', '')
       // 拿起时就是所在项目的颜色，不从灰色过渡过去
-      paintHost(
-        p.row,
-        source.card?.style.getPropertyValue(PROJECT_COLOR_PROPERTY).trim() ??
-          '',
-      )
-      p.row.setAttribute('data-sort-state', 'lifted')
+      paintHost(p.row, projectColorOf(source.card))
+      p.row.setAttribute(SORT_STATE_ATTRIBUTE, 'lifted')
       p.row.setCssProps({ transition: 'none' })
       for (const list of lists) {
         for (const element of [
@@ -845,18 +841,10 @@ export function useSidebarConversationSort({
     }
 
     /**
-     * 收尾并落位：commit 为 null 时是取消，所有行回到原位。
-     *
-     * FLIP：提交前记下每个元素此刻在屏幕上的位置（含拖动时的位移），在同一个
-     * 任务里让 React 提交（flushSync）、撤掉拖动时的位移，再量新位置，把每个
-     * 元素摁回旧位置后放开，由过渡滑到新位置。整个过程在一帧里完成，画面
-     * 不跳。被拖的对话换了列表时，它在新列表里是另一个元素，从被拖行的位置
-     * 滑过去；旧元素可能还在播退场动画，藏起来。
+     * 收尾并落位：commit 为 null 时是取消，所有行回到原位。记位置、提交、撤掉
+     * 拖动时的位移、放出动画在同一个任务里完成，画面不跳。
      */
-    const land = (
-      commit: (() => void) | null,
-      vacating: HTMLElement | null = null,
-    ) => {
+    const land = (commit: (() => void) | null) => {
       const s = session
       if (!s) return
       session = null
@@ -864,22 +852,9 @@ export function useSidebarConversationSort({
       app.keymap.popScope(s.scope)
       stopListening()
 
-      const keyOf = (element: HTMLElement): string | HTMLElement =>
-        element.dataset.sortId ?? element
-      const before = new Map<string | HTMLElement, DOMRect>()
-      container
-        .querySelectorAll<HTMLElement>(FLIP_SELECTOR)
-        .forEach((element) => {
-          before.set(keyOf(element), element.getBoundingClientRect())
-        })
-
-      // 松手时才让出位置的行（见 drop）：提交后它成了口袋里的那一条，看不见
-      const vacatingFrom = vacating ? before.get(keyOf(vacating)) : undefined
-
+      const before = captureList(container)
       if (commit) flushSync(commit)
 
-      // 撤掉拖动状态。淡出的行如果被挤进了「更多」（已经不在，或在播退场
-      // 动画），保持看不见
       const dragged = [
         s.row,
         ...s.lists.flatMap((list) => [
@@ -889,145 +864,32 @@ export function useSidebarConversationSort({
         ]),
       ]
       for (const element of dragged) {
-        const faded = element.style.opacity === '0'
         element.setCssProps({
-          transition: 'none',
+          transition: '',
           transform: '',
           opacity: '',
           width: '',
         })
-        element.removeAttribute('data-sort-state')
+        element.removeAttribute(SORT_STATE_ATTRIBUTE)
         paintHost(element, '')
-        if (
-          faded &&
-          element.isConnected &&
-          element.style.position === 'absolute'
-        ) {
-          element.setCssProps({ visibility: 'hidden' })
-        }
       }
-      // 卡片的底边：放下时 React 已经排出真实的高度，和拖动时伸缩到的一样，
-      // 直接撤掉、不过渡；取消时卡片原样，过渡回去
       for (const list of s.lists) {
-        const card = list.card
-        if (!card) continue
-        card.setCssProps({ [CARD_EXTEND_PROPERTY]: '' })
-        if (commit) {
-          card.removeAttribute(CARD_SORTING_ATTRIBUTE)
-        } else {
-          win.setTimeout(() => {
-            if (!session) card.removeAttribute(CARD_SORTING_ATTRIBUTE)
-          }, duration())
-        }
+        list.card?.removeAttribute(CARD_SORTING_ATTRIBUTE)
+        list.card?.setCssProps({ [CARD_EXTEND_PROPERTY]: '' })
       }
       s.over?.element.removeAttribute('data-drop-active')
-      s.pinSlot?.element?.remove()
+      for (const element of s.pinSlot?.elements ?? []) element.remove()
       container.removeAttribute('data-sorting')
       if (container.hasPointerCapture(s.pointerId)) {
         container.releasePointerCapture(s.pointerId)
       }
 
-      // 被拖的对话现在是哪个元素：换了列表时是新列表里的另一个元素，旧元素
-      // 或者已经不在了，或者还在播退场动画（对话列表的行退场时切成绝对定位），
-      // 藏起来免得在原处淡出
-      const copies = Array.from(
-        container.querySelectorAll<HTMLElement>('[data-sort-id]'),
-      ).filter((element) => element.dataset.sortId === s.conversationId)
-      const landed =
-        copies.find((element) => element !== s.row) ??
-        (s.row.isConnected && s.row.style.position !== 'absolute'
-          ? s.row
-          : null)
-      if (landed !== s.row && s.row.isConnected) {
-        s.row.setCssProps({ visibility: 'hidden' })
-      }
-
-      const ms = duration()
-      const moved: HTMLElement[] = []
-      if (ms > 0) {
-        // 先全部量完再统一写：边量边写的话，每写一次位移，下一次测量都要
-        // 重新算一遍布局
-        //
-        // 项目卡片和对话列表整块移动；块里的元素已经跟着块走，只补自己相对
-        // 块的那部分位移，不然会移动两遍
-        const deltas = new Map<HTMLElement, [number, number]>()
-        const offsets: [HTMLElement, number, number][] = []
-        container
-          .querySelectorAll<HTMLElement>(FLIP_SELECTOR)
-          .forEach((element) => {
-            if (element === s.row && landed !== s.row) return
-            const from = before.get(keyOf(element))
-            if (!from) return
-            const to = element.getBoundingClientRect()
-            const delta: [number, number] = [
-              from.left - to.left,
-              from.top - to.top,
-            ]
-            deltas.set(element, delta)
-            const block =
-              element.parentElement?.closest<HTMLElement>(FLIP_BLOCK_SELECTOR)
-            const outer = block ? deltas.get(block) : undefined
-            const dx = delta[0] - (outer?.[0] ?? 0)
-            const dy = delta[1] - (outer?.[1] ?? 0)
-            if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return
-            offsets.push([element, dx, dy])
-          })
-        // 让出位置的行留在原处淡出，被拖的行滑过来盖住它
-        let vacate: number | null = null
-        if (vacating?.isConnected && vacatingFrom) {
-          const block =
-            vacating.parentElement?.closest<HTMLElement>(FLIP_BLOCK_SELECTOR)
-          vacate =
-            vacatingFrom.top -
-            vacating.getBoundingClientRect().top -
-            ((block && deltas.get(block)?.[1]) ?? 0)
-        }
-        for (const [element, dx, dy] of offsets) {
-          element.setCssProps({
-            transition: 'none',
-            transform: `translate(${dx}px, ${dy}px)`,
-          })
-          moved.push(element)
-        }
-        if (vacating && vacate !== null) {
-          const stay = `translate(0, ${vacate}px)`
-          vacating.animate(
-            [
-              { transform: stay, opacity: 1, visibility: 'visible' },
-              { transform: stay, opacity: 0, visibility: 'visible' },
-            ],
-            { duration: ms, easing: MOTION_EASE_OUT_CSS },
-          )
-        }
-      }
-      // 被拖的行落位途中，拿起来的那层跟着滑动淡出（见 sidebar.css），颜色是
-      // 它落进的地方的：项目里是那个项目的颜色
-      const settling = landed && moved.includes(landed) ? landed : null
-      if (settling) {
-        settling.setAttribute('data-sort-state', 'landing')
-        paintHost(
-          settling,
-          settling
-            .closest<HTMLElement>(`[${DROP_PROJECT_ATTRIBUTE}]`)
-            ?.style.getPropertyValue(PROJECT_COLOR_PROPERTY)
-            .trim() ?? '',
-        )
-      }
-      void container.offsetHeight
-      for (const element of dragged) {
-        if (!moved.includes(element)) element.setCssProps({ transition: '' })
-      }
-      for (const element of moved) {
-        element.setCssProps({ transition: transition(), transform: '' })
-      }
-      if (moved.length === 0) return
+      const ms = playListChange(container, before, {
+        landedId: s.conversationId,
+      })
+      if (ms === 0) return
       landingTimer = win.setTimeout(() => {
         landingTimer = null
-        for (const element of moved) element.setCssProps({ transition: '' })
-        if (settling) {
-          settling.removeAttribute('data-sort-state')
-          paintHost(settling, '')
-        }
       }, ms)
     }
 
@@ -1061,11 +923,12 @@ export function useSidebarConversationSort({
       }
       // 满的列表里还没越过最后一条就松手：占最后一条的位置，它这时才挤进
       // 「更多」，放在它后面就看不见了
-      const vacating =
-        list.capped && list.fromIndex === -1 && list.index === list.rows.length
-          ? (list.rows[list.rows.length - 1] ?? null)
-          : null
-      const index = vacating ? list.index - 1 : list.index
+      const takesLast =
+        list.capped &&
+        list.fromIndex === -1 &&
+        list.rows.length > 0 &&
+        list.index === list.rows.length
+      const index = takesLast ? list.index - 1 : list.index
       const placement = getPlacement(
         chatList,
         projects,
@@ -1074,7 +937,7 @@ export function useSidebarConversationSort({
         list.rows[index - 1]?.dataset.sortId ?? null,
         list.rows[index]?.dataset.sortId ?? null,
       )
-      land(() => void onPlace(id, placement), vacating)
+      land(() => void onPlace(id, placement))
     }
 
     function handlePointerMove(event: PointerEvent) {

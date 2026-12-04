@@ -15,15 +15,13 @@ import { ChatHistoryList, type ChatHistoryListHandle } from '../ChatHistoryList'
 import type { ConversationActions } from '../useConversationMenu'
 
 import { PinnedAgents } from './PinnedAgents'
+import { DROP_HISTORY_ATTRIBUTE, animateListChange } from './sidebarListMotion'
 import { SidebarProjects } from './SidebarProjects'
 import type {
   ChatSidebarLayout,
   ChatSidebarResizeHandleProps,
 } from './useChatSidebarLayout'
-import {
-  DROP_HISTORY_ATTRIBUTE,
-  useSidebarConversationSort,
-} from './useSidebarConversationSort'
+import { useSidebarConversationSort } from './useSidebarConversationSort'
 
 export type ChatSidebarHandle = {
   /** 让侧边栏可见（展开窄轨 / 打开抽屉）并唤出历史搜索。 */
@@ -134,7 +132,20 @@ export function ChatSidebar({
     onPlace: onPlaceConversation,
     onExpandProject: (projectId) => setProjectExpanded(projectId, true),
     pinSlotLabel: t('sidebar.chatList.dropToPin', 'Drop here to pin'),
+    pinTitleLabel: t('sidebar.chatList.groups.pinned', 'Pinned'),
   })
+  // 会让对话换位置、离开列表的动作，列表的变化带动画
+  const animatedActions: ConversationActions = {
+    ...conversationActions,
+    onMoveToProject: (conversationId, projectId) =>
+      animateListChange(scrollElement, conversationId, () =>
+        conversationActions.onMoveToProject(conversationId, projectId),
+      ),
+    onDeleteConversation: (conversationId) =>
+      animateListChange(scrollElement, conversationId, () =>
+        conversationActions.onDeleteConversation(conversationId),
+      ),
+  }
   // 窄轨上点搜索要先展开、等历史列表挂载后再唤出搜索
   const pendingSearchRef = useRef(false)
 
@@ -326,7 +337,7 @@ export function ChatSidebar({
               onOpenProjectSettings={onOpenProjectSettings}
               onDeleteProject={onDeleteProject}
               onCreateProject={() => onOpenProjectSettings()}
-              conversationActions={conversationActions}
+              conversationActions={animatedActions}
               onSelectConversation={(conversationId) => {
                 closeIfDrawer()
                 if (conversationId === currentConversationId) return
@@ -339,7 +350,7 @@ export function ChatSidebar({
             <ChatHistoryList
               chatList={chatList}
               projects={projects}
-              onMoveToProject={conversationActions.onMoveToProject}
+              onMoveToProject={animatedActions.onMoveToProject}
               sortable
               onExclusiveViewChange={setHistoryExclusive}
               currentConversationId={currentConversationId}
@@ -349,9 +360,13 @@ export function ChatSidebar({
                 if (conversationId === currentConversationId) return
                 return onSelectConversation(conversationId)
               }}
-              onDelete={conversationActions.onDeleteConversation}
+              onDelete={animatedActions.onDeleteConversation}
               onUpdateTitle={conversationActions.onUpdateTitle}
-              onTogglePinned={onTogglePinned}
+              onTogglePinned={(conversationId) =>
+                animateListChange(scrollElement, conversationId, () =>
+                  onTogglePinned(conversationId),
+                )
+              }
               onRetryTitle={conversationActions.onRetryTitle}
               onExportConversation={conversationActions.onExportConversation}
               onIdleEscape={isDrawer ? onCloseDrawer : undefined}

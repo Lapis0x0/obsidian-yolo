@@ -1461,12 +1461,12 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
   // 与 ChatRef.deleteCurrentConversation（当前会话，⋯ 窗格菜单走这条）共用。
   const deleteConversationWithCleanup = useCallback(
     async (conversationId: string) => {
-      const conversation = await getConversationById(conversationId)
+      const cliSession = chatList.find(
+        (chat) => chat.id === conversationId,
+      )?.cliSession
       await deleteConversation(conversationId)
-      if (conversation?.cliSession && cliRuntimeScope) {
-        await cliRuntimeScope.sessionService.removeOverlay(
-          conversation.cliSession,
-        )
+      if (cliSession && cliRuntimeScope) {
+        await cliRuntimeScope.sessionService.removeOverlay(cliSession)
       }
       if (conversationId !== activeHistoryConversationId) {
         return
@@ -1485,7 +1485,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
       }
     },
     [
-      getConversationById,
       deleteConversation,
       cliRuntimeScope,
       activeHistoryConversationId,

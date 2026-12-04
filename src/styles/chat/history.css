@@ -44,18 +44,15 @@
 }
 
 /*
- * 侧边栏里的对话历史列表。动效三层语汇见 tokens/motion.css 头注释；JS 侧的
- * 对应常量在 ChatHistoryList.tsx 的 CHAT_LIST_MOTION，两处需保持一致。
+ * 侧边栏里的对话历史列表。对话换位置、出现、消失的动画见 sidebarListMotion.ts。
  *
- * --yolo-chat-history-surface 是列表所在面的底色：操作区遮罩、飞行中的行都要
- * 「状态色图层 + 底色打底」叠成不透明，底色必须和侧边栏一致。
+ * --yolo-chat-history-surface 是列表所在面的底色：操作区遮罩要「状态色图层 +
+ * 底色打底」叠成不透明，底色必须和侧边栏一致。
  */
 .yolo-chat-history {
   --yolo-chat-list-response-duration: var(--yolo-anim-duration-response);
   --yolo-chat-list-presence-duration: var(--yolo-anim-duration-exit);
   --yolo-chat-list-presence-ease: var(--yolo-anim-ease-out);
-  /* L3 补位 / 重排滑行，JS 侧同源常量见 CHAT_LIST_REORDER_DURATION_MS */
-  --yolo-chat-list-reorder-duration: 260ms;
   --yolo-chat-history-surface: var(--yolo-chat-sidebar-background);
 
   /* 不自己滚动：和项目区同在侧边栏的一个滚动区里（.yolo-chat-sidebar-scroll） */
@@ -183,7 +180,7 @@ button.yolo-chat-list-origin-filter:focus-visible {
   margin: 0;
   padding: 0 0 var(--size-4-2);
   list-style: none;
-  /* 退场条目会切到 absolute 当帧让出空间，需要这里做定位参照 */
+  /* 消失的条目留在原处淡出的替身以这里为定位参照 */
   position: relative;
 }
 
@@ -238,20 +235,7 @@ button.yolo-chat-list-origin-filter:focus-visible {
   color: var(--text-faint);
 }
 
-/*
- * L3 跟随：补位平移。条目被 inline transform 摁回删除前的位置后，下一帧 React 把
- * transform 撤掉，由这条过渡把它送回 0——只动 transform，不触发 layout。
- * 摁回去的那一帧必须无过渡，否则会看到它先往下滑再滑回来，由 .is-collapsing
- * / .is-reordering 关掉。
- * --yolo-chat-list-reorder-duration（260ms）故意不复用
- * --yolo-chat-list-presence-duration（用于 opacity/transform 的显隐）：L3 补位
- * 没有全局 CSS token（token 头注释：L3 用 spring，只在 JS 侧
- * MOTION_LAYOUT_SPRING 有对应常量），这里是其在纯 CSS FLIP 场景下的手调近似值。
- * 置顶重排的滑行走同一条过渡，所以两者共用这一个时长。
- */
 .yolo-chat-list-dropdown-item {
-  transition: transform var(--yolo-chat-list-reorder-duration)
-    var(--yolo-chat-list-presence-ease);
   /*
    * 打开性能：弹层子树 ~1700 个 DOM 节点（每行 ~35 个，操作按钮的 SVG 图标
    * 是大头），但滚动区一屏只露出十来行。挂载后 Radix Presence 的
@@ -267,40 +251,10 @@ button.yolo-chat-list-origin-filter:focus-visible {
 }
 
 /*
- * 飞行中的行：压在其余行之上，并且必须不透明——FLIP 重排里被移动的行一定会
- * 在中途与被它越过的行完全重合（两边都在线性插值到对方的位置），透明就是
- * 文字叠文字。底色用与悬停同样的色，但以弹层底色而不是 transparent 调和：
- * 视觉上仍是「这一行被拿起来了」，只是不透。
- */
-.yolo-chat-list-dropdown-item.is-pin-moving {
-  --yolo-chat-list-row-tint: color-mix(
-    in srgb,
-    var(--background-modifier-hover) 92%,
-    transparent
-  );
-
-  z-index: 1;
-  /* 状态色图层 + 底色打底，两层才不透明（见 --yolo-chat-list-row-tint 注释）。
-     !important 用于对抗行基础规则里的 background: transparent !important —— 那条
-     是为压住宿主 li 样式而存在的，不加就写不进来。 */
-  background: linear-gradient(
-      var(--yolo-chat-list-row-tint),
-      var(--yolo-chat-list-row-tint)
-    ),
-    var(--yolo-chat-history-surface) !important;
-}
-
-/* Invert 帧（无论来自删除补位还是置顶重排）必须无过渡，见上一条注释 */
-.yolo-chat-history-list.is-collapsing .yolo-chat-list-dropdown-item,
-.yolo-chat-history-list.is-reordering .yolo-chat-list-dropdown-item {
-  transition: none;
-}
-
-/*
  * 置顶重排会在视口上方插入一行（置顶区在列表顶端），内容高度的变化落在滚动
  * 视口之外——浏览器的滚动锚定会自作主张地补偿 scrollTop 来「稳住」画面，而
- * FLIP 的 Invert 量是按行索引算出来的，一旦被补偿，摁回去的位置就和真实旧位
- * 对不上，重排会在落位时抖一下。关掉锚定，这段几何由我们自己负责。
+ * 落位动画的旧位置是补偿之前量的，一旦被补偿就和真实的对不上，重排会在落位
+ * 时抖一下。关掉锚定，这段几何由我们自己负责。
  */
 .yolo-chat-history-list {
   overflow-anchor: none;
@@ -309,9 +263,9 @@ button.yolo-chat-list-origin-filter:focus-visible {
 .yolo-chat-history li,
 .yolo-chat-list-dropdown-item {
   /*
-   * 行的状态色（hover / 高亮 / 飞行中），半透明，叠在侧边栏底色之上。
+   * 行的状态色（hover / 高亮），半透明，叠在侧边栏底色之上。
    *
-   * 需要不透明版本的地方（操作区浮层的遮罩、置顶飞行中的行）一律用
+   * 需要不透明版本的地方（操作区浮层的遮罩）一律用
    * 「状态色图层 + --yolo-chat-history-surface 打底」两层叠出来，不要写
    * color-mix(状态色 92%, 底色)：--background-modifier-hover 自身就是半透明的
    * （默认主题 rgba(0,0,0,0.075)），与不透明色 92:8 混合后 alpha 只剩 ~0.13，
@@ -479,14 +433,10 @@ input[type='text'].yolo-chat-list-dropdown-item-title-input {
   color: var(--text-normal) !important;
 }
 
-/* :not(.is-pin-moving)：飞行中的行有自己的一套底色（见下方 .is-pin-moving），
-   悬停/高亮那套底色是半透明的，会让它在与被越过的行交错时透出重影。 */
-.yolo-chat-list-dropdown-item:hover:not(.is-pin-moving),
-.yolo-chat-list-dropdown-item:focus-within:not(.is-pin-moving),
+.yolo-chat-list-dropdown-item:hover,
+.yolo-chat-list-dropdown-item:focus-within,
 .yolo-chat-history
-  li.yolo-chat-list-dropdown-item:is(:hover, :focus-within, :has(:hover)):not(
-    .is-pin-moving
-  ) {
+  li.yolo-chat-list-dropdown-item:is(:hover, :focus-within, :has(:hover)) {
   --yolo-chat-list-row-tint: color-mix(
     in srgb,
     var(--background-modifier-hover) 92%,
@@ -498,11 +448,10 @@ input[type='text'].yolo-chat-list-dropdown-item-title-input {
   color: var(--text-normal) !important;
 }
 
-.yolo-chat-list-dropdown-item.selected:not(.is-pin-moving),
-.yolo-chat-list-dropdown-item[data-highlighted='true']:not(.is-pin-moving),
-.yolo-chat-list-dropdown-item.is-ctx-open:not(.is-pin-moving),
-.yolo-chat-history
-  li.yolo-chat-list-dropdown-item.selected:not(.is-pin-moving) {
+.yolo-chat-list-dropdown-item.selected,
+.yolo-chat-list-dropdown-item[data-highlighted='true'],
+.yolo-chat-list-dropdown-item.is-ctx-open,
+.yolo-chat-history li.yolo-chat-list-dropdown-item.selected {
   --yolo-chat-list-row-tint: color-mix(
     in srgb,
     var(--background-modifier-hover) 96%,
@@ -797,6 +746,14 @@ button.yolo-chat-list-dropdown-archive-toggle:focus-visible
       transparent,
       var(--yolo-chat-history-surface) 28px
     );
+  transition: opacity var(--yolo-chat-list-presence-duration)
+    var(--yolo-chat-list-presence-ease);
+}
+
+/* 正被拖动、正在落位的行底色画在下面两层伪元素上（见 sidebar.css），遮罩的
+   颜色和它对不上，会在行尾擦出一块 */
+.yolo-chat-history li[data-sort-state] .yolo-chat-list-pin-marker::before {
+  opacity: 0;
 }
 
 /* 交给操作区里的星标按钮，选择器与操作区的显形规则一一对应 */
@@ -925,8 +882,7 @@ button.yolo-chat-list-dropdown-archive-toggle:focus-visible
 }
 
 /* 当前对话：静息态就有底色，和悬停同一档但不随指针离开消失 */
-.yolo-chat-history
-  li.yolo-chat-list-dropdown-item.is-current:not(.is-pin-moving) {
+.yolo-chat-history li.yolo-chat-list-dropdown-item.is-current {
   --yolo-chat-list-row-tint: var(--background-modifier-hover);
 
   background: var(--yolo-chat-list-row-tint) !important;
@@ -937,22 +893,11 @@ button.yolo-chat-list-dropdown-archive-toggle:focus-visible
 .yolo-chat-history li.yolo-chat-history-group {
   /* 左缘与行内文字、「项目」标题对齐：外边距 10 + 内边距 10 */
   min-height: 0;
-  padding: 18px 10px 6px;
+  padding: 16px 10px 6px;
   color: var(--text-faint);
   font-size: var(--yolo-font-ui);
   font-weight: var(--font-medium);
   cursor: default;
-  transition: transform var(--yolo-chat-list-reorder-duration)
-    var(--yolo-chat-list-presence-ease);
-}
-
-.yolo-chat-history li.yolo-chat-history-group:first-child {
-  padding-top: 16px;
-}
-
-.yolo-chat-history-list.is-collapsing .yolo-chat-history-group,
-.yolo-chat-history-list.is-reordering .yolo-chat-history-group {
-  transition: none;
 }
 
 /* 列表底部的「任务对话」入口与任务列表顶部的返回行 */

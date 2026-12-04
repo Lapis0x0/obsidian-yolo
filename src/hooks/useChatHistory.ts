@@ -460,10 +460,17 @@ export function useChatHistory(): UseChatHistory {
 
   const deleteConversation = useCallback(
     async (id: string): Promise<void> => {
-      await chatManager.deleteChat(id)
-      plugin.getAgentService().dropConversation(id)
-      emitChatHistoryUpdated()
-      await fetchChatList()
+      // 先改列表，并且在第一个 await 之前：删除要读写文件并重建会话索引，等它
+      // 返回列表才变的话，侧边栏的动画会跟不上这一下点击。没删成时下面重读
+      // 列表，它又回来
+      setChatList((prev) => prev.filter((chat) => chat.id !== id))
+      try {
+        await chatManager.deleteChat(id)
+        plugin.getAgentService().dropConversation(id)
+      } finally {
+        emitChatHistoryUpdated()
+        await fetchChatList()
+      }
     },
     [chatManager, plugin, emitChatHistoryUpdated, fetchChatList],
   )
@@ -546,7 +553,7 @@ export function useChatHistory(): UseChatHistory {
 
   const toggleConversationPinned = useCallback(
     async (id: string): Promise<void> => {
-      const conversation = await chatManager.findById(id)
+      const conversation = chatListRef.current.find((chat) => chat.id === id)
       if (!conversation) {
         throw new Error('Conversation not found')
       }
@@ -555,6 +562,7 @@ export function useChatHistory(): UseChatHistory {
       const pinnedAt = isPinned ? now : undefined
       // 置顶和取消置顶都落到新所在那一组的最上面
       const sortKey = now
+      // 先改列表，并且在第一个 await 之前：侧边栏在同一帧提交并放出动画
       setChatList((prev) =>
         prev.map((chat) =>
           chat.id === id
@@ -569,7 +577,7 @@ export function useChatHistory(): UseChatHistory {
       )
       try {
         await chatManager.updateChat(
-          conversation.id,
+          id,
           { isPinned, pinnedAt, sortKey },
           { touchUpdatedAt: false },
         )

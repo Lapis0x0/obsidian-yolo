@@ -1,10 +1,4 @@
 import {
-  AnimatePresence,
-  motion,
-  useIsPresent,
-  useReducedMotion,
-} from 'framer-motion'
-import {
   Check,
   ChevronLeft,
   ChevronRight,
@@ -19,7 +13,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -38,11 +31,6 @@ import {
 } from '../../database/json/chat/types'
 import { getConversationDisplayTitle } from '../../hooks/useChatHistory'
 import { useChatManager } from '../../hooks/useJsonManagers'
-import {
-  MOTION_DURATION_EXIT_S,
-  MOTION_EASE_OUT,
-  MOTION_LAYOUT_SPRING,
-} from '../../styles/tokens/motion'
 import type { SerializedChatMessage } from '../../types/chat'
 import type { ContentPart } from '../../types/llm/request'
 import type { ChatProject } from '../../types/project.types'
@@ -66,6 +54,7 @@ import {
 import { editorStateToPlainText } from './chat-input/utils/editor-state-to-plain-text'
 import type { ContextMenuAnchor } from './ContextMenu'
 import { ConversationMenu } from './ConversationMenu'
+import { HISTORY_GROUP_ATTRIBUTE } from './sidebar/sidebarListMotion'
 import {
   SORT_CAPPED_ATTRIBUTE,
   sortableRowAttributes,
@@ -342,38 +331,6 @@ function useMiddleTruncatedTitle(title: string): {
   return { titleTextRef: setEl, truncatedTitle }
 }
 
-/**
- * 会话历史面板的动效令牌，与 popover.css 中 .yolo-chat-list-dropdown-content 上的
- * --yolo-chat-list-presence-* 一一对应，两处需保持一致。三层语汇与「只动 opacity
- * 和 transform」的硬规则见 tokens/motion.css 头注释。
- */
-const CHAT_LIST_MOTION = {
-  /** L2 退场：快速让位，注意力不该停在正在消失的东西上 */
-  exit: { duration: MOTION_DURATION_EXIT_S, ease: MOTION_EASE_OUT },
-  /**
-   * L3 跟随：位移用 spring 而不是 tween。贝塞尔插值的是「某个值」，spring 插值的
-   * 是加速度，眼睛读到的才是有质量的东西被推动。阻尼取到接近临界，几乎不回弹——
-   * 列表条目回弹显得轻浮，相邻条目回弹不同步更会乱。
-   */
-  layout: MOTION_LAYOUT_SPRING,
-} as const
-
-/**
- * 置顶重排时，被移动的那一行最多可见地走这么多行的距离。
- *
- * 置顶的目的地永远是列表第 0 位，而用户常常是滚到列表深处才置顶某一行——真实
- * 行程动辄几百像素，一路横穿整列的位移噪音远大于它携带的信息（何况目的地多半
- * 已经滚出视口，飞过去也没人看得见）。截断只砍行程长度，不改行进方向：行仍然
- * 朝它真正的新位置移动，只是从更近的地方起步。
- */
-const PIN_TRAVEL_MAX_ROWS = 3
-
-/**
- * 重排滑行时长，与 popover.css 里 `--yolo-chat-list-reorder-duration` 同一个
- * 数，两处需保持一致。JS 侧只用它判断「飞行结束」，动画本身由 CSS 过渡驱动。
- */
-const CHAT_LIST_REORDER_DURATION_MS = 260
-
 function TitleInput({
   value,
   disabled,
@@ -511,8 +468,6 @@ const ChatListItem = memo(function ChatListItem({
   isContextMenuOpen,
   isMobile,
   conversationId,
-  shiftY,
-  isReordering,
   sortGroup,
 }: {
   title: string
@@ -546,10 +501,6 @@ const ChatListItem = memo(function ChatListItem({
   isContextMenuOpen?: boolean
   isMobile?: boolean
   conversationId: string
-  /** FLIP 的 Invert 量：先把条目摁回重排前的位置，再由 CSS 过渡回 0 */
-  shiftY: number
-  /** 这一行正在置顶/取消置顶的滑行途中：期间它必须不透明并压在其余行之上 */
-  isReordering: boolean
   /**
    * 这一行可以拖动时所在的组：在组里拖动排序，或拖进侧边栏的项目（见
    * useSidebarConversationSort）。不传则不能拖。
@@ -563,8 +514,6 @@ const ChatListItem = memo(function ChatListItem({
   const resolvedTitle = displayTitle ?? title
   const { titleTextRef, truncatedTitle } =
     useMiddleTruncatedTitle(resolvedTitle)
-  const reduceMotion = useReducedMotion()
-  const isPresent = useIsPresent()
   const confirmDeleteLabel = t(
     'sidebar.chatList.confirmDelete',
     'Click again to delete',
@@ -591,24 +540,9 @@ const ChatListItem = memo(function ChatListItem({
   }, [isEditing, title])
 
   return (
-    <motion.li
+    <li
       ref={itemRef}
       data-conversation-id={conversationId}
-      // L2 显隐：退场切到 absolute，当帧就把空间让给后面的条目，「让位」和「补位」
-      // 因此同一时刻发生，不会先淡完再跳。
-      //
-      // 补位刻意不用 framer-motion 的 layout：它的 projection 会逐个 measureScroll，
-      // 几十条列表下这一项就吃掉 87ms（production 实测），比它替我们躲开的 height
-      // reflow 贵得多。补位改由 L3 的 shiftY 手写 FLIP 完成，全列只测一次。
-      exit={{ opacity: 0 }}
-      style={
-        isPresent
-          ? shiftY
-            ? { transform: `translateY(${shiftY}px)` }
-            : undefined
-          : { position: 'absolute', left: 0, right: 0 }
-      }
-      transition={reduceMotion ? { duration: 0 } : CHAT_LIST_MOTION.exit}
       tabIndex={-1}
       {...(sortGroup && !isEditing
         ? sortableRowAttributes(conversationId, sortGroup)
@@ -666,9 +600,7 @@ const ChatListItem = memo(function ChatListItem({
         isCurrent ? ' is-current' : ''
       }${
         isContextMenuOpen ? ' is-ctx-open' : ''
-      }${isReordering ? ' is-pin-moving' : ''}${
-        isEditing ? ' is-editing' : ''
-      }`}
+      }${isEditing ? ' is-editing' : ''}`}
       data-highlighted={isFocused ? 'true' : undefined}
     >
       {isEditing ? (
@@ -805,7 +737,7 @@ const ChatListItem = memo(function ChatListItem({
           </>
         ) : null}
       </div>
-    </motion.li>
+    </li>
   )
 })
 
@@ -936,36 +868,6 @@ export function ChatHistoryList({
   >(new Set())
   const [orderSnapshot, setOrderSnapshot] =
     useState<ChatListOrderSnapshot | null>(null)
-  const [pendingDeletionIds, setPendingDeletionIds] = useState<Set<string>>(
-    new Set(),
-  )
-  const [collapse, setCollapse] = useState<{
-    fromIndex: number
-    distance: number
-  } | null>(null)
-  /**
-   * 置顶/取消置顶的重排位移（FLIP 的 Invert 量）。与 collapse 同一套机制：
-   * 先把所有位置变了的行摁回旧位，下一帧松手交给 CSS 过渡。区别只在受影响的
-   * 范围——删除是「removedIndex 之后全部上移」，重排是「起点与终点之间的行
-   * 让开一格，被移动的那一行走完全程」。
-   */
-  const [pinShift, setPinShift] = useState<{
-    conversationId: string
-    fromIndex: number
-    toIndex: number
-    /** 行高：被越过的行一律让开这么多 */
-    distance: number
-    /** 被移动行的 Invert 位移，已按 PIN_TRAVEL_MAX_ROWS 截断 */
-    travel: number
-    /** invert：摁回旧位的那一帧（禁用过渡）；play：松手滑行中 */
-    phase: 'invert' | 'play'
-  } | null>(null)
-  /**
-   * 等待重排的会话 id。写库是异步的，点击时列表还没换位，位移必须等到顺序
-   * 真的变化的那一帧才开始——提前动就是和还停在旧位的 DOM 打架。
-   */
-  const pinFlightIdRef = useRef<string | null>(null)
-  const previousDisplayIndexRef = useRef<Map<string, number>>(new Map())
   const [menu, setMenu] = useState<{
     conversationId: string
     anchor: ContextMenuAnchor
@@ -983,38 +885,11 @@ export function ChatHistoryList({
   // 焦点所在条目的位置，用于它被删除后把焦点继承给顶上来的那条
   const focusedIndexRef = useRef<number | null>(null)
   const isMobile = Platform.isMobileApp
-  // CSS 侧的过渡有 tokens/motion.css 的全局兜底，这里额外用它跳过整段重排
-  // FLIP：过渡被压成 0 之后，飞行态只剩「亮一下底色」的副作用，没有意义。
-  const reduceMotion = useReducedMotion()
 
   const deleteConversation = useCallback(
     (conversationId: string) => {
-      // FLIP 的 First：删掉一条，它后面的条目一律上移「这一条的高度」，位移量对所有
-      // 条目相同，所以整列只需在这里测这一次——framer-motion 的 layout 之所以贵，
-      // 就是因为它不知道这个前提，逐个条目去 measureScroll。
-      const items = listRef.current?.querySelectorAll('[data-conversation-id]')
-      const removedElement = listRef.current?.querySelector(
-        `[data-conversation-id="${CSS.escape(conversationId)}"]`,
-      )
-      const removedIndex = items
-        ? Array.prototype.indexOf.call(items, removedElement)
-        : -1
-      if (removedElement && removedIndex !== -1) {
-        setCollapse({
-          fromIndex: removedIndex,
-          distance: Math.round(removedElement.getBoundingClientRect().height),
-        })
-      }
-      setPendingDeletionIds((previous) => new Set(previous).add(conversationId))
       void Promise.resolve(onDelete(conversationId)).catch((error) => {
         console.error('Failed to delete conversation', error)
-        // 没删成就把条目放回列表，不能让它凭空消失
-        setPendingDeletionIds((previous) => {
-          if (!previous.has(conversationId)) return previous
-          const next = new Set(previous)
-          next.delete(conversationId)
-          return next
-        })
       })
     },
     [onDelete],
@@ -1144,22 +1019,9 @@ export function ChatHistoryList({
   ])
 
   const renderedChatList = useMemo(() => {
-    const list = !shouldUseArchive
-      ? activeChatList
-      : showArchived
-        ? [...activeChatList, ...archivedChatList]
-        : activeChatList
-    // 已确认删除的会话立刻退出列表，不等磁盘：真正的删除要读写文件并重建整个
-    // 会话索引，等它返回再开始退场，动画就会被这段同步开销卡在头几帧上
-    if (pendingDeletionIds.size === 0) return list
-    return list.filter((chat) => !pendingDeletionIds.has(chat.id))
-  }, [
-    activeChatList,
-    archivedChatList,
-    pendingDeletionIds,
-    shouldUseArchive,
-    showArchived,
-  ])
+    if (!shouldUseArchive || !showArchived) return activeChatList
+    return [...activeChatList, ...archivedChatList]
+  }, [activeChatList, archivedChatList, shouldUseArchive, showArchived])
 
   // 搜索结果按相关性排，不分组
   const timeGroupStarts = useMemo(
@@ -1182,26 +1044,6 @@ export function ChatHistoryList({
     })
     return map
   }, [renderedChatList])
-
-  /**
-   * 每一行当前该被摁住的 Invert 位移。两种重排互斥（删除与置顶不会同帧发生），
-   * 所以按优先级依次判定即可。
-   */
-  const resolveShiftY = (conversationId: string): number => {
-    const index = displayChatIndexById.get(conversationId) ?? -1
-    if (collapse) {
-      return index >= collapse.fromIndex ? collapse.distance : 0
-    }
-    if (!pinShift || pinShift.phase !== 'invert') return 0
-    if (conversationId === pinShift.conversationId) return pinShift.travel
-    const { fromIndex, toIndex, distance } = pinShift
-    // 置顶（向上走）：起点与终点之间的行整体下移一格，Invert 把它们摁回上方
-    if (toIndex < fromIndex) {
-      return index > toIndex && index <= fromIndex ? -distance : 0
-    }
-    // 取消置顶（向下走）：这段区间的行反过来上移一格
-    return index >= fromIndex && index < toIndex ? distance : 0
-  }
 
   const clearContentMatches = useCallback(() => {
     setContentMatches((prev) => (prev.size === 0 ? prev : new Set()))
@@ -1297,9 +1139,6 @@ export function ChatHistoryList({
       },
       onRequestDelete: requestDelete,
       onTogglePinned: (conversationId: string) => {
-        // 行内星标、Mod+Shift+S、右键菜单三个入口都走这里，重排位移因此只需
-        // 在这一处挂号（真正开始位移的时机见 pinFlightIdRef 旁的 layout effect）
-        pinFlightIdRef.current = conversationId
         void Promise.resolve(
           itemActionsRef.current.onTogglePinned(conversationId),
         ).catch((error) => {
@@ -1415,92 +1254,6 @@ export function ChatHistoryList({
     if (!interacting) return
     setOrderSnapshot((previous) => captureChatListOrder(chatList, previous))
   }, [chatList, interacting])
-
-  // FLIP 的 Play：条目已经被摁回删除前的位置（Invert），下一帧松手，交给 CSS 过渡
-  // 平移回 0。全程只动 transform，不触发 layout。
-  useEffect(() => {
-    if (!collapse) return
-    const frame = window.requestAnimationFrame(() => setCollapse(null))
-    return () => window.cancelAnimationFrame(frame)
-  }, [collapse])
-
-  /**
-   * 置顶重排的 FLIP 的 First+Invert：顺序真的变了的那一帧才动手。
-   * 在 layout effect 里 setState 会在浏览器绘制前同步补一次渲染，所以「换位」
-   * 和「摁回旧位」落在同一帧里，看不到中间态。
-   *
-   * 行高对全列一致（列表行是单行定高，见 popover.css 的 contain-intrinsic-size），
-   * 所以这里只量被移动的那一行——与删除同一个前提，全列仍然只测一次。
-   */
-  useLayoutEffect(() => {
-    const previousIndexById = previousDisplayIndexRef.current
-    previousDisplayIndexRef.current = displayChatIndexById
-    const conversationId = pinFlightIdRef.current
-    if (!conversationId) return
-    // 一次性：无论这次列表变化是不是那次置顶带来的，都把挂号销掉，避免过期的
-    // 挂号在之后某次无关的重排上放出一段莫名其妙的位移。
-    pinFlightIdRef.current = null
-    if (reduceMotion) return
-    const fromIndex = previousIndexById.get(conversationId)
-    const toIndex = displayChatIndexById.get(conversationId)
-    if (fromIndex === undefined || toIndex === undefined) return
-    if (fromIndex === toIndex) return
-    const movedElement = listRef.current?.querySelector(
-      `[data-conversation-id="${CSS.escape(conversationId)}"]`,
-    )
-    const distance = movedElement
-      ? Math.round(movedElement.getBoundingClientRect().height)
-      : 0
-    if (distance === 0) return
-    const travel = (fromIndex - toIndex) * distance
-    const limit = PIN_TRAVEL_MAX_ROWS * distance
-    setPinShift({
-      conversationId,
-      fromIndex,
-      toIndex,
-      distance,
-      travel: Math.sign(travel) * Math.min(Math.abs(travel), limit),
-      phase: 'invert',
-    })
-  }, [displayChatIndexById, reduceMotion])
-
-  /**
-   * 置顶重排 FLIP 的 Play：下一帧松手（与 collapse 的松手同理），再等滑行结束
-   * 才收摊——「飞行中」这个状态要一直挂到落位，被移动的行靠它保持不透明，否则
-   * 它和被越过的行会在交错的那一瞬互相透出成重影。
-   */
-  useEffect(() => {
-    if (!pinShift) return
-    if (pinShift.phase === 'invert') {
-      const frame = window.requestAnimationFrame(() =>
-        setPinShift((previous) =>
-          previous && previous.phase === 'invert'
-            ? { ...previous, phase: 'play' }
-            : previous,
-        ),
-      )
-      return () => window.cancelAnimationFrame(frame)
-    }
-    const timer = window.setTimeout(
-      () => setPinShift(null),
-      CHAT_LIST_REORDER_DURATION_MS,
-    )
-    return () => window.clearTimeout(timer)
-  }, [pinShift])
-
-  // 磁盘上真的删掉之后，乐观移除的记录就没用了
-  useEffect(() => {
-    setPendingDeletionIds((previous) => {
-      if (previous.size === 0) return previous
-      let next = previous
-      previous.forEach((id) => {
-        if (chatList.some((chat) => chat.id === id)) return
-        next = next === previous ? new Set(previous) : next
-        next.delete(id)
-      })
-      return next
-    })
-  }, [chatList])
 
   useEffect(() => {
     if (!interacting) return
@@ -1842,12 +1595,7 @@ export function ChatHistoryList({
           ) : null}
         </div>
       ) : null}
-      <ul
-        ref={listRef}
-        className={`yolo-chat-history-list${collapse ? ' is-collapsing' : ''}${
-          pinShift?.phase === 'invert' ? ' is-reordering' : ''
-        }`}
-      >
+      <ul ref={listRef} className="yolo-chat-history-list">
         {scopedChatList.length === 0 ? (
           <li className="yolo-chat-list-dropdown-empty">
             {activeSection === 'user'
@@ -1863,83 +1611,65 @@ export function ChatHistoryList({
           </li>
         ) : (
           <>
-            {/* initial={false} 让列表挂载时条目直接就位，只有删除才播放退场 */}
-            {/* presenceAffectsLayout={false}：默认 true 时 AnimatePresence 每次
-                重渲都发布新的 presence context，所有 motion 条目被 context 强制
-                重渲，ChatListItem 的 memo 形同虚设——流式回复期间列表就会退回
-                每帧全量重渲。该开关只服务于 framer 的 layout 动画（退场时让兄弟
-                条目重测布局），本列表的补位是手写 FLIP（shiftY），不依赖它。 */}
-            <AnimatePresence initial={false} presenceAffectsLayout={false}>
-              {renderedChatList.flatMap((chat) => {
-                const group = timeGroupStarts.get(chat.id)
-                const shiftY = resolveShiftY(chat.id)
-                const row = (
-                  <ChatListItem
-                    key={chat.id}
-                    title={chat.title}
-                    displayTitle={getDisplayTitle(chat)}
-                    cliRuntimeId={chat.cliSession?.runtimeId}
-                    runSummary={runSummariesByConversationId.get(chat.id)}
-                    isCurrent={chat.id === currentConversationId}
-                    isFocused={
-                      interacting &&
-                      focusedConversationId === chat.id &&
-                      !isHoveringArchiveRow &&
-                      activeMenuId === null
-                    }
-                    shouldScrollIntoView={
-                      scrollIntoViewConversationId === chat.id
-                    }
-                    isEditing={editingId === chat.id}
-                    isUpdatingTitle={updatingTitleIds.has(chat.id)}
-                    isPinned={Boolean(chat.isPinned)}
-                    canPin={activeSection === 'user'}
-                    isRetrying={retryingConversationIds.has(chat.id)}
-                    isConfirmingDelete={confirmingDeleteId === chat.id}
-                    isContextMenuOpen={activeMenuId === chat.id}
-                    isMobile={isMobile}
-                    conversationId={chat.id}
-                    shiftY={shiftY}
-                    isReordering={pinShift?.conversationId === chat.id}
-                    onMouseEnter={itemHandlers.onMouseEnter}
-                    onMouseLeave={itemHandlers.onMouseLeave}
-                    onSelect={itemHandlers.onSelect}
-                    onRequestDelete={itemHandlers.onRequestDelete}
-                    onFinishEdit={itemHandlers.onFinishEdit}
-                    onOpenMenu={itemHandlers.onOpenMenu}
-                    onContextMenu={itemHandlers.onContextMenu}
-                    sortGroup={
-                      canSort
-                        ? chat.isPinned
-                          ? 'pinned'
-                          : 'conversations'
-                        : undefined
-                    }
-                  />
-                )
-                if (!group) return [row]
-                // 分组标题跟着它下面那一行一起位移，补位时不会被行盖住。
-                // 按分组而不是按首行对话取 key：首行换了人（拖到顶上、删掉
-                // 首行、置顶）时标题还是同一个元素；按首行取 key 的话，
-                // AnimatePresence 会把旧标题当作退场留在布局里，退场期间同时
-                // 有两个标题，结束时下面的行整体跳一下
-                return [
-                  <li
-                    key={`group-${group}`}
-                    className="yolo-chat-history-group"
-                    style={
-                      shiftY
-                        ? { transform: `translateY(${shiftY}px)` }
-                        : undefined
-                    }
-                    aria-hidden="true"
-                  >
-                    {groupLabels[group]}
-                  </li>,
-                  row,
-                ]
-              })}
-            </AnimatePresence>
+            {renderedChatList.flatMap((chat) => {
+              const group = timeGroupStarts.get(chat.id)
+              const row = (
+                <ChatListItem
+                  key={chat.id}
+                  title={chat.title}
+                  displayTitle={getDisplayTitle(chat)}
+                  cliRuntimeId={chat.cliSession?.runtimeId}
+                  runSummary={runSummariesByConversationId.get(chat.id)}
+                  isCurrent={chat.id === currentConversationId}
+                  isFocused={
+                    interacting &&
+                    focusedConversationId === chat.id &&
+                    !isHoveringArchiveRow &&
+                    activeMenuId === null
+                  }
+                  shouldScrollIntoView={
+                    scrollIntoViewConversationId === chat.id
+                  }
+                  isEditing={editingId === chat.id}
+                  isUpdatingTitle={updatingTitleIds.has(chat.id)}
+                  isPinned={Boolean(chat.isPinned)}
+                  canPin={activeSection === 'user'}
+                  isRetrying={retryingConversationIds.has(chat.id)}
+                  isConfirmingDelete={confirmingDeleteId === chat.id}
+                  isContextMenuOpen={activeMenuId === chat.id}
+                  isMobile={isMobile}
+                  conversationId={chat.id}
+                  onMouseEnter={itemHandlers.onMouseEnter}
+                  onMouseLeave={itemHandlers.onMouseLeave}
+                  onSelect={itemHandlers.onSelect}
+                  onRequestDelete={itemHandlers.onRequestDelete}
+                  onFinishEdit={itemHandlers.onFinishEdit}
+                  onOpenMenu={itemHandlers.onOpenMenu}
+                  onContextMenu={itemHandlers.onContextMenu}
+                  sortGroup={
+                    canSort
+                      ? chat.isPinned
+                        ? 'pinned'
+                        : 'conversations'
+                      : undefined
+                  }
+                />
+              )
+              if (!group) return [row]
+              // 按分组取 key：首行换了人（拖到顶上、删掉首行、置顶）时标题
+              // 还是同一个元素
+              return [
+                <li
+                  key={`group-${group}`}
+                  className="yolo-chat-history-group"
+                  {...{ [HISTORY_GROUP_ATTRIBUTE]: group }}
+                  aria-hidden="true"
+                >
+                  {groupLabels[group]}
+                </li>,
+                row,
+              ]
+            })}
             {shouldUseArchive && archivedChatList.length > 0 && (
               <li
                 className="yolo-chat-list-dropdown-archive-row"

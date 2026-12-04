@@ -24,10 +24,9 @@ import {
   useConversationRowProps,
 } from '../useConversationMenu'
 
+import { DROP_PROJECT_ATTRIBUTE, PROJECT_PEEK_CLASS } from './sidebarListMotion'
 import { useProjectCardDisclosure } from './useProjectCardDisclosure'
 import {
-  DROP_PROJECT_ATTRIBUTE,
-  PROJECT_PEEK_CLASS,
   SORT_CAPPED_ATTRIBUTE,
   projectSortGroup,
   sortableRowAttributes,

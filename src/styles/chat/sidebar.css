@@ -421,11 +421,33 @@ button.yolo-chat-sidebar-pinned-agent:hover {
   }
 }
 
-/* 还没有置顶时，拖动期间出现在「对话」分组标题上面的「拖到这里置顶」（见
- * useSidebarConversationSort），标题和对话列表往下让出这一行。位置和高度由
- * 脚本写入 */
+/* 空的置顶区，拖动期间才有（见 useSidebarConversationSort）：「置顶」标题，
+ * 下面一个「拖到这里置顶」的虚线框。位置和高度由脚本写入 */
 [data-drop-history] {
   position: relative;
+}
+
+/* 还没有置顶时拖进来，临时的标题，落位后由列表自己的接替 */
+.yolo-chat-history li.yolo-chat-sidebar-pin-title {
+  position: absolute;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+  animation: yolo-chat-sidebar-pin-slot-in var(--yolo-anim-duration-enter)
+    var(--yolo-anim-ease-out);
+}
+
+/* 消失的行、标题留在原处淡出的替身（见 sidebarListMotion），位置和大小由脚本
+ * 写入。叠两次 class：压过替身原来那一行的样式 */
+.yolo-chat-sidebar-scroll
+  .yolo-chat-sidebar-list-ghost.yolo-chat-sidebar-list-ghost {
+  position: absolute;
+  right: auto;
+  margin: 0;
+  box-sizing: border-box;
+  /* 替身是刚插入的元素，原来那一行的入场动画不能重播 */
+  animation: none;
+  pointer-events: none;
 }
 
 .yolo-chat-sidebar-pin-slot {
