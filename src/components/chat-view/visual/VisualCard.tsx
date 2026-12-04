@@ -1,6 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react'
 
-import { useApp } from '../../../contexts/app-context'
 import { useLanguage } from '../../../contexts/language-context'
 import type {
   VisualFrameMessage,
@@ -18,7 +17,7 @@ const MAX_FRAME_HEIGHT = 6000
 
 type FrameState =
   | Readonly<{ kind: 'loading' }>
-  | Readonly<{ kind: 'ready'; srcdoc: string }>
+  | Readonly<{ kind: 'ready'; srcdoc: string; theme: VisualSandboxTheme }>
   | Readonly<{ kind: 'failed'; message: string }>
 
 /**
@@ -36,7 +35,6 @@ function VisualCard({
   closed: boolean
   isGenerating: boolean
 }) {
-  const app = useApp()
   const { t } = useLanguage()
   const containerRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
@@ -61,6 +59,7 @@ function VisualCard({
           setFrame({
             kind: 'ready',
             srcdoc: lease.api.buildDocument(source, theme),
+            theme,
           })
         } finally {
           lease.release()
@@ -113,14 +112,29 @@ function VisualCard({
     }
   }, [frame])
 
-  // A theme, accent or font change restyles the running frame in place.
+  // The frame mirrors the styles of the window it sits in. Obsidian restyles a
+  // window through the classes and inline variables on its root and body or
+  // the style sheets in its head, and reaches a popout only after the main
+  // window's `css-change` has fired — so the card watches its own document.
+  // Changes are read once per frame, and a theme equal to the one the frame
+  // already shows is not sent again.
   useEffect(() => {
-    if (frame.kind !== 'ready') return
-    const onCssChange = () => {
-      const container = containerRef.current
-      const target = frameRef.current?.contentWindow
-      if (!container || !target) return
+    const element = frameRef.current
+    const container = containerRef.current
+    if (frame.kind !== 'ready' || !element || !container) return
+    let shown = JSON.stringify(frame.theme)
+    let loaded = false
+    let observer: MutationObserver | null = null
+    let pending: { win: Window; id: number } | null = null
+
+    const sync = () => {
+      pending = null
+      const target = element.contentWindow
+      if (!loaded || !target) return
       const theme = readVisualTheme(container)
+      const key = JSON.stringify(theme)
+      if (key === shown) return
+      shown = key
       setScheme(theme.scheme)
       const message: VisualHostMessage = {
         source: 'yolo-visual-host',
@@ -129,9 +143,40 @@ function VisualCard({
       }
       target.postMessage(message, '*')
     }
-    app.workspace.on('css-change', onCssChange)
-    return () => app.workspace.off('css-change', onCssChange)
-  }, [app, frame.kind])
+    const schedule = () => {
+      if (pending !== null) return
+      const win = getNodeWindow(container)
+      pending = { win, id: win.requestAnimationFrame(sync) }
+    }
+    const observe = () => {
+      observer?.disconnect()
+      const doc = container.ownerDocument
+      observer = new (getNodeWindow(container).MutationObserver)(schedule)
+      observer.observe(doc.documentElement, { attributes: true })
+      observer.observe(doc.body, { attributes: true })
+      observer.observe(doc.head, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      })
+    }
+    // Every load, first or after the chat moved to another window, starts
+    // from the document the frame was built with.
+    const onLoad = () => {
+      loaded = true
+      shown = JSON.stringify(frame.theme)
+      observe()
+      schedule()
+    }
+
+    observe()
+    element.addEventListener('load', onLoad)
+    return () => {
+      element.removeEventListener('load', onLoad)
+      observer?.disconnect()
+      pending?.win.cancelAnimationFrame(pending.id)
+    }
+  }, [frame])
 
   const status = isGenerating
     ? t('chat.visual.waiting', 'The visual appears when the reply is complete')

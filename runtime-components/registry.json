@@ -101,8 +101,8 @@
       "descriptionKey": "settings.modules.runtimeComponents.visualEngine.description",
       "impactKey": "settings.modules.runtimeComponents.visualEngine.impact",
       "entry": "runtime-components/visual-engine/dist/entry.js",
-      "byteSize": 335102,
-      "sha256": "d043131d746622d023ed9731f53dcab378fbe836490e77611f2c3e6a7ad37f06"
+      "byteSize": 335348,
+      "sha256": "d18c08a8a70aee64d5192ce0675e4376319c570b657652abfb5d14ab42a9fe0b"
     }
   ]
 }

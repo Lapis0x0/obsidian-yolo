@@ -76,9 +76,13 @@ const FRAME_BRIDGE = `(() => {
   addEventListener('load', report);
   const NAME = ${VARIABLE_NAME.toString()};
   const UNSAFE = ${UNSAFE_VALUE.toString()};
+  // No check on event.source: the host's scripts all run in Obsidian's main
+  // window, so in a popout the sender is not this frame's parent. Nothing is
+  // lost by that — a theme message only restyles this document, which the
+  // fragment could do itself anyway.
   addEventListener('message', (event) => {
     const data = event.data;
-    if (event.source !== parent || !data || data.source !== 'yolo-visual-host' || data.type !== 'theme') return;
+    if (!data || data.source !== 'yolo-visual-host' || data.type !== 'theme') return;
     const theme = data.theme || {};
     const declarations = Object.entries(theme.variables || {})
       .filter(([name, value]) => NAME.test(name) && typeof value === 'string' && !UNSAFE.test(value))
