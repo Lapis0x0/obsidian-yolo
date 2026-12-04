@@ -10,8 +10,8 @@ import {
   RUNTIME_CAPABILITIES,
   normalizeCliChatMode,
 } from '../../core/cli-runtime'
+import type { ConversationPreferences } from '../../core/conversation/conversationPreferences'
 import type { YoloSettings } from '../../settings/schema/setting.types'
-import type { ConversationOverrideSettings } from '../../types/conversation-settings.types'
 
 /**
  * The per-runtime default the user explicitly set from the model picker
@@ -97,13 +97,19 @@ export const normalizeCliModeForRuntime = (
   return mode
 }
 
+/** A conversation's own CLI choices, as `ConversationPreferencesStore` keeps them. */
+export type ConversationCliModes = Pick<
+  ConversationPreferences,
+  'cliModeByRuntime' | 'cliYoloByRuntime'
+>
+
 export const resolveCliModePreference = (
   settings: YoloSettings,
   runtimeId: CliRuntimeId,
-  overrides?: ConversationOverrideSettings | null,
+  conversation?: ConversationCliModes | null,
 ): CliModePreference => {
-  const overrideMode = overrides?.cliChatModeByRuntime?.[runtimeId]
-  const overrideYolo = overrides?.cliAgentYoloEnabledByRuntime?.[runtimeId]
+  const overrideMode = conversation?.cliModeByRuntime[runtimeId]
+  const overrideYolo = conversation?.cliYoloByRuntime[runtimeId]
   const settingsMode = settings.chatOptions.cliChatModeByRuntime?.[runtimeId]
   const settingsYolo =
     settings.chatOptions.cliAgentYoloEnabledByRuntime?.[runtimeId]
@@ -127,47 +133,6 @@ export const resolveCliModePreference = (
     // YOLO is meaningless in Plan; keep the stored bit but callers should
     // ignore it while mode === 'plan'.
     yoloEnabled: mode === 'plan' ? false : yoloEnabled,
-  }
-}
-
-export const rememberCliModePreference = (
-  settings: YoloSettings,
-  runtimeId: CliRuntimeId,
-  preference: CliModePreference,
-): YoloSettings => {
-  const mode = normalizeCliModeForRuntime(runtimeId, preference.mode)
-  return {
-    ...settings,
-    chatOptions: {
-      ...settings.chatOptions,
-      cliChatModeByRuntime: {
-        ...settings.chatOptions.cliChatModeByRuntime,
-        [runtimeId]: mode,
-      },
-      cliAgentYoloEnabledByRuntime: {
-        ...settings.chatOptions.cliAgentYoloEnabledByRuntime,
-        [runtimeId]: mode === 'plan' ? false : preference.yoloEnabled,
-      },
-    },
-  }
-}
-
-export const patchConversationCliModeOverrides = (
-  overrides: ConversationOverrideSettings | null | undefined,
-  runtimeId: CliRuntimeId,
-  preference: CliModePreference,
-): ConversationOverrideSettings => {
-  const mode = normalizeCliModeForRuntime(runtimeId, preference.mode)
-  return {
-    ...(overrides ?? {}),
-    cliChatModeByRuntime: {
-      ...(overrides?.cliChatModeByRuntime ?? {}),
-      [runtimeId]: mode,
-    },
-    cliAgentYoloEnabledByRuntime: {
-      ...(overrides?.cliAgentYoloEnabledByRuntime ?? {}),
-      [runtimeId]: mode === 'plan' ? false : preference.yoloEnabled,
-    },
   }
 }
 

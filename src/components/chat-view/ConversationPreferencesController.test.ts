@@ -1,397 +1,225 @@
-import { SETTINGS_SCHEMA_VERSION } from '../../settings/schema/migrations'
+jest.mock('obsidian', () => ({ Platform: { isDesktop: true } }))
+
+import { ConversationPreferencesStore } from '../../core/conversation/conversationPreferencesStore'
+import type { RegisteredModuleChatModeV1 } from '../../core/modules/moduleChatModeRegistry'
+import type { ChatManager } from '../../database/json/chat/ChatManager'
+import type { ChatConversation } from '../../database/json/chat/types'
+import { CHAT_SCHEMA_VERSION } from '../../database/json/chat/types'
 import type { YoloSettings } from '../../settings/schema/setting.types'
-import { parseYoloSettings } from '../../settings/schema/settings'
 
-import {
-  ConversationPreferencesController,
-  type ConversationPreferencesControllerDeps,
-} from './ConversationPreferencesController'
+import { ConversationPreferencesController } from './ConversationPreferencesController'
 
-function createSettings(): YoloSettings {
-  const base = parseYoloSettings({ version: SETTINGS_SCHEMA_VERSION })
-  return {
-    ...base,
-    chatModelId: 'model-default',
-    chatModels: [
-      { providerId: 'provider-1', id: 'model-default', model: 'model-default' },
-      {
-        providerId: 'provider-1',
-        id: 'model-assistant',
-        model: 'model-assistant',
-      },
-    ],
-    assistants: [
-      {
-        id: 'assistant-1',
-        name: 'Assistant One',
-        systemPrompt: '',
-      },
-      {
-        id: 'assistant-2',
-        name: 'Assistant Two',
-        systemPrompt: '',
-        modelId: 'model-assistant',
-      },
-    ],
-  }
-}
+const settings = {
+  chatModelId: 'model-default',
+  currentAssistantId: 'assistant-a',
+  assistants: [
+    { id: 'assistant-a', name: 'A', modelId: 'model-a' },
+    { id: 'assistant-b', name: 'B', modelId: 'model-b' },
+  ],
+  chatModels: [{ id: 'model-default' }, { id: 'model-a' }, { id: 'model-b' }],
+  chatOptions: {
+    chatMode: 'agent',
+    agentYoloEnabled: false,
+    maxYoloEnabled: true,
+    reasoningLevelByModelId: { 'model-b': 'high' },
+  },
+} as unknown as YoloSettings
 
-function createController(
-  conversationId: string,
-  overrides: Partial<ConversationPreferencesControllerDeps> = {},
-) {
-  const settings = overrides.getSettings?.() ?? createSettings()
-  const persistPreferredAssistantId = jest.fn()
-  const persistPreferredChatMode = jest.fn()
-  const getReasoningLevelForModelId = jest.fn(() => 'off' as const)
-  const deps: ConversationPreferencesControllerDeps = {
+function setup(files: Record<string, ChatConversation> = {}) {
+  const stored = new Map(Object.entries(files))
+  const store = new ConversationPreferencesStore({
     getSettings: () => settings,
-    getReasoningLevelForModelId,
-    persistPreferredAssistantId,
-    persistPreferredChatMode,
-    ...overrides,
+    setSettings: async () => true,
+    getChatManager: () =>
+      ({
+        findById: async (id: string) => stored.get(id) ?? null,
+        mutateChat: async () => null,
+      }) as unknown as ChatManager,
+  })
+  let moduleChatModes: readonly RegisteredModuleChatModeV1[] = []
+  const makeController = (conversationId: string) => {
+    const controller = new ConversationPreferencesController(conversationId, {
+      store,
+      getSettings: () => settings,
+      getModuleChatModes: () => moduleChatModes,
+    })
+    controller.connect()
+    return controller
   }
-  const controller = new ConversationPreferencesController(
-    conversationId,
-    {
-      conversationModelId: 'model-default',
-      conversationAssistantId: 'assistant-1',
-      reasoningLevel: 'off',
-      chatMode: 'agent',
-      persistedChatMode: 'agent',
-      yoloEnabled: false,
-      conversationOverrides: null,
-    },
-    deps,
-  )
   return {
-    controller,
-    settings,
-    persistPreferredAssistantId,
-    persistPreferredChatMode,
-    getReasoningLevelForModelId,
+    store,
+    makeController,
+    setModuleChatModes: (next: readonly RegisteredModuleChatModeV1[]) => {
+      moduleChatModes = next
+    },
   }
 }
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('ConversationPreferencesController', () => {
-  it('exposes an initial snapshot and notifies subscribers only on change', () => {
-    const { controller } = createController('c1')
+  it("shows the conversation's preferences and follows changes made through the store", () => {
+    const { store, makeController } = setup()
+    store.create('c1')
+    const controller = makeController('c1')
     const listener = jest.fn()
-    const unsubscribe = controller.subscribe(listener)
+    controller.subscribe(listener)
 
-    controller.setReasoningLevel('off')
-    expect(listener).not.toHaveBeenCalled()
+    expect(controller.getSnapshot()).toMatchObject({
+      conversationAssistantId: 'assistant-a',
+      conversationModelId: 'model-a',
+      chatMode: 'agent',
+      yoloEnabled: false,
+      yoloByMode: { agent: false, max: true },
+    })
 
-    controller.setReasoningLevel('high')
+    store.setYolo('c1', 'agent', true)
+
     expect(listener).toHaveBeenCalledTimes(1)
-    expect(controller.getSnapshot().reasoningLevel).toBe('high')
+    expect(controller.getSnapshot().yoloEnabled).toBe(true)
+  })
+
+  it('keeps two views of one conversation in step', () => {
+    const { store, makeController } = setup()
+    store.create('shared')
+    const first = makeController('shared')
+    const second = makeController('shared')
+
+    first.toggleYolo('max', false)
+    second.selectAssistant('assistant-b')
+
+    for (const view of [first, second]) {
+      expect(view.getSnapshot()).toMatchObject({
+        conversationAssistantId: 'assistant-b',
+        yoloByMode: { agent: false, max: false },
+      })
+    }
+  })
+
+  it('applies a command to the conversation shown at the time', () => {
+    const { store, makeController } = setup()
+    store.create('c1')
+    store.create('c2')
+    const controller = makeController('c1')
+
+    controller.setActiveConversationId('c2')
+    controller.toggleYolo('agent', true)
+
+    expect(store.get('c2')?.yolo.agent).toBe(true)
+    expect(store.get('c1')?.yolo.agent).toBe(false)
+    expect(controller.getSnapshot().yoloEnabled).toBe(true)
+  })
+
+  it('reads the trust profile of the mode that actually runs', () => {
+    const { store, makeController, setModuleChatModes } = setup()
+    store.create('c1')
+    store.setChatMode('c1', 'module:learning:review')
+    store.setYolo('c1', 'agent', true)
+    const controller = makeController('c1')
+
+    // The module is not registered here: the conversation runs as Agent and
+    // reads Agent's profile, while keeping the mode it chose.
+    expect(controller.getSnapshot()).toMatchObject({
+      chatMode: 'agent',
+      persistedChatMode: 'module:learning:review',
+      yoloEnabled: true,
+    })
+
+    setModuleChatModes([
+      {
+        fullModeId: 'module:learning:review',
+        availability: { status: 'available' },
+      } as unknown as RegisteredModuleChatModeV1,
+    ])
+    controller.refresh()
+
+    expect(controller.getSnapshot().chatMode).toBe('module:learning:review')
+  })
+
+  it('falls back to an existing assistant when the stored one was deleted, without rewriting it', async () => {
+    const { store, makeController } = setup({
+      stored: {
+        id: 'stored',
+        title: 'Chat',
+        messages: [],
+        createdAt: 1,
+        updatedAt: 1,
+        schemaVersion: CHAT_SCHEMA_VERSION,
+        assistantId: 'deleted-assistant',
+      },
+    })
+    await store.open('stored')
+    const controller = makeController('stored')
+
+    expect(controller.getSnapshot().conversationAssistantId).toBe('assistant-a')
+    expect(store.get('stored')?.assistantId).toBe('deleted-assistant')
+  })
+
+  it('runs a command issued while the conversation is still being read once it is', async () => {
+    const { store, makeController } = setup({
+      stored: {
+        id: 'stored',
+        title: 'Chat',
+        messages: [],
+        createdAt: 1,
+        updatedAt: 1,
+        schemaVersion: CHAT_SCHEMA_VERSION,
+        overrides: { maxYoloEnabled: false },
+      },
+    })
+    const controller = makeController('stored')
+
+    controller.toggleYolo('agent', true)
+    await flush()
+
+    expect(store.get('stored')?.yolo).toEqual({ agent: true, max: false })
+  })
+
+  it('tells the input draft when a command brought a different model', () => {
+    const { store, makeController } = setup()
+    store.create('c1')
+    const controller = makeController('c1')
+    const onModelChanged = jest.fn()
+    const unsubscribe = controller.onModelChanged(onModelChanged)
+
+    controller.setReasoningLevel('low')
+    expect(onModelChanged).not.toHaveBeenCalled()
+
+    controller.selectAssistant('assistant-b')
+    expect(onModelChanged).toHaveBeenLastCalledWith('high')
 
     unsubscribe()
-    controller.setReasoningLevel('low')
-    expect(listener).toHaveBeenCalledTimes(1)
+    controller.setModel('model-default')
+    expect(onModelChanged).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps unrelated snapshot fields referentially stable across a commit', () => {
-    const { controller } = createController('c1')
-    const before = controller.getSnapshot()
+  it('gives a branch copy the same preferences', () => {
+    const { store, makeController } = setup()
+    store.create('source')
+    store.setModel('source', 'model-b')
+    const controller = makeController('source')
 
-    controller.setReasoningLevel('high')
-
-    const after = controller.getSnapshot()
-    expect(after).not.toBe(before)
-    expect(after.reasoningLevel).toBe('high')
-    // Only the changed field is a new value — object identity is otherwise
-    // preserved as far as reference equality on the snapshot goes (the
-    // snapshot itself is a fresh object per commit, matching the
-    // ChatSessionController convention documented in CLAUDE.md).
-    expect(after.conversationModelId).toBe(before.conversationModelId)
-    expect(after.chatMode).toBe(before.chatMode)
+    expect(controller.forkConversation('branch')).toBe('high')
+    expect(store.get('branch')).toEqual(store.get('source'))
   })
 
-  describe('selectAssistant', () => {
-    it('switches the assistant, persists the preference, and applies its default model', () => {
-      const {
-        controller,
-        persistPreferredAssistantId,
-        getReasoningLevelForModelId,
-      } = createController('c1')
-
-      controller.selectAssistant('assistant-2')
-
-      const snapshot = controller.getSnapshot()
-      expect(snapshot.conversationAssistantId).toBe('assistant-2')
-      expect(snapshot.conversationModelId).toBe('model-assistant')
-      expect(persistPreferredAssistantId).toHaveBeenCalledWith('assistant-2')
-      expect(getReasoningLevelForModelId).toHaveBeenCalledWith(
-        'model-assistant',
-      )
-      expect(controller.conversationAssistantIdRef.current.get('c1')).toBe(
-        'assistant-2',
-      )
-      expect(controller.conversationModelIdRef.current.get('c1')).toBe(
-        'model-assistant',
-      )
+  it('stops following the store once disconnected', () => {
+    const { store } = setup()
+    store.create('c1')
+    const controller = new ConversationPreferencesController('c1', {
+      store,
+      getSettings: () => settings,
+      getModuleChatModes: () => [],
     })
+    const disconnect = controller.connect()
+    const listener = jest.fn()
+    controller.subscribe(listener)
 
-    it('falls back to the global chat model when the assistant has none', () => {
-      const { controller } = createController('c1')
+    disconnect()
+    store.setYolo('c1', 'agent', true)
+    expect(listener).not.toHaveBeenCalled()
 
-      // assistant-1 has no modelId → resolveAssistantModelId falls back to
-      // settings.chatModelId.
-      controller.selectAssistant('assistant-1')
-
-      expect(controller.getSnapshot().conversationModelId).toBe('model-default')
-    })
-  })
-
-  describe('changeChatMode', () => {
-    it('updates chatMode + persistedChatMode together and merges the override', () => {
-      const { controller, persistPreferredChatMode } = createController('c1')
-
-      controller.changeChatMode('ask')
-
-      const snapshot = controller.getSnapshot()
-      expect(snapshot.chatMode).toBe('ask')
-      expect(snapshot.persistedChatMode).toBe('ask')
-      expect(snapshot.conversationOverrides).toEqual({ chatMode: 'ask' })
-      expect(controller.conversationOverridesRef.current.get('c1')).toEqual({
-        chatMode: 'ask',
-      })
-      expect(persistPreferredChatMode).toHaveBeenCalledWith('ask')
-    })
-
-    it('never learns a module chat mode into global settings', () => {
-      const { controller, persistPreferredChatMode } = createController('c1')
-
-      controller.changeChatMode('module:demo:writer')
-
-      expect(controller.getSnapshot().chatMode).toBe('module:demo:writer')
-      expect(persistPreferredChatMode).not.toHaveBeenCalled()
-      // The conversation-scoped override still records it.
-      expect(controller.getSnapshot().conversationOverrides).toEqual({
-        chatMode: 'module:demo:writer',
-      })
-    })
-
-    it('re-applies the assistant default model when switching back into agent mode at the global default', () => {
-      const { controller } = createController('c1')
-      controller.selectAssistant('assistant-2') // conversationModelId -> model-assistant
-      controller.setConversationModelId('model-default') // simulate falling back to the global default
-
-      controller.changeChatMode('ask')
-      controller.changeChatMode('agent')
-
-      // isToolChatMode('agent') && assistant has a modelId && current model
-      // equals the global default → re-applies the assistant's own model.
-      expect(controller.getSnapshot().conversationModelId).toBe(
-        'model-assistant',
-      )
-    })
-
-    it('does the same on the way into max — it runs on the assistant exactly as agent does', () => {
-      const { controller, persistPreferredChatMode } = createController('c1')
-      controller.selectAssistant('assistant-2')
-      controller.setConversationModelId('model-default')
-
-      controller.changeChatMode('ask')
-      controller.changeChatMode('max')
-
-      expect(controller.getSnapshot().chatMode).toBe('max')
-      expect(controller.getSnapshot().conversationModelId).toBe(
-        'model-assistant',
-      )
-      // Max is a built-in mode, so the global default does learn it.
-      expect(persistPreferredChatMode).toHaveBeenLastCalledWith('max')
-    })
-
-    it('re-reads the YOLO flag from the mode being entered instead of carrying the old one across', () => {
-      const { controller } = createController('c1')
-
-      controller.toggleYolo('agent', true)
-      controller.changeChatMode('max')
-
-      // Max starts from its own (unset → false) profile, not Agent's true.
-      expect(controller.getSnapshot().yoloEnabled).toBe(false)
-      expect(controller.getSnapshot().conversationOverrides).toEqual({
-        agentYoloEnabled: true,
-        chatMode: 'max',
-      })
-
-      controller.toggleYolo('max', true)
-      controller.changeChatMode('agent')
-
-      // ...and switching back restores Agent's, which was never overwritten.
-      expect(controller.getSnapshot().yoloEnabled).toBe(true)
-      expect(controller.getSnapshot().conversationOverrides).toEqual({
-        agentYoloEnabled: true,
-        maxYoloEnabled: true,
-        chatMode: 'agent',
-      })
-    })
-
-    it('falls back to the global default for the mode being entered', () => {
-      const settings = createSettings()
-      settings.chatOptions.agentYoloEnabled = false
-      settings.chatOptions.maxYoloEnabled = true
-      const { controller } = createController('c1', {
-        getSettings: () => settings,
-      })
-
-      controller.changeChatMode('max')
-      expect(controller.getSnapshot().yoloEnabled).toBe(true)
-
-      controller.changeChatMode('agent')
-      expect(controller.getSnapshot().yoloEnabled).toBe(false)
-    })
-  })
-
-  describe('toggleYolo', () => {
-    it('sets yoloEnabled and merges agentYoloEnabled into the override', () => {
-      const { controller } = createController('c1')
-
-      controller.toggleYolo('agent', true)
-
-      const snapshot = controller.getSnapshot()
-      expect(snapshot.yoloEnabled).toBe(true)
-      expect(snapshot.conversationOverrides).toEqual({ agentYoloEnabled: true })
-      expect(controller.conversationOverridesRef.current.get('c1')).toEqual({
-        agentYoloEnabled: true,
-      })
-    })
-
-    it('writes maxYoloEnabled while in max mode, leaving the agent profile alone', () => {
-      const { controller } = createController('c1')
-
-      controller.toggleYolo('agent', true)
-      controller.changeChatMode('max')
-      controller.toggleYolo('max', true)
-
-      expect(controller.conversationOverridesRef.current.get('c1')).toEqual({
-        chatMode: 'max',
-        agentYoloEnabled: true,
-        maxYoloEnabled: true,
-      })
-    })
-
-    it('records the preference without touching the mode or the running trust flag when the other card is flipped', () => {
-      const { controller, persistPreferredChatMode } = createController('c1')
-
-      // Selector shows both switches at once: this is the Max card being
-      // flipped while the conversation is running Agent.
-      controller.toggleYolo('max', true)
-
-      const snapshot = controller.getSnapshot()
-      expect(snapshot.chatMode).toBe('agent')
-      // `yoloEnabled` is what `bypassToolApproval` reads for the *running*
-      // mode — flipping the other card must not move it.
-      expect(snapshot.yoloEnabled).toBe(false)
-      expect(snapshot.conversationOverrides).toEqual({ maxYoloEnabled: true })
-      expect(persistPreferredChatMode).not.toHaveBeenCalled()
-    })
-
-    it('hands the recorded preference over when the mode is later entered', () => {
-      const { controller } = createController('c1')
-
-      controller.toggleYolo('max', true)
-      controller.changeChatMode('max')
-
-      expect(controller.getSnapshot().yoloEnabled).toBe(true)
-    })
-  })
-
-  describe('switchConversation', () => {
-    it('commits only the given fields and writes them into the per-conversation ref caches', () => {
-      const { controller } = createController('c1')
-
-      controller.switchConversation('c2', {
-        conversationModelId: 'model-assistant',
-        conversationAssistantId: 'assistant-2',
-        reasoningLevel: 'high',
-        conversationOverrides: { agentYoloEnabled: true },
-      })
-
-      const snapshot = controller.getSnapshot()
-      expect(snapshot.conversationModelId).toBe('model-assistant')
-      expect(snapshot.conversationAssistantId).toBe('assistant-2')
-      expect(snapshot.reasoningLevel).toBe('high')
-      expect(snapshot.conversationOverrides).toEqual({ agentYoloEnabled: true })
-      // Fields not passed stay untouched.
-      expect(snapshot.chatMode).toBe('agent')
-
-      expect(controller.conversationModelIdRef.current.get('c2')).toBe(
-        'model-assistant',
-      )
-      expect(controller.conversationAssistantIdRef.current.get('c2')).toBe(
-        'assistant-2',
-      )
-      expect(controller.conversationReasoningLevelRef.current.get('c2')).toBe(
-        'high',
-      )
-      expect(controller.conversationOverridesRef.current.get('c2')).toEqual({
-        agentYoloEnabled: true,
-      })
-    })
-
-    it('re-targets subsequent selectAssistant/changeChatMode ref writes at the new conversation id', () => {
-      const { controller } = createController('c1')
-
-      controller.switchConversation('c2', {
-        conversationAssistantId: 'assistant-1',
-      })
-      controller.selectAssistant('assistant-2')
-
-      // The ref cache write from the *command* (not switchConversation) must
-      // land under the conversation id switchConversation moved the cursor
-      // to, not the controller's original construction-time id.
-      expect(controller.conversationAssistantIdRef.current.get('c2')).toBe(
-        'assistant-2',
-      )
-      expect(controller.conversationAssistantIdRef.current.has('c1')).toBe(
-        false,
-      )
-    })
-  })
-
-  describe('applyAssistantDefaultModel / onAssistantDefaultModelApplied', () => {
-    it('is a no-op for an unknown model id', () => {
-      const { controller } = createController('c1')
-      const listener = jest.fn()
-      controller.onAssistantDefaultModelApplied(listener)
-
-      controller.applyAssistantDefaultModel('does-not-exist')
-
-      expect(listener).not.toHaveBeenCalled()
-      expect(controller.getSnapshot().conversationModelId).toBe('model-default')
-    })
-
-    it('applies the model + resolved reasoning level and emits a one-shot event', () => {
-      const { controller } = createController('c1')
-      const listener = jest.fn()
-      controller.onAssistantDefaultModelApplied(listener)
-
-      controller.applyAssistantDefaultModel('model-assistant')
-
-      const snapshot = controller.getSnapshot()
-      expect(snapshot.conversationModelId).toBe('model-assistant')
-      expect(snapshot.reasoningLevel).toBe('off')
-      expect(listener).toHaveBeenCalledWith('off')
-      expect(controller.conversationModelIdRef.current.get('c1')).toBe(
-        'model-assistant',
-      )
-      expect(controller.conversationReasoningLevelRef.current.get('c1')).toBe(
-        'off',
-      )
-    })
-
-    it('stops notifying a listener after it unsubscribes', () => {
-      const { controller } = createController('c1')
-      const listener = jest.fn()
-      const unsubscribe = controller.onAssistantDefaultModelApplied(listener)
-      unsubscribe()
-
-      controller.applyAssistantDefaultModel('model-assistant')
-
-      expect(listener).not.toHaveBeenCalled()
-    })
+    controller.connect()
+    expect(controller.getSnapshot().yoloEnabled).toBe(true)
   })
 })

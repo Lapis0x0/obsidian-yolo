@@ -28,7 +28,6 @@ import type { PendingChatOpenPayload } from './features/chat/chatLeafSessionMana
 import { getConversationDisplayTitle } from './hooks/useChatHistory'
 import type YoloPlugin from './main'
 import type { TaskSource } from './types/chat'
-import { ConversationOverrideSettings } from './types/conversation-settings.types'
 import {
   MentionableBlockData,
   MentionableImage,
@@ -565,14 +564,6 @@ export class ChatView extends ItemView {
   submitMainInput() {
     this.plugin.getChatLeafSessionManager().touchLeafInteracted(this.leaf)
     this.chatRef.current?.submitMainInput()
-  }
-
-  getCurrentConversationOverrides(): ConversationOverrideSettings | undefined {
-    return this.chatRef.current?.getCurrentConversationOverrides()
-  }
-
-  getCurrentConversationModelId(): string | undefined {
-    return this.chatRef.current?.getCurrentConversationModelId()
   }
 
   private getInitialChatProps(

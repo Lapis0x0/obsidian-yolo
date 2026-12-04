@@ -9,6 +9,8 @@ import {
   isToolChatMode,
   yoloPreferencePatch,
 } from '../agent/chat-mode'
+import type { CliChatMode } from '../cli-runtime/permission-profile'
+import type { CliRuntimeId } from '../cli-runtime/types'
 
 import {
   type ConversationPreferences,
@@ -265,6 +267,43 @@ export class ConversationPreferencesStore {
         },
       }
     })
+  }
+
+  /**
+   * Sets a CLI runtime's mode and trust for the conversation. `mode` is
+   * already what the runtime supports; Plan never auto-approves.
+   */
+  setCliMode(
+    conversationId: string,
+    runtimeId: CliRuntimeId,
+    mode: CliChatMode,
+    yoloEnabled: boolean,
+  ): void {
+    const preferences = this.require(conversationId)
+    const yolo = mode === 'plan' ? false : yoloEnabled
+    this.update(conversationId, {
+      cliModeByRuntime: { ...preferences.cliModeByRuntime, [runtimeId]: mode },
+      cliYoloByRuntime: { ...preferences.cliYoloByRuntime, [runtimeId]: yolo },
+    })
+    this.rememberDefaults((current) =>
+      current.chatOptions.cliChatModeByRuntime?.[runtimeId] === mode &&
+      current.chatOptions.cliAgentYoloEnabledByRuntime?.[runtimeId] === yolo
+        ? current
+        : {
+            ...current,
+            chatOptions: {
+              ...current.chatOptions,
+              cliChatModeByRuntime: {
+                ...current.chatOptions.cliChatModeByRuntime,
+                [runtimeId]: mode,
+              },
+              cliAgentYoloEnabledByRuntime: {
+                ...current.chatOptions.cliAgentYoloEnabledByRuntime,
+                [runtimeId]: yolo,
+              },
+            },
+          },
+    )
   }
 
   // === Internals ===

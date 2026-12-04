@@ -16,13 +16,11 @@ import { ChatConversationMetadata } from '../database/json/chat/types'
 import type { ChatConversationCliSession } from '../database/json/chat/types'
 import { lookupImageDataUrls } from '../database/local-cache/localCacheStore'
 import {
-  ChatConversationCompactionLike,
   ChatConversationCompactionState,
   ChatMessage,
   SerializedChatMessage,
   normalizeChatConversationCompactionState,
 } from '../types/chat'
-import { ConversationOverrideSettings } from '../types/conversation-settings.types'
 import type { ContentPart } from '../types/llm/request'
 import { Mentionable } from '../types/mentionable'
 import { ToolCallResponseStatus } from '../types/tool-call.types'
@@ -57,28 +55,28 @@ export type ConversationPlacement = {
   sortKey?: number
 }
 
+/**
+ * The conversation content a chat view saves along with its messages. An
+ * omitted field keeps what the file has. Preferences are not here: they
+ * belong to `ConversationPreferencesStore`, which writes them itself.
+ */
+export type ConversationContentFields = {
+  messageModelMap?: Record<string, string>
+  activeBranchByUserMessageId?: Record<string, string>
+  compaction?: ChatConversationCompactionState
+  assistantGroupBoundaryMessageIds?: string[]
+}
+
 type UseChatHistory = {
   createOrUpdateConversation: (
     id: string,
     messages: ChatMessage[],
-    overrides?: ConversationOverrideSettings | null,
-    conversationModelId?: string,
-    messageModelMap?: Record<string, string>,
-    activeBranchByUserMessageId?: Record<string, string>,
-    reasoningLevel?: string,
-    compaction?: ChatConversationCompactionState,
-    assistantGroupBoundaryMessageIds?: string[],
+    fields?: ConversationContentFields,
   ) => Promise<void> | undefined
   createOrUpdateConversationImmediately: (
     id: string,
     messages: ChatMessage[],
-    overrides?: ConversationOverrideSettings | null,
-    conversationModelId?: string,
-    messageModelMap?: Record<string, string>,
-    activeBranchByUserMessageId?: Record<string, string>,
-    reasoningLevel?: string,
-    compaction?: ChatConversationCompactionState,
-    assistantGroupBoundaryMessageIds?: string[],
+    fields?: ConversationContentFields,
     options?: { touchUpdatedAt?: boolean },
   ) => Promise<void>
   /**
@@ -95,19 +93,14 @@ type UseChatHistory = {
   createOrTouchCliConversation: (
     id: string,
     cliSession: ChatConversationCliSession,
-    overrides?: ConversationOverrideSettings | null,
   ) => Promise<void>
   deleteConversation: (id: string) => Promise<void>
   getChatMessagesById: (id: string) => Promise<ChatMessage[] | null>
   getConversationById: (id: string) => Promise<{
     messages: ChatMessage[]
-    overrides: ConversationOverrideSettings | null | undefined
-    assistantId?: string
-    conversationModelId?: string
     messageModelMap?: Record<string, string>
     activeBranchByUserMessageId?: Record<string, string>
     assistantGroupBoundaryMessageIds?: string[]
-    reasoningLevel?: string
     compaction?: ChatConversationCompactionState
     cliSession?: ChatConversationCliSession
     projectId?: string
@@ -148,6 +141,7 @@ export function useChatHistory(): UseChatHistory {
   const { settings, setSettings } = useSettings()
   const { language } = useLanguage()
   const chatManager = useChatManager()
+  const preferencesStore = plugin.getConversationPreferencesStore()
   const [chatList, setChatList] = useState<ChatConversationMetadata[]>([])
   const chatListRef = useRef(chatList)
   chatListRef.current = chatList
@@ -201,13 +195,12 @@ export function useChatHistory(): UseChatHistory {
     async (
       id: string,
       messages: ChatMessage[],
-      overrides?: ConversationOverrideSettings | null,
-      conversationModelId?: string,
-      messageModelMap?: Record<string, string>,
-      activeBranchByUserMessageId?: Record<string, string>,
-      reasoningLevel?: string,
-      compaction?: ChatConversationCompactionLike | null,
-      assistantGroupBoundaryMessageIds?: string[],
+      {
+        messageModelMap,
+        activeBranchByUserMessageId,
+        compaction,
+        assistantGroupBoundaryMessageIds,
+      }: ConversationContentFields = {},
       options?: { touchUpdatedAt?: boolean },
     ): Promise<void> => {
       const serializedMessages = messages.map(serializeChatMessage)
@@ -233,31 +226,25 @@ export function useChatHistory(): UseChatHistory {
         })
 
         if (existingConversation) {
-          const nextOverrides =
-            overrides === undefined
-              ? (existingConversation.overrides ?? null)
-              : overrides
           if (
             isEqual(existingConversation.messages, compactedMessages) &&
-            isEqual(
-              existingConversation.overrides ?? null,
-              nextOverrides ?? null,
-            ) &&
-            existingConversation.conversationModelId === conversationModelId &&
-            isEqual(
-              existingConversation.messageModelMap ?? null,
-              messageModelMap ?? null,
-            ) &&
-            isEqual(
-              existingConversation.activeBranchByUserMessageId ?? null,
-              activeBranchByUserMessageId ?? null,
-            ) &&
-            isEqual(
-              existingConversation.assistantGroupBoundaryMessageIds ?? null,
-              assistantGroupBoundaryMessageIds ?? null,
-            ) &&
-            existingConversation.reasoningLevel === reasoningLevel &&
-            isEqual(existingCompaction, normalizedCompaction)
+            (messageModelMap === undefined ||
+              isEqual(
+                existingConversation.messageModelMap ?? null,
+                messageModelMap,
+              )) &&
+            (activeBranchByUserMessageId === undefined ||
+              isEqual(
+                existingConversation.activeBranchByUserMessageId ?? null,
+                activeBranchByUserMessageId,
+              )) &&
+            (assistantGroupBoundaryMessageIds === undefined ||
+              isEqual(
+                existingConversation.assistantGroupBoundaryMessageIds ?? null,
+                assistantGroupBoundaryMessageIds,
+              )) &&
+            (compaction === undefined ||
+              isEqual(existingCompaction, normalizedCompaction))
           ) {
             return null
           }
@@ -266,11 +253,6 @@ export function useChatHistory(): UseChatHistory {
             existingConversation,
             {
               messages: compactedMessages,
-              overrides: nextOverrides,
-              conversationModelId:
-                conversationModelId === undefined
-                  ? existingConversation.conversationModelId
-                  : conversationModelId,
               messageModelMap:
                 messageModelMap === undefined
                   ? existingConversation.messageModelMap
@@ -283,7 +265,6 @@ export function useChatHistory(): UseChatHistory {
                 assistantGroupBoundaryMessageIds === undefined
                   ? existingConversation.assistantGroupBoundaryMessageIds
                   : assistantGroupBoundaryMessageIds,
-              reasoningLevel,
               compaction:
                 compaction === undefined
                   ? existingCompaction
@@ -298,15 +279,13 @@ export function useChatHistory(): UseChatHistory {
         // 默认写空串 sentinel，待首条用户消息保存后由对话命名模型自动改名；
         // 仍未命名时由显示层按当前语言渲染本地化文案
         return ChatManager.newChat({
+          ...preferencesStore.fileFields(id),
           id,
           title: DEFAULT_UNTITLED_CONVERSATION_TITLE,
           messages: compactedMessages,
-          overrides: overrides ?? null,
-          conversationModelId,
           messageModelMap,
           activeBranchByUserMessageId,
           assistantGroupBoundaryMessageIds,
-          reasoningLevel,
           compaction: normalizedCompaction,
         })
       })
@@ -315,7 +294,14 @@ export function useChatHistory(): UseChatHistory {
       emitChatHistoryUpdated()
       await fetchChatList()
     },
-    [app, chatManager, emitChatHistoryUpdated, fetchChatList, settings],
+    [
+      app,
+      chatManager,
+      emitChatHistoryUpdated,
+      fetchChatList,
+      preferencesStore,
+      settings,
+    ],
   )
 
   const debouncedCreateOrUpdateConversation = useMemo(
@@ -337,25 +323,9 @@ export function useChatHistory(): UseChatHistory {
     (
       id: string,
       messages: ChatMessage[],
-      overrides?: ConversationOverrideSettings | null,
-      conversationModelId?: string,
-      messageModelMap?: Record<string, string>,
-      activeBranchByUserMessageId?: Record<string, string>,
-      reasoningLevel?: string,
-      compaction?: ChatConversationCompactionState,
-      assistantGroupBoundaryMessageIds?: string[],
+      fields?: ConversationContentFields,
     ): Promise<void> | undefined =>
-      debouncedCreateOrUpdateConversation(
-        id,
-        messages,
-        overrides,
-        conversationModelId,
-        messageModelMap,
-        activeBranchByUserMessageId,
-        reasoningLevel,
-        compaction,
-        assistantGroupBoundaryMessageIds,
-      ),
+      debouncedCreateOrUpdateConversation(id, messages, fields),
     [debouncedCreateOrUpdateConversation],
   )
 
@@ -363,28 +333,11 @@ export function useChatHistory(): UseChatHistory {
     async (
       id: string,
       messages: ChatMessage[],
-      overrides?: ConversationOverrideSettings | null,
-      conversationModelId?: string,
-      messageModelMap?: Record<string, string>,
-      activeBranchByUserMessageId?: Record<string, string>,
-      reasoningLevel?: string,
-      compaction?: ChatConversationCompactionState,
-      assistantGroupBoundaryMessageIds?: string[],
+      fields?: ConversationContentFields,
       options?: { touchUpdatedAt?: boolean },
     ): Promise<void> => {
       debouncedCreateOrUpdateConversation.cancel()
-      await persistConversationInternal(
-        id,
-        messages,
-        overrides,
-        conversationModelId,
-        messageModelMap,
-        activeBranchByUserMessageId,
-        reasoningLevel,
-        compaction,
-        assistantGroupBoundaryMessageIds,
-        options,
-      )
+      await persistConversationInternal(id, messages, fields, options)
     },
     [debouncedCreateOrUpdateConversation, persistConversationInternal],
   )
@@ -441,26 +394,22 @@ export function useChatHistory(): UseChatHistory {
     async (
       id: string,
       cliSession: ChatConversationCliSession,
-      overrides?: ConversationOverrideSettings | null,
     ): Promise<void> => {
       await chatManager.mutateChat(id, (existingConversation) =>
         existingConversation
-          ? ChatManager.applyUpdates(existingConversation, {
-              cliSession,
-              ...(overrides !== undefined ? { overrides } : {}),
-            })
+          ? ChatManager.applyUpdates(existingConversation, { cliSession })
           : ChatManager.newChat({
+              ...preferencesStore.fileFields(id),
               id,
               title: DEFAULT_UNTITLED_CONVERSATION_TITLE,
               messages: [],
               cliSession,
-              ...(overrides !== undefined ? { overrides } : {}),
             }),
       )
       emitChatHistoryUpdated()
       await fetchChatList()
     },
-    [chatManager, emitChatHistoryUpdated, fetchChatList],
+    [chatManager, emitChatHistoryUpdated, fetchChatList, preferencesStore],
   )
 
   const deleteConversation = useCallback(
@@ -501,13 +450,9 @@ export function useChatHistory(): UseChatHistory {
       id: string,
     ): Promise<{
       messages: ChatMessage[]
-      overrides: ConversationOverrideSettings | null | undefined
-      assistantId?: string
-      conversationModelId?: string
       messageModelMap?: Record<string, string>
       activeBranchByUserMessageId?: Record<string, string>
       assistantGroupBoundaryMessageIds?: string[]
-      reasoningLevel?: string
       compaction?: ChatConversationCompactionState
       cliSession?: ChatConversationCliSession
       projectId?: string
@@ -520,14 +465,10 @@ export function useChatHistory(): UseChatHistory {
       await hydrateImageCacheRefs(messages, app)
       return {
         messages,
-        overrides: conversation.overrides,
-        assistantId: conversation.assistantId,
-        conversationModelId: conversation.conversationModelId,
         messageModelMap: conversation.messageModelMap,
         activeBranchByUserMessageId: conversation.activeBranchByUserMessageId,
         assistantGroupBoundaryMessageIds:
           conversation.assistantGroupBoundaryMessageIds,
-        reasoningLevel: conversation.reasoningLevel,
         compaction: normalizeChatConversationCompactionState(
           conversation.compaction,
         ),

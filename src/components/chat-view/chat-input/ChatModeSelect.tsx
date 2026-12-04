@@ -30,11 +30,9 @@ import type {
 } from '../../../core/agent/chat-mode'
 import {
   CHAT_MODES,
-  type YoloPreferenceSource,
   isChatMode,
   isModuleChatMode,
   isToolChatMode,
-  readYoloPreference,
 } from '../../../core/agent/chat-mode'
 import type { RegisteredModuleChatModeV1 } from '../../../core/modules/moduleChatModeRegistry'
 import { getNodeWindow } from '../../../utils/dom/window-context'
@@ -130,31 +128,6 @@ export const isAgentChatMode = (mode: ChatModeSelectOptionValue): boolean =>
  * (Quick Ask and the CLI runtimes have no Max).
  */
 export type YoloByMode = Readonly<Partial<Record<ToolChatMode, boolean>>>
-
-/**
- * The per-mode switch states the selector renders.
- *
- * The mode currently running takes its value from `activeYoloEnabled` — the
- * same boolean the runtime reads for `bypassToolApproval` — so a card and the
- * trigger badge can never disagree with what tool calls actually do. The
- * other mode is resolved from the stored preference chain the runtime itself
- * would consult on entering it (conversation override first, global default
- * second), rather than from a second copy of the state.
- */
-export const resolveYoloByMode = (
-  mode: ChatModeSelectOptionValue,
-  activeYoloEnabled: boolean,
-  conversationOverrides: YoloPreferenceSource | null | undefined,
-  chatOptions: YoloPreferenceSource | null | undefined,
-): YoloByMode => {
-  const resolve = (candidate: ToolChatMode): boolean =>
-    candidate === mode
-      ? activeYoloEnabled
-      : (readYoloPreference(conversationOverrides, candidate) ??
-        readYoloPreference(chatOptions, candidate) ??
-        false)
-  return { agent: resolve('agent'), max: resolve('max') }
-}
 
 /**
  * Narrows a chat mode down to what the mention menu's mode switcher

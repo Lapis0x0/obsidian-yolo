@@ -25,8 +25,6 @@ import {
   resolveAssistantIncludeCurrentFileContent,
   resolveAssistantTimeContextEnabled,
 } from '../../core/agent/assistant-capabilities'
-import { resolveAssistantModelId } from '../../core/agent/assistant-model'
-import type { ChatMode } from '../../core/agent/chat-mode'
 import {
   availableBuiltinChatModes,
   isModuleChatMode,
@@ -55,7 +53,6 @@ import {
 import { useChatManager } from '../../hooks/useJsonManagers'
 import { useLiteSkillEntries } from '../../hooks/useLiteSkillEntries'
 import type { ChatMessage, ChatUserMessage, TaskSource } from '../../types/chat'
-import type { ConversationOverrideSettings } from '../../types/conversation-settings.types'
 import type {
   Mentionable,
   MentionableAssistantQuote,
@@ -93,7 +90,6 @@ import {
   CODEX_CHAT_MODES,
   type ModuleChatModeOption,
   type YoloByMode,
-  chatModeForSave,
 } from './chat-input/ChatModeSelect'
 import ChatUserInput from './chat-input/ChatUserInput'
 import type { ChatUserInputProps } from './chat-input/ChatUserInput'
@@ -218,10 +214,6 @@ export type ChatRef = {
   focusMessage: () => void
   focusMainInput: () => void
   submitMainInput: () => void
-  getCurrentConversationOverrides: () =>
-    | ConversationOverrideSettings
-    | undefined
-  getCurrentConversationModelId: () => string | undefined
   getRuntimeSnapshot: () => ChatRuntimeSnapshot
   /**
    * Puts the top bar's conversation title into inline edit mode (the pane
@@ -291,14 +283,6 @@ export type ChatRuntimeSnapshot = {
   currentConversationId: string
   inputMessage: ChatUserMessage
   inputDraftRevision: number
-  conversationModelId: string
-  conversationAssistantId: string
-  chatMode: ChatMode
-  /** Persisted (never runtime-downgraded) chat mode — see `chatModeForSave`. */
-  persistedChatMode: ChatMode
-  yoloEnabled: boolean
-  reasoningLevel: ReasoningLevel
-  conversationOverrides: ConversationOverrideSettings | null
 }
 
 export type ChatProps = {
@@ -321,8 +305,6 @@ export type ChatProps = {
     currentConversationId?: string
     currentConversationPersisted?: boolean
     currentConversationTitle?: string
-    currentModelId?: string
-    currentOverrides?: ConversationOverrideSettings
   }) => void
 }
 
@@ -442,22 +424,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     settings.chatOptions.reasoningLevelByModelId,
   ])
 
-  const getReasoningLevelForModelId = useCallback(
-    (modelId?: string | null): ReasoningLevel => {
-      if (!modelId) return 'off'
-      const model = settings.chatModels.find((m) => m.id === modelId) ?? null
-      const rememberedLevel = normalizeReasoningLevel(
-        settings.chatOptions.reasoningLevelByModelId?.[modelId],
-      )
-      return rememberedLevel ?? getDefaultReasoningLevel(model)
-    },
-    [
-      normalizeReasoningLevel,
-      settings.chatModels,
-      settings.chatOptions.reasoningLevelByModelId,
-    ],
-  )
-
   const {
     activeRuntimeId,
     activeRuntimeIdRef,
@@ -474,28 +440,14 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     conversationAssistantId,
     reasoningLevel,
     chatMode,
-    persistedChatMode,
     yoloEnabled,
     yoloByMode,
-    conversationOverrides,
-    setConversationModelId,
-    setConversationAssistantId,
-    setReasoningLevel,
-    setChatMode,
-    setConversationOverrides,
-    conversationModelIdRef,
-    conversationReasoningLevelRef,
-    conversationAssistantIdRef,
-    conversationOverridesRef,
-    switchConversation,
 
-    persistReasoningLevelForModel,
     persistChatRuntimePreference,
-    applyAssistantDefaultModel,
     handleConversationAssistantSelect,
     handleChatModeChange,
     handleYoloChange,
-    onAssistantDefaultModelApplied,
+    onModelChanged,
 
     cliRuntimeSwitchLateStateRef,
     preferencesController,
@@ -508,22 +460,9 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     cliRuntimeAvailable,
     chatMountedRef,
     seededActiveRuntimeId: seededRuntimeSnapshot?.activeRuntimeId,
+    seededCliConversationId: seededRuntimeSnapshot?.cliConversationId,
     hasInitialConversationId: props.initialConversationId !== undefined,
     currentConversationId,
-    seededPreferences: seededRuntimeSnapshot
-      ? {
-          conversationModelId: seededRuntimeSnapshot.conversationModelId,
-          conversationAssistantId:
-            seededRuntimeSnapshot.conversationAssistantId,
-          reasoningLevel: seededRuntimeSnapshot.reasoningLevel,
-          chatMode: seededRuntimeSnapshot.chatMode,
-          persistedChatMode: seededRuntimeSnapshot.persistedChatMode,
-          yoloEnabled: seededRuntimeSnapshot.yoloEnabled,
-          conversationOverrides: seededRuntimeSnapshot.conversationOverrides,
-        }
-      : undefined,
-    initialReasoningLevel,
-    getReasoningLevelForModelId,
   })
   // An id the conversation remembers can name an assistant deleted since; the
   // preferences hook re-points it, and until then the request runs as the
@@ -633,7 +572,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
       createOrUpdateConversationImmediatelyRef.current(...args),
     updateConversationTitle: (id, title) =>
       updateConversationTitleRef.current(id, title),
-    chatModeForSave,
     getRequestContextBuilder: () => requestContextBuilderRef.current,
     runConversation: (params, options) =>
       getSessionRunLateDeps().submitChatMutation.mutate(params, options),
@@ -722,8 +660,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     assistantGroupBoundaryMessageIds,
     queuedMessageEditState,
     setQueuedMessageEditState,
-    getReasoningLevelForModelId,
-    persistReasoningLevelForModel,
   })
   const {
     inputMessage,
@@ -1028,9 +964,7 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     seededCliSessionRef: seededRuntimeSnapshot?.cliSessionRef,
     seededCliConversationId: seededRuntimeSnapshot?.cliConversationId,
     currentConversationId,
-    conversationOverrides,
-    setConversationOverrides,
-    conversationOverridesRef,
+    preferencesStore: plugin.getConversationPreferencesStore(),
     reasoningLevel,
     getLatestInputMessage,
     replaceInputMessage,
@@ -1101,19 +1035,17 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
         }
       : null
 
-  // applyAssistantDefaultModel 触达输入层（写回草稿 reasoningLevel）的一次
-  // 性事件——由 controller 在 assistant 切换/chatMode 级联触发默认模型应用
-  // 时发出，这里连接到 setInputMessage。取代原
-  // ChatRuntimePreferencesLateState.setInputMessage 反向依赖。
+  // 换了模型（直接选、或选助手 / 进工具模式带出助手的模型）时，草稿里的
+  // reasoningLevel 跟随新模型。
   useEffect(
     () =>
-      onAssistantDefaultModelApplied((level: ReasoningLevel) => {
+      onModelChanged((level: ReasoningLevel) => {
         setInputMessage((prev) => ({
           ...prev,
           reasoningLevel: level,
         }))
       }),
-    [onAssistantDefaultModelApplied, setInputMessage],
+    [onModelChanged, setInputMessage],
   )
 
   const currentConversationPersisted = useMemo(
@@ -1167,24 +1099,10 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
       currentConversationId: activeHistoryConversationId,
       currentConversationPersisted,
       currentConversationTitle,
-      currentModelId:
-        conversationModelId ??
-        (currentConversationId
-          ? conversationModelIdRef.current.get(currentConversationId)
-          : undefined),
-      currentOverrides:
-        conversationOverrides === null
-          ? undefined
-          : (conversationOverrides ??
-            (currentConversationId
-              ? conversationOverridesRef.current.get(currentConversationId)
-              : undefined)),
     })
   }, [
     currentConversationTitle,
     currentConversationPersisted,
-    conversationModelId,
-    conversationOverrides,
     activeHistoryConversationId,
     props.onConversationContextChange,
   ])
@@ -1297,7 +1215,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     requestContextBuilder,
     currentConversationId,
     cancelRuntimeRun,
-    conversationOverrides: conversationOverrides ?? undefined,
     modelId: conversationModelId,
     chatMode,
     yoloEnabled,
@@ -1358,20 +1275,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     messageModelMap,
     setMessageModelMap,
     setMessageReasoningMap,
-    conversationOverrides,
-    setConversationOverrides,
-    conversationOverridesRef,
-    conversationModelId,
-    conversationModelIdRef,
-    conversationAssistantId,
-    conversationAssistantIdRef,
-    reasoningLevel,
-    conversationReasoningLevelRef,
-    setChatMode,
-    persistedChatMode,
-    yoloEnabled,
-    switchConversation,
-    selectedAssistant,
     setCompactionState,
     setPendingCompactionAnchorMessageId,
     setEditingAssistantMessageId,
@@ -1386,7 +1289,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     setFocusedMessageId,
     releaseHighlightIds,
     normalizeReasoningLevel,
-    getReasoningLevelForModelId,
     persistChatRuntimePreference,
     cliRuntimeScope,
     cliRuntimeAvailable,
@@ -1424,17 +1326,14 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     setChatMessages,
     currentConversationId,
     isCurrentConversationRunActive,
-    conversationOverrides,
     conversationModelId,
     chatMode,
-    yoloEnabled,
     effectiveCompactionState,
     setCompactionState,
     assistantGroupBoundaryMessageIds,
     activeBranchByUserMessageIdRef,
     messageModelMap,
     reasoningLevel,
-    conversationReasoningLevelRef,
     selectedAssistant,
     conversationProject,
     setQueryProgress,
@@ -1549,13 +1448,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     inputMessage,
     getLatestInputMessage,
     inputDraftRevisionRef,
-    conversationModelId,
-    conversationAssistantId,
-    chatMode,
-    persistedChatMode,
-    yoloEnabled,
-    reasoningLevel,
-    conversationOverrides,
   })
 
   useEffect(() => {
@@ -1606,17 +1498,9 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
         flushSync(() => {
           if (overrideAssistant) {
             if (activeRuntimeIdRef.current === 'yolo') {
-              setConversationAssistantId(overrideAssistant.id)
-              conversationAssistantIdRef.current.set(
-                currentConversationId,
-                overrideAssistant.id,
-              )
-              applyAssistantDefaultModel(
-                resolveAssistantModelId(
-                  overrideAssistant.modelId,
-                  settings.chatModelId,
-                ),
-              )
+              preferencesController.selectAssistant(overrideAssistant.id, {
+                rememberAsDefault: false,
+              })
             }
           }
           upsertSelectionMentionableInMainInput(mentionable)
@@ -1662,25 +1546,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     focusMessage,
     focusMainInput,
     submitMainInput,
-    getCurrentConversationOverrides: () => {
-      if (conversationOverrides) {
-        return conversationOverrides
-      }
-      if (!currentConversationId) {
-        return undefined
-      }
-      const stored = conversationOverridesRef.current.get(currentConversationId)
-      return stored ?? undefined
-    },
-    getCurrentConversationModelId: () => {
-      if (conversationModelId) {
-        return conversationModelId
-      }
-      if (!currentConversationId) {
-        return undefined
-      }
-      return conversationModelIdRef.current.get(currentConversationId)
-    },
     getRuntimeSnapshot: () => buildRuntimeSnapshot(),
     openSubagentDetail: (conversationId: string, source: TaskSource) => {
       setSubagentDetailRequest({ conversationId, source })
@@ -2182,7 +2047,9 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
                           preservedInputMessage: getLatestInputMessage(),
                           preservedReasoningLevel,
                         })
-                        setReasoningLevel(editingReasoningLevel)
+                        preferencesController.setReasoningLevel(
+                          editingReasoningLevel,
+                        )
                         replaceInputMessage({
                           ...removed,
                           timeContext: undefined,
@@ -2455,19 +2322,13 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
                 setMessageReasoningMap={setMessageReasoningMap}
                 setChatMessages={setChatMessages}
                 conversationModelId={conversationModelId}
-                setConversationModelId={setConversationModelId}
-                conversationModelIdRef={conversationModelIdRef}
                 conversationAssistantId={conversationAssistantId}
                 reasoningLevel={reasoningLevel}
-                setReasoningLevel={setReasoningLevel}
-                conversationReasoningLevelRef={conversationReasoningLevelRef}
+                preferencesController={preferencesController}
                 selectedAssistantTimeContextEnabled={
                   selectedAssistantTimeContextEnabled
                 }
-                getReasoningLevelForModelId={getReasoningLevelForModelId}
-                persistReasoningLevelForModel={persistReasoningLevelForModel}
                 normalizeReasoningLevel={normalizeReasoningLevel}
-                setInputMessage={setInputMessage}
                 focusedMessageId={focusedMessageId}
                 setFocusedMessageId={setFocusedMessageId}
                 inputMessageId={inputMessage.id}

@@ -77,6 +77,7 @@ import type {
   ConversationAssistantGroupProps,
   ConversationTimelineRendererContract,
 } from './conversation-surface-contract'
+import type { ConversationPreferencesController } from './ConversationPreferencesController'
 import { ConversationSurface } from './ConversationSurface'
 import { LiveEdgeFollowProvider } from './live-edge-follow-context'
 import MessageNavigator from './MessageNavigator'
@@ -218,20 +219,12 @@ export type YoloChatSurfaceProps = {
   setMessageReasoningMap: Dispatch<SetStateAction<Map<string, ReasoningLevel>>>
   setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>
   conversationModelId: string
-  setConversationModelId: Dispatch<SetStateAction<string>>
-  conversationModelIdRef: MutableRefObject<Map<string, string>>
   conversationAssistantId: string
   reasoningLevel: ReasoningLevel
-  setReasoningLevel: Dispatch<SetStateAction<ReasoningLevel>>
-  conversationReasoningLevelRef: MutableRefObject<Map<string, ReasoningLevel>>
+  /** Changes the shown conversation's model and reasoning level. */
+  preferencesController: ConversationPreferencesController
   selectedAssistantTimeContextEnabled: boolean
-  getReasoningLevelForModelId: (modelId?: string | null) => ReasoningLevel
-  persistReasoningLevelForModel: (
-    modelId: string,
-    level: ReasoningLevel,
-  ) => Promise<void>
   normalizeReasoningLevel: (value?: string) => ReasoningLevel | null
-  setInputMessage: Dispatch<SetStateAction<ChatUserMessage>>
 
   // 输入 / 编辑态 bundle
   focusedMessageId: string | null
@@ -308,17 +301,11 @@ export function YoloChatSurface({
   setMessageReasoningMap,
   setChatMessages,
   conversationModelId,
-  setConversationModelId,
-  conversationModelIdRef,
   conversationAssistantId,
   reasoningLevel,
-  setReasoningLevel,
-  conversationReasoningLevelRef,
+  preferencesController,
   selectedAssistantTimeContextEnabled,
-  getReasoningLevelForModelId,
-  persistReasoningLevelForModel,
   normalizeReasoningLevel,
-  setInputMessage,
   focusedMessageId,
   setFocusedMessageId,
   inputMessageId,
@@ -1254,18 +1241,8 @@ export function YoloChatSurface({
               next.set(message.id, id)
               return next
             })
-            setConversationModelId(id)
-            conversationModelIdRef.current.set(currentConversationId, id)
-            const nextReasoningLevel = getReasoningLevelForModelId(id)
-            setReasoningLevel(nextReasoningLevel)
-            conversationReasoningLevelRef.current.set(
-              currentConversationId,
-              nextReasoningLevel,
-            )
-            setInputMessage((prev) => ({
-              ...prev,
-              reasoningLevel: nextReasoningLevel,
-            }))
+            // The draft follows through `onModelChanged`.
+            preferencesController.setModel(id)
           }}
           reasoningLevel={messageReasoningLevel}
           onReasoningChange={(level) => {
@@ -1284,15 +1261,7 @@ export function YoloChatSurface({
                   : msg,
               ),
             )
-            setReasoningLevel(level)
-            conversationReasoningLevelRef.current.set(
-              currentConversationId,
-              level,
-            )
-            void persistReasoningLevelForModel(
-              conversationModelIdValueRef.current,
-              level,
-            )
+            preferencesController.setReasoningLevel(level)
           }}
           currentAssistantId={conversationAssistantId}
           currentChatMode={chatMode}
@@ -1315,13 +1284,12 @@ export function YoloChatSurface({
       conversationModelId,
       currentConversationId,
       focusedMessageId,
-      getReasoningLevelForModelId,
       inputMessageId,
       isCurrentConversationRunActive,
       messageModelMap,
       messageReasoningMap,
       onHistoricalUserMessageControlPopoverOpenChange,
-      persistReasoningLevelForModel,
+      preferencesController,
       reasoningLevel,
       registerChatUserInputRef,
       releaseHighlightIds,

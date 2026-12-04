@@ -57,7 +57,6 @@ import {
   ChatConversationCompactionState,
   ChatMessage,
 } from '../../types/chat'
-import { ConversationOverrideSettings } from '../../types/conversation-settings.types'
 import type { ChatProject } from '../../types/project.types'
 import {
   ReasoningLevel,
@@ -83,7 +82,6 @@ type UseChatStreamManagerParams = {
   requestContextBuilder: RequestContextBuilder
   currentConversationId: string
   cancelRuntimeRun: (conversationId: string) => void
-  conversationOverrides?: ConversationOverrideSettings
   modelId: string
   chatMode: ChatMode
   yoloEnabled: boolean
@@ -179,7 +177,6 @@ export function useChatStreamManager({
   requestContextBuilder,
   currentConversationId,
   cancelRuntimeRun,
-  conversationOverrides,
   modelId,
   chatMode,
   yoloEnabled,
@@ -641,8 +638,7 @@ export function useChatStreamManager({
         const currentProvider = settings.providers.find(
           (provider) => provider.id === resolvedClient.model.providerId,
         )
-        const deliveryMode: ResponseDeliveryMode =
-          conversationOverrides?.stream === false ? 'buffered' : 'incremental'
+        const deliveryMode: ResponseDeliveryMode = 'incremental'
 
         const modelTemperature = resolvedClient.model.temperature
         const modelTopP = resolvedClient.model.topP
@@ -699,8 +695,8 @@ export function useChatStreamManager({
           resolveAutoContextCompactionInput({ settings, model })
         const requestParams = {
           deliveryMode,
-          temperature: conversationOverrides?.temperature ?? modelTemperature,
-          top_p: conversationOverrides?.top_p ?? modelTopP,
+          temperature: modelTemperature,
+          top_p: modelTopP,
           max_tokens: modelMaxTokens,
           primaryRequestTimeoutMs:
             settings.continuationOptions.primaryRequestTimeoutMs,
@@ -750,10 +746,6 @@ export function useChatStreamManager({
           project: conversationProject,
           requestParams,
           contextualInjections,
-          geminiTools: {
-            useWebSearch: conversationOverrides?.useWebSearch ?? false,
-            useUrlContext: conversationOverrides?.useUrlContext ?? false,
-          },
           // Only providers that keep a native session ever read these; for
           // every other provider they are inert, so they are built
           // unconditionally rather than by sniffing the selected provider.
@@ -880,12 +872,8 @@ export function useChatStreamManager({
                 abortSignal: branchAbortController.signal,
                 requestParams: {
                   ...requestParams,
-                  temperature:
-                    conversationOverrides?.temperature ??
-                    branchResolvedClient.model.temperature,
-                  top_p:
-                    conversationOverrides?.top_p ??
-                    branchResolvedClient.model.topP,
+                  temperature: branchResolvedClient.model.temperature,
+                  top_p: branchResolvedClient.model.topP,
                   max_tokens: branchResolvedClient.model.maxOutputTokens,
                 },
               },

@@ -289,7 +289,6 @@ import {
 import { YoloSettingTab } from './settings/SettingTab'
 import { SparkleView } from './SparkleView'
 import type { ApplyViewState } from './types/apply-view.types'
-import { ConversationOverrideSettings } from './types/conversation-settings.types'
 import type {
   Mentionable,
   MentionableBlockData,
@@ -1189,48 +1188,22 @@ export default class YoloPlugin extends Plugin {
     this.webviewSelectionBridge.start()
   }
 
-  private getActiveConversationOverrides():
-    | ConversationOverrideSettings
-    | undefined {
-    const leaf = this.getChatViewNavigator().resolveTargetChatLeaf({
-      allowCreate: false,
-    })
-    if (!(leaf?.view instanceof ChatView)) {
-      return undefined
-    }
-    return leaf.view.getCurrentConversationOverrides()
-  }
-
-  private resolveContinuationParams(overrides?: ConversationOverrideSettings): {
+  private resolveContinuationParams(): {
     temperature?: number
     topP?: number
     stream: boolean
   } {
     const continuation = this.settings.continuationOptions ?? {}
-
-    const temperature =
-      typeof continuation.temperature === 'number'
-        ? continuation.temperature
-        : typeof overrides?.temperature === 'number'
-          ? overrides.temperature
-          : undefined
-
-    const overrideTopP = overrides?.top_p
-    const topP =
-      typeof continuation.topP === 'number'
-        ? continuation.topP
-        : typeof overrideTopP === 'number'
-          ? overrideTopP
-          : undefined
-
-    const stream =
-      typeof continuation.stream === 'boolean'
-        ? continuation.stream
-        : typeof overrides?.stream === 'boolean'
-          ? overrides.stream
-          : true
-
-    return { temperature, topP, stream }
+    return {
+      temperature:
+        typeof continuation.temperature === 'number'
+          ? continuation.temperature
+          : undefined,
+      topP:
+        typeof continuation.topP === 'number' ? continuation.topP : undefined,
+      stream:
+        typeof continuation.stream === 'boolean' ? continuation.stream : true,
+    }
   }
 
   private resolveObsidianLanguage(): Language {
@@ -2181,10 +2154,7 @@ export default class YoloPlugin extends Plugin {
         getEditorView: (editor) => this.getEditorView(editor),
         getActiveMarkdownView: () =>
           this.app.workspace.getActiveViewOfType(MarkdownView),
-        getActiveConversationOverrides: () =>
-          this.getActiveConversationOverrides(),
-        resolveContinuationParams: (overrides) =>
-          this.resolveContinuationParams(overrides),
+        resolveContinuationParams: () => this.resolveContinuationParams(),
         getActiveFileTitle: () =>
           this.app.workspace.getActiveFile()?.basename?.trim() ?? '',
         setTabCompletionDisplay: (view, payload) =>
@@ -2274,10 +2244,7 @@ export default class YoloPlugin extends Plugin {
         getSettings: () => this.settings,
         setSettings: (newSettings) => this.setSettings(newSettings),
         t: (key, fallback) => this.t(key, fallback),
-        getActiveConversationOverrides: () =>
-          this.getActiveConversationOverrides(),
-        resolveContinuationParams: (overrides) =>
-          this.resolveContinuationParams(overrides),
+        resolveContinuationParams: () => this.resolveContinuationParams(),
         getEditorView: (editor) => this.getEditorView(editor),
         registerTimeout: (callback, timeout) =>
           this.registerTimeout(callback, timeout),

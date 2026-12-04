@@ -24,7 +24,6 @@ import {
   narrowToMentionChatMode,
   resolveEffectiveChatMode,
   resolveVisibleModuleModeOptions,
-  resolveYoloByMode,
   shouldShowYoloToggle,
 } from './ChatModeSelect'
 
@@ -135,54 +134,6 @@ describe('per-mode YOLO preference', () => {
       agentYoloEnabled: true,
       ...yoloPreferencePatch('max', true),
     }).toEqual({ agentYoloEnabled: true, maxYoloEnabled: true })
-  })
-})
-
-describe('resolveYoloByMode', () => {
-  it('gives each card its own state, so one profile never renders under the other label', () => {
-    expect(
-      resolveYoloByMode(
-        'agent',
-        true,
-        { maxYoloEnabled: false },
-        { agentYoloEnabled: false, maxYoloEnabled: true },
-      ),
-    ).toEqual({ agent: true, max: false })
-  })
-
-  it('takes the selected mode from the live flag the runtime reads, not from storage', () => {
-    // The conversation override still says false — the card must follow the
-    // snapshot the run is actually using, or the ∞ badge would lie.
-    expect(
-      resolveYoloByMode(
-        'max',
-        true,
-        { maxYoloEnabled: false },
-        { maxYoloEnabled: false },
-      ),
-    ).toEqual({ agent: false, max: true })
-  })
-
-  it('resolves the unselected mode override-first, then the global default', () => {
-    expect(
-      resolveYoloByMode('agent', false, { maxYoloEnabled: true }, {}),
-    ).toEqual({ agent: false, max: true })
-    expect(
-      resolveYoloByMode('agent', false, null, { maxYoloEnabled: true }),
-    ).toEqual({ agent: false, max: true })
-    expect(resolveYoloByMode('agent', false, null, null)).toEqual({
-      agent: false,
-      max: false,
-    })
-  })
-
-  it('reads both cards from storage when the selected mode owns no profile (Ask, Plan, module modes)', () => {
-    const stored = { agentYoloEnabled: true, maxYoloEnabled: true }
-    // `activeYoloEnabled` describes no card here, so it must not leak into one.
-    expect(resolveYoloByMode('ask', false, null, stored)).toEqual({
-      agent: true,
-      max: true,
-    })
   })
 })
 

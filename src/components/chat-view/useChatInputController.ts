@@ -105,8 +105,7 @@ function isUserMessageEffectivelyEmpty(
  * 消息态/持久化/环境类字段已清零：`app`/`settings`/`t` 本 hook 直接调用
  * `useApp()`/`useSettings()`/`useLanguage()`；`activeFile`/`activeViewState`/
  * `currentConversationId`/`assistantGroupBoundaryMessageIds`/
- * `queuedMessageEditState`/`chatMountedRef`/`getReasoningLevelForModelId`/
- * `persistReasoningLevelForModel` 在 Chat.tsx 中产生于本 hook 调用之前，
+ * `queuedMessageEditState`/`chatMountedRef` 在 Chat.tsx 中产生于本 hook 调用之前，
  * 直接作为 `UseChatInputControllerParams` 的普通字段传入；消息编辑/持久化
  * 工具（`updateHistoricalUserMessage`/`persist`/
  * `buildAssistantGroupBoundaryMessageIdsAfterUserRemoval`）改为直接调用
@@ -161,11 +160,6 @@ export type UseChatInputControllerParams = {
       preservedReasoningLevel: ReasoningLevel
     } | null>
   >
-  getReasoningLevelForModelId: (modelId?: string | null) => ReasoningLevel
-  persistReasoningLevelForModel: (
-    modelId: string,
-    level: ReasoningLevel,
-  ) => Promise<void>
 }
 
 /**
@@ -196,8 +190,6 @@ export function useChatInputController({
   assistantGroupBoundaryMessageIds,
   queuedMessageEditState,
   setQueuedMessageEditState,
-  getReasoningLevelForModelId,
-  persistReasoningLevelForModel,
 }: UseChatInputControllerParams) {
   const plugin = usePlugin()
   const app = useApp()
@@ -1148,10 +1140,6 @@ export function useChatInputController({
           preferencesController.setReasoningLevel(
             queuedMessageEditState.preservedReasoningLevel,
           )
-          preferencesController.conversationReasoningLevelRef.current.set(
-            currentConversationId,
-            queuedMessageEditState.preservedReasoningLevel,
-          )
           replaceInputMessage(queuedMessageEditState.preservedInputMessage)
           setQueuedMessageEditState(null)
         } else {
@@ -1313,52 +1301,24 @@ export function useChatInputController({
     NonNullable<ChatUserInputProps['onModelChange']>
   >(
     (id) => {
-      preferencesController.setConversationModelId(id)
-      preferencesController.conversationModelIdRef.current.set(
-        currentConversationId,
-        id,
-      )
-      const nextReasoningLevel = getReasoningLevelForModelId(id)
-      preferencesController.setReasoningLevel(nextReasoningLevel)
-      preferencesController.conversationReasoningLevelRef.current.set(
-        currentConversationId,
-        nextReasoningLevel,
-      )
-      setInputMessage((prev) => ({
-        ...prev,
-        reasoningLevel: nextReasoningLevel,
-      }))
+      // The draft follows the model's reasoning level through
+      // `onModelChanged`, as it does when an assistant brings a model.
+      preferencesController.setModel(id)
     },
-    [
-      currentConversationId,
-      getReasoningLevelForModelId,
-      preferencesController,
-      setInputMessage,
-    ],
+    [preferencesController],
   )
 
   const handleMainInputReasoningChange = useCallback<
     NonNullable<ChatUserInputProps['onReasoningChange']>
   >(
     (level) => {
-      const modelId = preferencesController.getSnapshot().conversationModelId
       preferencesController.setReasoningLevel(level)
-      preferencesController.conversationReasoningLevelRef.current.set(
-        currentConversationId,
-        level,
-      )
-      void persistReasoningLevelForModel(modelId, level)
       setInputMessage((prev) => ({
         ...prev,
         reasoningLevel: level,
       }))
     },
-    [
-      currentConversationId,
-      persistReasoningLevelForModel,
-      preferencesController,
-      setInputMessage,
-    ],
+    [preferencesController, setInputMessage],
   )
 
   const handleMainInputRunSlashCommand = useCallback<

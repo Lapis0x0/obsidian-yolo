@@ -9,7 +9,6 @@ import { useMcp } from '../../contexts/mcp-context'
 import { usePlugin } from '../../contexts/plugin-context'
 import { useSettings } from '../../contexts/settings-context'
 import type { ChatMode } from '../../core/agent/chat-mode'
-import { yoloPreferencePatch } from '../../core/agent/chat-mode'
 import { isModuleChatMode, isToolChatMode } from '../../core/agent/chat-mode'
 import { resolveWorkspaceScopeForRuntimeInput } from '../../core/agent/chat-runtime-inputs'
 import { materializeTextEditPlan } from '../../core/edits/textEditEngine'
@@ -28,7 +27,6 @@ import type {
   ChatToolMessage,
   ChatUserMessage,
 } from '../../types/chat'
-import type { ConversationOverrideSettings } from '../../types/conversation-settings.types'
 import type { ChatProject } from '../../types/project.types'
 import type { ReasoningLevel } from '../../types/reasoning'
 import {
@@ -150,17 +148,14 @@ export type UseChatDomainActionsParams = {
   setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>
   currentConversationId: string
   isCurrentConversationRunActive: boolean
-  conversationOverrides: ConversationOverrideSettings | null
   conversationModelId: string
   chatMode: ChatMode
-  yoloEnabled: boolean
   effectiveCompactionState: ChatConversationCompactionState
   setCompactionState: Dispatch<SetStateAction<ChatConversationCompactionState>>
   assistantGroupBoundaryMessageIds: string[]
   activeBranchByUserMessageIdRef: MutableRefObject<Map<string, string>>
   messageModelMap: Map<string, string>
   reasoningLevel: ReasoningLevel
-  conversationReasoningLevelRef: MutableRefObject<Map<string, ReasoningLevel>>
   selectedAssistant: Assistant | null
   /** 对话所属项目：批准后恢复的工具调用同样用项目工作区 */
   conversationProject: ChatProject | null
@@ -226,17 +221,14 @@ export function useChatDomainActions({
   setChatMessages,
   currentConversationId,
   isCurrentConversationRunActive,
-  conversationOverrides,
   conversationModelId,
   chatMode,
-  yoloEnabled,
   effectiveCompactionState,
   setCompactionState,
   assistantGroupBoundaryMessageIds,
   activeBranchByUserMessageIdRef,
   messageModelMap,
   reasoningLevel,
-  conversationReasoningLevelRef,
   selectedAssistant,
   conversationProject,
   setQueryProgress,
@@ -626,26 +618,21 @@ export function useChatDomainActions({
         currentConversationId,
         compiledInputMessages,
         {
-          ...(conversationOverrides ?? {}),
-          chatMode,
-          ...yoloPreferencePatch(chatMode, yoloEnabled),
+          messageModelMap: serializeMessageModelMap(
+            compiledInputMessages,
+            persistedMessageModelMap ?? messageModelMap,
+          ),
+          activeBranchByUserMessageId: serializeActiveBranchByUserMessageId(
+            compiledInputMessages,
+            activeBranchByUserMessageIdRef.current,
+          ),
+          compaction: compactionForSubmit,
+          assistantGroupBoundaryMessageIds:
+            normalizeAssistantGroupBoundaryMessageIds(
+              compiledInputMessages,
+              assistantGroupBoundaryMessageIds,
+            ),
         },
-        conversationModelId,
-        serializeMessageModelMap(
-          compiledInputMessages,
-          persistedMessageModelMap ?? messageModelMap,
-        ),
-        serializeActiveBranchByUserMessageId(
-          compiledInputMessages,
-          activeBranchByUserMessageIdRef.current,
-        ),
-        conversationReasoningLevelRef.current.get(currentConversationId) ??
-          reasoningLevel,
-        compactionForSubmit,
-        normalizeAssistantGroupBoundaryMessageIds(
-          compiledInputMessages,
-          assistantGroupBoundaryMessageIds,
-        ),
       )
       void generateConversationTitle(
         currentConversationId,
@@ -672,7 +659,6 @@ export function useChatDomainActions({
       submitChatMutation,
       currentConversationId,
       conversationModelId,
-      conversationOverrides,
       requestContextBuilder,
       abortConversationRun,
       activeBranchByUserMessageIdRef,
@@ -682,7 +668,6 @@ export function useChatDomainActions({
       effectiveCompactionState,
       generateConversationTitle,
       chatMode,
-      yoloEnabled,
       messageModelMap,
       normalizeAssistantGroupBoundaryMessageIds,
       reasoningLevel,
@@ -692,7 +677,6 @@ export function useChatDomainActions({
       setChatMessages,
       setQueryProgress,
       setCompactionState,
-      conversationReasoningLevelRef,
     ],
   )
 

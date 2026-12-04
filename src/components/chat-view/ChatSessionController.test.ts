@@ -7,6 +7,8 @@ import type {
   CliConversationController,
   CliRuntimeScope,
 } from '../../core/cli-runtime'
+import { ConversationPreferencesStore } from '../../core/conversation/conversationPreferencesStore'
+import type { ChatManager } from '../../database/json/chat/ChatManager'
 import { SETTINGS_SCHEMA_VERSION } from '../../settings/schema/migrations'
 import { parseYoloSettings } from '../../settings/schema/settings'
 import type {
@@ -196,24 +198,22 @@ function createMockAgentService() {
 
 function createPreferencesController(conversationId: string) {
   const settings = parseYoloSettings({ version: SETTINGS_SCHEMA_VERSION })
-  return new ConversationPreferencesController(
-    conversationId,
-    {
-      conversationModelId: 'model-1',
-      conversationAssistantId: 'assistant-1',
-      reasoningLevel: 'off',
-      chatMode: 'agent',
-      persistedChatMode: 'agent',
-      yoloEnabled: false,
-      conversationOverrides: null,
-    },
-    {
-      getSettings: () => settings,
-      getReasoningLevelForModelId: () => 'off',
-      persistPreferredAssistantId: () => undefined,
-      persistPreferredChatMode: () => undefined,
-    },
-  )
+  const store = new ConversationPreferencesStore({
+    getSettings: () => settings,
+    setSettings: async () => true,
+    getChatManager: () =>
+      ({
+        findById: async () => null,
+        mutateChat: async () => null,
+      }) as unknown as ChatManager,
+  })
+  store.create(conversationId)
+  store.setModel(conversationId, 'model-1')
+  return new ConversationPreferencesController(conversationId, {
+    store,
+    getSettings: () => settings,
+    getModuleChatModes: () => [],
+  })
 }
 
 function createDeps(agentService: ReturnType<typeof createMockAgentService>) {
@@ -246,7 +246,6 @@ function createDeps(agentService: ReturnType<typeof createMockAgentService>) {
     createOrUpdateConversation,
     createOrUpdateConversationImmediately,
     updateConversationTitle,
-    chatModeForSave: (mode) => mode,
     getRequestContextBuilder,
     runConversation,
     abortConversationRun,
@@ -448,13 +447,6 @@ describe('ChatSessionController', () => {
     } = createController('c1', [user1, assistant1, user2, assistant2])
 
     const result = controller.branchFromAssistantGroup(['assistant-1'], {
-      nextOverrides: null,
-      nextChatMode: 'agent',
-      nextPersistedChatMode: 'agent',
-      nextYoloEnabled: false,
-      conversationAssistantId: 'assistant-1',
-      resolvedConversationModelId: 'model-1',
-      resolvedReasoningLevel: 'off',
       branchTitle: 'Source (copy)',
     })
 
@@ -493,13 +485,6 @@ describe('ChatSessionController', () => {
   it('branchFromAssistantGroup returns null when the target ids are not found', () => {
     const { controller } = createController('c1', [userMessage('user-1')])
     const result = controller.branchFromAssistantGroup(['missing'], {
-      nextOverrides: null,
-      nextChatMode: 'agent',
-      nextPersistedChatMode: 'agent',
-      nextYoloEnabled: false,
-      conversationAssistantId: 'assistant-1',
-      resolvedConversationModelId: 'model-1',
-      resolvedReasoningLevel: 'off',
       branchTitle: 'Source (copy)',
     })
     expect(result).toBeNull()

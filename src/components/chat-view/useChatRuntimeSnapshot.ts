@@ -1,10 +1,7 @@
 import { MutableRefObject, useCallback, useEffect } from 'react'
 
-import type { ChatMode } from '../../core/agent/chat-mode'
 import type { ChatRuntimeId, CliSessionRef } from '../../core/cli-runtime'
 import type { ChatUserMessage } from '../../types/chat'
-import type { ConversationOverrideSettings } from '../../types/conversation-settings.types'
-import type { ReasoningLevel } from '../../types/reasoning'
 
 import type { ChatRuntimeSnapshot } from './Chat'
 
@@ -20,13 +17,6 @@ export type UseChatRuntimeSnapshotParams = {
   inputMessage: ChatUserMessage
   getLatestInputMessage: () => ChatUserMessage
   inputDraftRevisionRef: MutableRefObject<number>
-  conversationModelId: string
-  conversationAssistantId: string
-  chatMode: ChatMode
-  persistedChatMode: ChatMode
-  yoloEnabled: boolean
-  reasoningLevel: ReasoningLevel
-  conversationOverrides: ConversationOverrideSettings | null
 }
 
 /**
@@ -47,13 +37,6 @@ export function useChatRuntimeSnapshot({
   inputMessage,
   getLatestInputMessage,
   inputDraftRevisionRef,
-  conversationModelId,
-  conversationAssistantId,
-  chatMode,
-  persistedChatMode,
-  yoloEnabled,
-  reasoningLevel,
-  conversationOverrides,
 }: UseChatRuntimeSnapshotParams) {
   const buildRuntimeSnapshot = useCallback(
     (): ChatRuntimeSnapshot => ({
@@ -63,23 +46,11 @@ export function useChatRuntimeSnapshot({
       currentConversationId,
       inputMessage: getLatestInputMessage(),
       inputDraftRevision: inputDraftRevisionRef.current,
-      conversationModelId,
-      conversationAssistantId,
-      chatMode,
-      persistedChatMode,
-      yoloEnabled,
-      reasoningLevel,
-      conversationOverrides,
     }),
     [
       activeRuntimeId,
-      chatMode,
-      persistedChatMode,
       cliConversationId,
       cliSessionRef,
-      conversationAssistantId,
-      conversationModelId,
-      conversationOverrides,
       currentConversationId,
       getLatestInputMessage,
       inputDraftRevisionRef,
@@ -87,8 +58,6 @@ export function useChatRuntimeSnapshot({
       // 最新草稿),但需要作为依赖项驱动本回调在草稿变化时换新引用,与迁移前
       // onRuntimeSnapshotChange effect 的依赖数组语义保持一致。
       inputMessage,
-      reasoningLevel,
-      yoloEnabled,
     ],
   )
 

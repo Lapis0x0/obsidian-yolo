@@ -1,8 +1,6 @@
 import { parseYoloSettings } from '../../settings/schema/settings'
 
 import {
-  patchConversationCliModeOverrides,
-  rememberCliModePreference,
   resolveCliModePreference,
   resolveCliRuntimePreference,
   setCliRuntimeDefault,
@@ -60,18 +58,22 @@ describe('CLI runtime preferences', () => {
   })
 
   it('keeps CLI mode preferences isolated by runtime and conversation', () => {
-    const settings = rememberCliModePreference(
-      rememberCliModePreference(parseYoloSettings({}), 'claude-code', {
-        mode: 'agent',
-        yoloEnabled: false,
-      }),
-      'codex',
-      { mode: 'agent', yoloEnabled: true },
-    )
-    const overrides = patchConversationCliModeOverrides(null, 'claude-code', {
-      mode: 'plan',
-      yoloEnabled: false,
-    })
+    const base = parseYoloSettings({})
+    const settings = {
+      ...base,
+      chatOptions: {
+        ...base.chatOptions,
+        cliChatModeByRuntime: {
+          'claude-code': 'agent' as const,
+          codex: 'agent' as const,
+        },
+        cliAgentYoloEnabledByRuntime: { 'claude-code': false, codex: true },
+      },
+    }
+    const overrides = {
+      cliModeByRuntime: { 'claude-code': 'plan' as const },
+      cliYoloByRuntime: { 'claude-code': false },
+    }
 
     expect(
       resolveCliModePreference(settings, 'claude-code', overrides),

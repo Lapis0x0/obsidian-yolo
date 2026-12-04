@@ -7,22 +7,12 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 
 import { useLanguage } from '../../contexts/language-context'
 import { usePlugin } from '../../contexts/plugin-context'
 import { useSettings } from '../../contexts/settings-context'
-import type { ChatMode } from '../../core/agent/chat-mode'
-import {
-  normalizePersistedChatMode,
-  normalizeYoloEnabled,
-  readYoloPreference,
-  yoloPreferencePatch,
-} from '../../core/agent/chat-mode'
-import { isModuleChatMode } from '../../core/agent/chat-mode'
-import { DEFAULT_ASSISTANT_ID } from '../../core/agent/default-assistant'
 import type { AgentConversationRunSummary } from '../../core/agent/service'
 import {
   type ChatRuntimeId,
@@ -33,10 +23,10 @@ import {
   type CliSessionRef,
 } from '../../core/cli-runtime'
 import {
+  type ConversationContentFields,
   getConversationDisplayTitle,
   type useChatHistory,
 } from '../../hooks/useChatHistory'
-import type { Assistant } from '../../types/assistant.types'
 import type {
   ChatAssistantMessage,
   ChatConversationCompactionState,
@@ -44,7 +34,6 @@ import type {
   ChatToolMessage,
   ChatUserMessage,
 } from '../../types/chat'
-import type { ConversationOverrideSettings } from '../../types/conversation-settings.types'
 import type { MentionableBlockData } from '../../types/mentionable'
 import type { ReasoningLevel } from '../../types/reasoning'
 import { normalizeHydratedConversationMessages } from '../../utils/chat/conversationHydration'
@@ -53,10 +42,6 @@ import {
   createSelectionBlockMentionable,
 } from '../../utils/chat/selection-mentionables'
 
-import {
-  chatModeForSave,
-  resolveEffectiveChatMode,
-} from './chat-input/ChatModeSelect'
 import { editorStateToPlainText } from './chat-input/utils/editor-state-to-plain-text'
 import type { ChatSessionController } from './ChatSessionController'
 import {
@@ -108,8 +93,6 @@ export type UseYoloChatSessionParams = {
         currentConversationId?: string
         currentConversationPersisted?: boolean
         currentConversationTitle?: string
-        currentModelId?: string
-        currentOverrides?: ConversationOverrideSettings
       }) => void)
     | undefined
 
@@ -148,55 +131,6 @@ export type UseYoloChatSessionParams = {
   messageModelMap: Map<string, string>
   setMessageModelMap: Dispatch<SetStateAction<Map<string, string>>>
   setMessageReasoningMap: Dispatch<SetStateAction<Map<string, ReasoningLevel>>>
-  conversationOverrides: ConversationOverrideSettings | null
-  setConversationOverrides: Dispatch<
-    SetStateAction<ConversationOverrideSettings | null>
-  >
-  conversationOverridesRef: MutableRefObject<
-    Map<string, ConversationOverrideSettings | null>
-  >
-  conversationModelId: string
-  conversationModelIdRef: MutableRefObject<Map<string, string>>
-  conversationAssistantId: string
-  conversationAssistantIdRef: MutableRefObject<Map<string, string>>
-  reasoningLevel: ReasoningLevel
-  conversationReasoningLevelRef: MutableRefObject<Map<string, ReasoningLevel>>
-  /**
-   * Setter for the effective (runtime) chat mode — see
-   * `resolveEffectiveChatMode`. This hook only ever derives and writes this
-   * value (from `persistedChatMode` + the live module registry) via the
-   * module-availability recompute effect below; every other write to the
-   * preference septet goes through `switchConversation`.
-   */
-  setChatMode: Dispatch<SetStateAction<ChatMode>>
-  /**
-   * The chat mode as it should be written to conversation storage — never
-   * downgraded by module (un)availability. Updated only alongside the
-   * effective `chatMode` at session load, new-conversation default, branch
-   * copy, and user-driven mode switches (`useChatRuntimePreferences`). All
-   * write-back call sites must read this via `chatModeForSave`.
-   */
-  persistedChatMode: ChatMode
-  yoloEnabled: boolean
-  /**
-   * 会话切换（加载已有会话 / 新建会话 / 分支复制）时一次性提交偏好七件套
-   * 中被恢复的字段，并同步写入 ConversationPreferencesController 内部的
-   * 每会话 Ref 缓存——取代逐字段调用 `setX` + 手动 `xRef.current.set` 的
-   * 散落写法。见 `ConversationPreferencesController.switchConversation`。
-   */
-  switchConversation: (
-    conversationId: string,
-    values: Partial<{
-      conversationModelId: string
-      conversationAssistantId: string
-      reasoningLevel: ReasoningLevel
-      chatMode: ChatMode
-      persistedChatMode: ChatMode
-      yoloEnabled: boolean
-      conversationOverrides: ConversationOverrideSettings | null
-    }>,
-  ) => void
-  selectedAssistant: Assistant | null
   setCompactionState: Dispatch<SetStateAction<ChatConversationCompactionState>>
   setPendingCompactionAnchorMessageId: Dispatch<SetStateAction<string | null>>
   setEditingAssistantMessageId: Dispatch<SetStateAction<string | null>>
@@ -215,7 +149,6 @@ export type UseYoloChatSessionParams = {
 
   // Preference helpers owned by Chat.tsx (unmoved)
   normalizeReasoningLevel: (value?: string) => ReasoningLevel | null
-  getReasoningLevelForModelId: (modelId?: string | null) => ReasoningLevel
   persistChatRuntimePreference: (runtimeId: ChatRuntimeId) => void
 
   // CLI runtime orchestration (single instance owned by Chat.tsx, called
@@ -278,20 +211,6 @@ export function useYoloChatSession({
   messageModelMap,
   setMessageModelMap,
   setMessageReasoningMap,
-  conversationOverrides,
-  setConversationOverrides,
-  conversationOverridesRef,
-  conversationModelId,
-  conversationModelIdRef,
-  conversationAssistantId,
-  conversationAssistantIdRef,
-  reasoningLevel,
-  conversationReasoningLevelRef,
-  setChatMode,
-  persistedChatMode,
-  yoloEnabled,
-  switchConversation,
-  selectedAssistant,
   setCompactionState,
   setPendingCompactionAnchorMessageId,
   setEditingAssistantMessageId,
@@ -306,7 +225,6 @@ export function useYoloChatSession({
   setFocusedMessageId,
   releaseHighlightIds,
   normalizeReasoningLevel,
-  getReasoningLevelForModelId,
   persistChatRuntimePreference,
   cliRuntimeScope,
   cliRuntimeAvailable,
@@ -329,28 +247,9 @@ export function useYoloChatSession({
 }: UseYoloChatSessionParams) {
   const plugin = usePlugin()
   const agentService = plugin.getAgentService()
+  const preferencesStore = plugin.getConversationPreferencesStore()
   const { settings } = useSettings()
   const { t } = useLanguage()
-
-  const moduleChatModeRegistry = plugin.getModuleChatModeRegistry()
-  const moduleChatModeSnapshot = useSyncExternalStore(
-    moduleChatModeRegistry.subscribe,
-    moduleChatModeRegistry.getSnapshot,
-  )
-
-  // Keeps the effective (runtime) chat mode in sync with the persisted value
-  // and live module availability — e.g. a module getting disabled/enabled
-  // while its chat mode is the active one downgrades/restores `chatMode`
-  // without ever touching `persistedChatMode` or conversation storage.
-  useEffect(() => {
-    setChatMode((current) => {
-      const next = resolveEffectiveChatMode(
-        persistedChatMode,
-        moduleChatModeSnapshot,
-      )
-      return current === next ? current : next
-    })
-  }, [persistedChatMode, moduleChatModeSnapshot, setChatMode])
 
   const [runSummariesByConversationId, setRunSummariesByConversationId] =
     useState<Map<string, AgentConversationRunSummary>>(new Map())
@@ -451,6 +350,33 @@ export function useYoloChatSession({
     [normalizeAssistantGroupBoundaryMessageIds],
   )
 
+  /** What a save writes besides the messages, from the shown conversation. */
+  const contentFieldsFor = useCallback(
+    (
+      messages: ChatMessage[],
+      assistantGroupBoundaryIdsOverride?: readonly string[],
+    ): ConversationContentFields => ({
+      messageModelMap: serializeMessageModelMap(messages),
+      activeBranchByUserMessageId: serializeActiveBranchByUserMessageId(
+        messages,
+        activeBranchByUserMessageIdRef.current,
+      ),
+      compaction: effectiveCompactionState,
+      assistantGroupBoundaryMessageIds:
+        normalizeAssistantGroupBoundaryMessageIds(
+          messages,
+          assistantGroupBoundaryIdsOverride ?? assistantGroupBoundaryMessageIds,
+        ),
+    }),
+    [
+      activeBranchByUserMessageIdRef,
+      assistantGroupBoundaryMessageIds,
+      effectiveCompactionState,
+      normalizeAssistantGroupBoundaryMessageIds,
+      serializeMessageModelMap,
+    ],
+  )
+
   const persistConversation = useCallback(
     async (
       messages: ChatMessage[],
@@ -458,50 +384,17 @@ export function useYoloChatSession({
     ) => {
       if (messages.length === 0) return
       try {
-        const effectiveOverrides = {
-          ...(conversationOverrides ?? {}),
-          chatMode: chatModeForSave(persistedChatMode),
-          ...yoloPreferencePatch(persistedChatMode, yoloEnabled),
-        }
         await createOrUpdateConversation(
           currentConversationId,
           messages,
-          effectiveOverrides,
-          conversationModelId,
-          serializeMessageModelMap(messages),
-          serializeActiveBranchByUserMessageId(
-            messages,
-            activeBranchByUserMessageIdRef.current,
-          ),
-          conversationReasoningLevelRef.current.get(currentConversationId) ??
-            reasoningLevel,
-          effectiveCompactionState,
-          normalizeAssistantGroupBoundaryMessageIds(
-            messages,
-            assistantGroupBoundaryIdsOverride ??
-              assistantGroupBoundaryMessageIds,
-          ),
+          contentFieldsFor(messages, assistantGroupBoundaryIdsOverride),
         )
       } catch (error) {
         new Notice('Failed to save chat history')
         console.error('Failed to save chat history', error)
       }
     },
-    [
-      persistedChatMode,
-      yoloEnabled,
-      conversationModelId,
-      conversationOverrides,
-      createOrUpdateConversation,
-      currentConversationId,
-      effectiveCompactionState,
-      reasoningLevel,
-      normalizeAssistantGroupBoundaryMessageIds,
-      assistantGroupBoundaryMessageIds,
-      serializeMessageModelMap,
-      activeBranchByUserMessageIdRef,
-      conversationReasoningLevelRef,
-    ],
+    [contentFieldsFor, createOrUpdateConversation, currentConversationId],
   )
 
   /**
@@ -534,29 +427,10 @@ export function useYoloChatSession({
     ): Promise<boolean> => {
       if (messages.length === 0) return false
       try {
-        const effectiveOverrides = {
-          ...(conversationOverrides ?? {}),
-          chatMode: chatModeForSave(persistedChatMode),
-          ...yoloPreferencePatch(persistedChatMode, yoloEnabled),
-        }
         await createOrUpdateConversationImmediately(
           currentConversationId,
           messages,
-          effectiveOverrides,
-          conversationModelId,
-          serializeMessageModelMap(messages),
-          serializeActiveBranchByUserMessageId(
-            messages,
-            activeBranchByUserMessageIdRef.current,
-          ),
-          conversationReasoningLevelRef.current.get(currentConversationId) ??
-            reasoningLevel,
-          effectiveCompactionState,
-          normalizeAssistantGroupBoundaryMessageIds(
-            messages,
-            assistantGroupBoundaryIdsOverride ??
-              assistantGroupBoundaryMessageIds,
-          ),
+          contentFieldsFor(messages, assistantGroupBoundaryIdsOverride),
         )
         return true
       } catch (error) {
@@ -566,19 +440,9 @@ export function useYoloChatSession({
       }
     },
     [
-      persistedChatMode,
-      yoloEnabled,
-      conversationModelId,
-      conversationOverrides,
+      contentFieldsFor,
       createOrUpdateConversationImmediately,
       currentConversationId,
-      effectiveCompactionState,
-      reasoningLevel,
-      normalizeAssistantGroupBoundaryMessageIds,
-      assistantGroupBoundaryMessageIds,
-      serializeMessageModelMap,
-      activeBranchByUserMessageIdRef,
-      conversationReasoningLevelRef,
     ],
   )
 
@@ -678,6 +542,9 @@ export function useYoloChatSession({
         if (!conversation) {
           throw new Error('Conversation not found')
         }
+        // Read before the view switches, so it never shows the defaults first.
+        const preferences = await preferencesStore.open(conversationId)
+        if (!isCurrent()) return
         activeRuntimeIdRef.current = 'yolo'
         setRequestedRuntimeId('yolo')
         persistChatRuntimePreference('yolo')
@@ -705,56 +572,6 @@ export function useYoloChatSession({
               reason: normalizedConversation.changed ? 'self-heal' : 'hydrate',
             },
           )
-        const loadedOverrides = conversation.overrides ?? null
-        const loadedAssistantId =
-          conversation.assistantId ??
-          conversationAssistantIdRef.current.get(conversationId) ??
-          settings.currentAssistantId ??
-          settings.assistants[0]?.id ??
-          DEFAULT_ASSISTANT_ID
-        const loadedAssistantModelId =
-          settings.assistants.find(
-            (assistant) => assistant.id === loadedAssistantId,
-          )?.modelId ?? null
-        const loadedPersistedChatMode = normalizePersistedChatMode(
-          conversation.overrides?.chatMode,
-          settings.chatOptions.chatMode ?? 'agent',
-        )
-        const loadedChatMode = resolveEffectiveChatMode(
-          loadedPersistedChatMode,
-          moduleChatModeSnapshot,
-        )
-        // Read the trust profile belonging to the mode this conversation was
-        // saved in, not whichever one happens to be current.
-        const loadedYoloEnabled = normalizeYoloEnabled(
-          conversation.overrides?.chatMode,
-          readYoloPreference(conversation.overrides, loadedPersistedChatMode),
-          readYoloPreference(settings.chatOptions, loadedPersistedChatMode) ??
-            false,
-        )
-        const modelFromRef =
-          conversation.conversationModelId ??
-          conversationModelIdRef.current.get(conversationId) ??
-          loadedAssistantModelId ??
-          settings.chatModelId
-        const storedReasoningLevel = normalizeReasoningLevel(
-          conversation.reasoningLevel,
-        )
-        const resolvedReasoningLevel =
-          storedReasoningLevel ?? getReasoningLevelForModelId(modelFromRef)
-
-        // 偏好七件套一次性提交 + 写入每会话 Ref 缓存——取代原先逐字段
-        // setX + 手动 ref.set 的散落写法。
-        switchConversation(conversationId, {
-          conversationOverrides: loadedOverrides,
-          conversationAssistantId: loadedAssistantId,
-          persistedChatMode: loadedPersistedChatMode,
-          chatMode: loadedChatMode,
-          yoloEnabled: loadedYoloEnabled,
-          conversationModelId: modelFromRef,
-          reasoningLevel: resolvedReasoningLevel,
-        })
-
         const cliRuntimeForPrefs: CliRuntimeId =
           activeRuntimeIdRef.current === 'yolo'
             ? lastCliRuntimeIdRef.current
@@ -762,7 +579,7 @@ export function useYoloChatSession({
         const loadedCliMode = resolveCliModePreference(
           settings,
           cliRuntimeForPrefs,
-          loadedOverrides,
+          preferences,
         )
         setCliChatMode(loadedCliMode.mode)
         setCliYoloEnabled(loadedCliMode.yoloEnabled)
@@ -780,8 +597,6 @@ export function useYoloChatSession({
           currentConversationId: conversationId,
           currentConversationPersisted: true,
           currentConversationTitle: loadedConversationTitle,
-          currentModelId: modelFromRef,
-          currentOverrides: loadedOverrides ?? undefined,
         })
         setMessageModelMap(
           new Map(Object.entries(conversation.messageModelMap ?? {})),
@@ -802,7 +617,7 @@ export function useYoloChatSession({
         })
         setMessageReasoningMap(nextMessageReasoningMap)
         const preservedInput = getLatestInputMessage()
-        const newInputMessage = buildNewInputMessage(resolvedReasoningLevel)
+        const newInputMessage = buildNewInputMessage(preferences.reasoningLevel)
         newInputMessage.content = preservedInput.content
         newInputMessage.mentionables = [...preservedInput.mentionables]
         newInputMessage.selectedSkills = [
@@ -818,16 +633,17 @@ export function useYoloChatSession({
           await createOrUpdateConversationImmediately(
             conversationId,
             normalizedConversation.messages,
-            conversation.overrides,
-            conversation.conversationModelId,
-            conversation.messageModelMap,
-            conversation.activeBranchByUserMessageId,
-            conversation.reasoningLevel,
-            conversation.compaction,
-            normalizeAssistantGroupBoundaryMessageIds(
-              normalizedConversation.messages,
-              conversation.assistantGroupBoundaryMessageIds ?? [],
-            ),
+            {
+              messageModelMap: conversation.messageModelMap,
+              activeBranchByUserMessageId:
+                conversation.activeBranchByUserMessageId,
+              compaction: conversation.compaction,
+              assistantGroupBoundaryMessageIds:
+                normalizeAssistantGroupBoundaryMessageIds(
+                  normalizedConversation.messages,
+                  conversation.assistantGroupBoundaryMessageIds ?? [],
+                ),
+            },
             { touchUpdatedAt: false },
           )
         }
@@ -843,8 +659,8 @@ export function useYoloChatSession({
       chatList,
       createOrUpdateConversationImmediately,
       plugin,
+      preferencesStore,
       settings,
-      getReasoningLevelForModelId,
       normalizeAssistantGroupBoundaryMessageIds,
       normalizeReasoningLevel,
       onConversationContextChange,
@@ -860,14 +676,10 @@ export function useYoloChatSession({
       setAssistantGroupBoundaryMessageIds,
       setCompactionState,
       setPendingCompactionAnchorMessageId,
-      conversationAssistantIdRef,
-      switchConversation,
-      moduleChatModeSnapshot,
       lastCliRuntimeIdRef,
       setCliChatMode,
       setCliYoloEnabled,
       prePlanCliModeByConversationRef,
-      conversationModelIdRef,
       setMessageModelMap,
       activeBranchByUserMessageIdRef,
       setActiveBranchByUserMessageId,
@@ -883,7 +695,6 @@ export function useYoloChatSession({
     async (
       conversationId: string,
       ref: CliSessionRef,
-      overrides: ConversationOverrideSettings | null | undefined,
       isLatestNavigation: () => boolean,
     ) => {
       if (!cliRuntimeScope || !cliRuntimeAvailable) {
@@ -908,7 +719,7 @@ export function useYoloChatSession({
           const modePreference = resolveCliModePreference(
             settings,
             ref.runtimeId,
-            overrides,
+            await preferencesStore.open(conversationId),
           )
           await prepareCliConversation({
             controller: result.controller,
@@ -948,12 +759,6 @@ export function useYoloChatSession({
                 ? ref.profileId
                 : undefined,
           )
-          const restoredOverrides = overrides ?? null
-          setConversationOverrides(restoredOverrides)
-          conversationOverridesRef.current.set(
-            conversationId,
-            restoredOverrides,
-          )
           setCliChatMode(modePreference.mode)
           setCliYoloEnabled(modePreference.yoloEnabled)
           prunePrePlanCliMode(
@@ -966,7 +771,6 @@ export function useYoloChatSession({
             void createOrTouchCliConversation(
               conversationId,
               fallbackUpdate.cliSession,
-              restoredOverrides,
             ).catch((error: unknown) => {
               console.error(
                 '[YOLO] Failed to persist Hermes fallback session',
@@ -1020,8 +824,7 @@ export function useYoloChatSession({
       setCliConversationController,
       setCliConversationId,
       setHermesProfileId,
-      setConversationOverrides,
-      conversationOverridesRef,
+      preferencesStore,
       setCliChatMode,
       setCliYoloEnabled,
       prePlanCliModeByConversationRef,
@@ -1045,7 +848,6 @@ export function useYoloChatSession({
         await loadCliConversation(
           conversationId,
           conversation.cliSession,
-          conversation.overrides,
           isLatestNavigation,
         )
         return
@@ -1107,31 +909,10 @@ export function useYoloChatSession({
         return
       }
       const newId = uuidv4()
+      // A new conversation starts on the global defaults, which follow the
+      // user's latest choices.
+      const preferences = preferencesStore.create(newId)
       setCurrentConversationId(newId)
-      const defaultPersistedChatMode = persistedChatMode
-      const defaultChatMode = resolveEffectiveChatMode(
-        defaultPersistedChatMode,
-        moduleChatModeSnapshot,
-      )
-      const defaultConversationModelId = isModuleChatMode(defaultChatMode)
-        ? settings.chatModelId
-        : (selectedAssistant?.modelId ?? settings.chatModelId)
-      const defaultReasoningLevel = getReasoningLevelForModelId(
-        defaultConversationModelId,
-      )
-
-      // 偏好七件套一次性提交 + 写入每会话 Ref 缓存——取代原先逐字段
-      // setX + 手动 ref.set 的散落写法。新会话延续当前会话的 assistant/
-      // yolo 值,重置 overrides,mode/model/reasoningLevel 取默认值。
-      switchConversation(newId, {
-        conversationAssistantId,
-        conversationOverrides: null,
-        persistedChatMode: defaultPersistedChatMode,
-        chatMode: defaultChatMode,
-        yoloEnabled,
-        conversationModelId: defaultConversationModelId,
-        reasoningLevel: defaultReasoningLevel,
-      })
       setMessageModelMap(new Map())
       setAssistantGroupBoundaryMessageIds([])
       activeBranchByUserMessageIdRef.current = new Map()
@@ -1141,7 +922,7 @@ export function useYoloChatSession({
       setCompactionState([])
       setPendingCompactionAnchorMessageId(null)
       setEditingAssistantMessageId(null)
-      const newInputMessage = buildNewInputMessage(defaultReasoningLevel)
+      const newInputMessage = buildNewInputMessage(preferences.reasoningLevel)
       const latestInputMessage = getLatestInputMessage()
       newInputMessage.content = latestInputMessage.content
       newInputMessage.mentionables = [...latestInputMessage.mentionables]
@@ -1169,14 +950,7 @@ export function useYoloChatSession({
       hermesProfileId,
       setInputMessage,
       setCurrentConversationId,
-      conversationAssistantId,
-      switchConversation,
-      persistedChatMode,
-      moduleChatModeSnapshot,
-      yoloEnabled,
-      selectedAssistant,
-      settings,
-      getReasoningLevelForModelId,
+      preferencesStore,
       setMessageModelMap,
       setAssistantGroupBoundaryMessageIds,
       activeBranchByUserMessageIdRef,
@@ -1282,39 +1056,7 @@ export function useYoloChatSession({
       )
       const branchTitle = `${sourceTitle} (copy)`
 
-      const nextOverrides =
-        conversationOverridesRef.current.get(currentConversationId) ??
-        conversationOverrides ??
-        null
-      const nextPersistedChatMode = normalizePersistedChatMode(
-        nextOverrides?.chatMode,
-        persistedChatMode,
-      )
-      const nextChatMode = resolveEffectiveChatMode(
-        nextPersistedChatMode,
-        moduleChatModeSnapshot,
-      )
-      const nextYoloEnabled = normalizeYoloEnabled(
-        nextOverrides?.chatMode,
-        readYoloPreference(nextOverrides, nextPersistedChatMode),
-        yoloEnabled,
-      )
-      const resolvedConversationModelId =
-        conversationModelIdRef.current.get(currentConversationId) ??
-        conversationModelId ??
-        settings.chatModelId
-      const resolvedReasoningLevel =
-        conversationReasoningLevelRef.current.get(currentConversationId) ??
-        reasoningLevel
-
       const result = sessionController.branchFromAssistantGroup(messageIds, {
-        nextOverrides,
-        nextChatMode,
-        nextPersistedChatMode,
-        nextYoloEnabled,
-        conversationAssistantId,
-        resolvedConversationModelId,
-        resolvedReasoningLevel,
         branchTitle,
       })
 
@@ -1344,17 +1086,6 @@ export function useYoloChatSession({
       chatList,
       currentConversationId,
       t,
-      conversationOverridesRef,
-      conversationOverrides,
-      persistedChatMode,
-      moduleChatModeSnapshot,
-      yoloEnabled,
-      conversationModelIdRef,
-      conversationModelId,
-      settings,
-      conversationReasoningLevelRef,
-      reasoningLevel,
-      conversationAssistantId,
       setEditingAssistantMessageId,
       buildNewInputMessage,
       replaceInputMessage,

@@ -17,7 +17,6 @@ import {
   type YoloSettings,
   splitContextRange,
 } from '../../../settings/schema/setting.types'
-import type { ConversationOverrideSettings } from '../../../types/conversation-settings.types'
 import type { LLMRequestBase, RequestMessage } from '../../../types/llm/request'
 import { escapeMarkdownSpecialChars } from '../../../utils/markdown-escape'
 import type {
@@ -53,8 +52,7 @@ type TabCompletionDeps = {
   setSettings: (newSettings: YoloSettings) => Promise<boolean>
   getEditorView: (editor: Editor) => EditorView | null
   getActiveMarkdownView: () => MarkdownView | null
-  getActiveConversationOverrides: () => ConversationOverrideSettings | undefined
-  resolveContinuationParams: (overrides?: ConversationOverrideSettings) => {
+  resolveContinuationParams: () => {
     temperature?: number
     topP?: number
     stream: boolean
@@ -576,8 +574,7 @@ export class TabCompletionController {
       }
       if (!modelId) return
 
-      const sidebarOverrides = this.deps.getActiveConversationOverrides()
-      const { topP } = this.deps.resolveContinuationParams(sidebarOverrides)
+      const { topP } = this.deps.resolveContinuationParams()
 
       const { providerClient, model } = getChatModelClient({
         settings,

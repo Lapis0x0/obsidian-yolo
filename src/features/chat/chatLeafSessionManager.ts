@@ -1,7 +1,6 @@
 import { App, TFile, TFolder, WorkspaceLeaf, WorkspaceWindow } from 'obsidian'
 
 import { CHAT_VIEW_TYPE } from '../../constants'
-import type { ConversationOverrideSettings } from '../../types/conversation-settings.types'
 import type {
   MentionableBlockData,
   MentionableImage,
@@ -36,8 +35,6 @@ type ChatLeafSummary = {
   currentConversationId?: string
   currentConversationPersisted?: boolean
   currentConversationTitle?: string
-  currentModelId?: string
-  currentOverrides?: ConversationOverrideSettings
 }
 
 type ChatLeafRecord = {

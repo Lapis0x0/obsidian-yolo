@@ -4,7 +4,6 @@ import { App, Editor, Notice, TFile, TFolder } from 'obsidian'
 import { executeSingleTurn } from '../../../core/ai/single-turn'
 import type { getChatModelClient } from '../../../core/llm/manager'
 import type { YoloSettings } from '../../../settings/schema/setting.types'
-import type { ConversationOverrideSettings } from '../../../types/conversation-settings.types'
 import type { LLMRequestBase, RequestMessage } from '../../../types/llm/request'
 import type {
   MentionableFile,
@@ -42,8 +41,7 @@ type ContinuationControllerDeps = {
   getSettings: () => YoloSettings
   setSettings: (newSettings: YoloSettings) => Promise<boolean>
   t: (key: string, fallback?: string) => string
-  getActiveConversationOverrides: () => ConversationOverrideSettings | undefined
-  resolveContinuationParams: (overrides?: ConversationOverrideSettings) => {
+  resolveContinuationParams: () => {
     temperature?: number
     topP?: number
     stream: boolean
@@ -225,12 +223,11 @@ export class ContinuationController {
             ? ''
             : baseContext
 
-      const sidebarOverrides = this.deps.getActiveConversationOverrides()
       const {
         temperature,
         topP,
         stream: streamPreference,
-      } = this.deps.resolveContinuationParams(sidebarOverrides)
+      } = this.deps.resolveContinuationParams()
 
       const { providerClient, model } = modelOverride
 
@@ -320,7 +317,6 @@ export class ContinuationController {
       }
 
       console.debug('Continuation request params', {
-        overrides: sidebarOverrides,
         request: baseRequest,
         streamPreference,
       })
