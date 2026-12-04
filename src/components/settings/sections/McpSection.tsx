@@ -15,7 +15,7 @@ import { useLanguage } from '../../../contexts/language-context'
 import { useSettings } from '../../../contexts/settings-context'
 import { pruneOrphanedAssistantToolPreferences } from '../../../core/agent/tool-preferences'
 import { getLocalFileToolServerName } from '../../../core/mcp/localFileTools'
-import { McpManager } from '../../../core/mcp/mcpManager'
+import { McpManager, isMcpServerSupported } from '../../../core/mcp/mcpManager'
 import type YoloPlugin from '../../../main'
 import {
   McpServerState,
@@ -86,48 +86,38 @@ export function McpSection({ app, plugin, embedded = false }: McpSectionProps) {
         <strong>Warning:</strong> {t('settings.mcp.warning')}
       </div>
 
-      {mcpManager?.remoteMcpDisabled ? (
-        <div className="yolo-settings-sub-header-container">
-          <div className="yolo-settings-sub-header">
-            {t('settings.mcp.notSupportedOnMobile')}
-          </div>
+      <div className="yolo-settings-sub-header-container">
+        <div className="yolo-settings-sub-header">
+          {t('settings.mcp.mcpServers')}
         </div>
-      ) : (
-        <>
-          <div className="yolo-settings-sub-header-container">
-            <div className="yolo-settings-sub-header">
-              {t('settings.mcp.mcpServers')}
-            </div>
-            <ObsidianButton
-              text={t('settings.mcp.addServer')}
-              onClick={() => new AddMcpServerModal(app, plugin).open()}
-            />
-          </div>
+        <ObsidianButton
+          text={t('settings.mcp.addServer')}
+          onClick={() => new AddMcpServerModal(app, plugin).open()}
+        />
+      </div>
 
-          <div className="yolo-mcp-servers-container">
-            <div className="yolo-mcp-servers-header">
-              <div>{t('settings.mcp.server')}</div>
-              <div>{t('settings.mcp.status')}</div>
-              <div>{t('settings.mcp.enabled')}</div>
-              <div>{t('settings.mcp.actions')}</div>
-            </div>
-            {mcpServers.length > 0 ? (
-              mcpServers.map((server) => (
-                <McpServerComponent
-                  key={server.name}
-                  server={server}
-                  app={app}
-                  plugin={plugin}
-                />
-              ))
-            ) : (
-              <div className="yolo-mcp-servers-empty">
-                {t('settings.mcp.noServersFound')}
-              </div>
-            )}
+      <div className="yolo-mcp-servers-container">
+        <div className="yolo-mcp-servers-header">
+          <div>{t('settings.mcp.server')}</div>
+          <div>{t('settings.mcp.status')}</div>
+          <div>{t('settings.mcp.enabled')}</div>
+          <div>{t('settings.mcp.actions')}</div>
+        </div>
+        {mcpServers.length > 0 ? (
+          mcpServers.map((server) => (
+            <McpServerComponent
+              key={server.name}
+              server={server}
+              app={app}
+              plugin={plugin}
+            />
+          ))
+        ) : (
+          <div className="yolo-mcp-servers-empty">
+            {t('settings.mcp.noServersFound')}
           </div>
-        </>
-      )}
+        )}
+      </div>
     </div>
   )
 }
@@ -215,7 +205,10 @@ function McpServerComponent({
       <div className="yolo-mcp-server-row">
         <div className="yolo-mcp-server-name">{server.name}</div>
         <div className="yolo-mcp-server-status">
-          <McpServerStatusBadge status={server.status} />
+          <McpServerStatusBadge
+            status={server.status}
+            desktopOnly={!isMcpServerSupported(server.config)}
+          />
         </div>
         <div className="yolo-mcp-server-toggle">
           <ObsidianToggle
@@ -292,7 +285,14 @@ function ExpandedServerInfo({ server }: { server: McpServerState }) {
   )
 }
 
-function McpServerStatusBadge({ status }: { status: McpServerStatus }) {
+function McpServerStatusBadge({
+  status,
+  desktopOnly,
+}: {
+  status: McpServerStatus
+  /** This device cannot reach the server; only the desktop app can. */
+  desktopOnly: boolean
+}) {
   const { t } = useLanguage()
   const statusConfig = {
     [McpServerStatus.Connected]: {
@@ -317,7 +317,13 @@ function McpServerStatusBadge({ status }: { status: McpServerStatus }) {
     },
   }
 
-  const { icon, label, statusClass } = statusConfig[status]
+  const { icon, label, statusClass } = desktopOnly
+    ? {
+        icon: <CircleMinus size={16} />,
+        label: t('settings.mcp.desktopOnly'),
+        statusClass: 'yolo-mcp-server-status-badge--disconnected',
+      }
+    : statusConfig[status]
 
   return (
     <div className={`yolo-mcp-server-status-badge ${statusClass}`}>

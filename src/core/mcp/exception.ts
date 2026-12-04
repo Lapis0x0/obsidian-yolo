@@ -1,6 +1,6 @@
 export class McpNotAvailableException extends Error {
   constructor() {
-    super('MCP is not available on mobile')
+    super('MCP OAuth sign-in is only available on desktop Obsidian')
     this.name = 'McpNotAvailableException'
   }
 }

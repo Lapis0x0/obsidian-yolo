@@ -3,11 +3,10 @@ jest.mock('obsidian')
 import { App, Platform, TFile } from 'obsidian'
 
 import type { ApplyViewState } from '../../types/apply-view.types'
-import { McpServerStatus } from '../../types/mcp.types'
+import { type McpServerConfig, McpServerStatus } from '../../types/mcp.types'
 import { ToolCallResponseStatus } from '../../types/tool-call.types'
 
-import { McpNotAvailableException } from './exception'
-import { McpManager } from './mcpManager'
+import { McpManager, isMcpServerSupported } from './mcpManager'
 
 const OBSIDIAN_CONFIG_DIR = ['.', 'obsidian'].join('')
 
@@ -219,18 +218,66 @@ describe('McpManager mobile built-in tool behavior', () => {
     })
   })
 
-  it('still rejects remote MCP tools on mobile', async () => {
+  /**
+   * Mobile has no Node.js and only Obsidian's buffered `requestUrl` gets past
+   * CORS, so Streamable HTTP without OAuth is the one kind it can reach.
+   */
+  it('reaches only Streamable HTTP servers without OAuth on mobile', () => {
+    const server = (
+      parameters: McpServerConfig['parameters'],
+      auth?: 'oauth',
+    ): McpServerConfig => ({
+      id: 'demo',
+      parameters,
+      ...(auth ? { auth } : {}),
+      enabled: true,
+      toolOptions: {},
+    })
+
+    expect(
+      isMcpServerSupported(
+        server({ transport: 'http', url: 'https://mcp.example.com' }),
+      ),
+    ).toBe(true)
+    expect(
+      isMcpServerSupported(
+        server({ transport: 'http', url: 'https://mcp.example.com' }, 'oauth'),
+      ),
+    ).toBe(false)
+    expect(
+      isMcpServerSupported(
+        server({ transport: 'sse', url: 'https://mcp.example.com/sse' }),
+      ),
+    ).toBe(false)
+    expect(
+      isMcpServerSupported(server({ transport: 'stdio', command: 'npx' })),
+    ).toBe(false)
+  })
+
+  it('leaves servers mobile cannot reach disconnected without probing them', async () => {
     const manager = createManager()
 
-    const result = await manager.callTool({
-      name: 'demo__remote_tool',
-      args: {},
-    })
+    await manager.handleSettingsUpdate({
+      mcp: {
+        servers: [
+          {
+            id: 'local',
+            parameters: { transport: 'stdio', command: 'npx' },
+            enabled: true,
+            toolOptions: {},
+          },
+        ],
+        builtinCapabilityOptions: {},
+      },
+      webSearch: { providers: [] },
+    } as never)
 
-    expect(result).toEqual({
-      status: ToolCallResponseStatus.Error,
-      error: new McpNotAvailableException().message,
-    })
+    expect(manager.getServers()).toEqual([
+      expect.objectContaining({
+        name: 'local',
+        status: McpServerStatus.Disconnected,
+      }),
+    ])
   })
 })
 

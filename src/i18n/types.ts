@@ -1132,7 +1132,7 @@ export type TranslationKeys = {
       title: string
       desc: string
       warning: string
-      notSupportedOnMobile: string
+      desktopOnly: string
       mcpServers: string
       addServer: string
       serverName: string

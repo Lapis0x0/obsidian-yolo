@@ -92,10 +92,19 @@ const readServerInfo = (client: McpClient): McpServerInfo | undefined => {
   }
 }
 
+/**
+ * Whether this device can reach the server. Desktop reaches every kind.
+ * Mobile has no Node.js, which rules out local (stdio) servers and the local
+ * callback server OAuth sign-in redirects to; and its one HTTP client that
+ * gets past CORS is Obsidian's buffered `requestUrl`, which carries
+ * Streamable HTTP's request/response POSTs but no long-lived stream.
+ */
+export const isMcpServerSupported = (config: McpServerConfig): boolean =>
+  Platform.isDesktop ||
+  (config.parameters.transport === 'http' && config.auth !== 'oauth')
+
 export class McpManager {
   static readonly TOOL_NAME_DELIMITER = '__' // Delimiter for tool name construction (serverName__toolName)
-
-  public readonly remoteMcpDisabled = !Platform.isDesktop // Remote MCP should be disabled on mobile since it doesn't support node.js
 
   private readonly app: App
   private readonly oauthController: McpOAuthController
@@ -119,7 +128,7 @@ export class McpManager {
    */
   private discoveredCatalogs: Record<string, McpDiscoveredCatalog>
   private unsubscribeFromSettings: () => void
-  private defaultEnv: Record<string, string>
+  private defaultEnv: Record<string, string> = {}
   private remoteTransportFactory: ReturnType<
     RemoteTransportModule['createMcpRemoteTransportFactory']
   > | null = null
@@ -281,18 +290,17 @@ export class McpManager {
   }
 
   public async initialize() {
-    if (this.remoteMcpDisabled) {
-      return
+    // Desktop only: local servers launch with the login shell's environment.
+    // Mobile loads no transport code until a server it can reach connects.
+    if (Platform.isDesktop) {
+      const { shellEnvSync } = await import('shell-env')
+      this.defaultEnv = shellEnvSync()
+      const remoteTransport = await this.loadRemoteTransportModule()
+      this.remoteTransportFactory =
+        remoteTransport.createMcpRemoteTransportFactory({
+          env: this.defaultEnv,
+        })
     }
-
-    // Get default environment variables
-    const { shellEnvSync } = await import('shell-env')
-    this.defaultEnv = shellEnvSync()
-    const remoteTransport = await this.loadRemoteTransportModule()
-    this.remoteTransportFactory =
-      remoteTransport.createMcpRemoteTransportFactory({
-        env: this.defaultEnv,
-      })
 
     // Connect via the shared settings-update path so initial probes also
     // participate in the per-server abort/discard model. Without this, a
@@ -421,7 +429,7 @@ export class McpManager {
     serverUrl: string
     signal?: AbortSignal
   }): Promise<void> {
-    if (this.remoteMcpDisabled) {
+    if (!Platform.isDesktop) {
       throw new McpNotAvailableException()
     }
 
@@ -578,9 +586,10 @@ export class McpManager {
         // Any user-driven change (toggle / parameter edit) resets the
         // auto-reconnect throttle so a fresh window starts.
         this.reconnectAttempts.delete(serverConfig.id)
-        // Disabled servers don't probe — emit Disconnected directly so the UI
-        // doesn't briefly flash Connecting before settling.
-        if (!serverConfig.enabled) {
+        // Disabled servers, and those this device cannot reach, don't probe —
+        // emit Disconnected directly so the UI doesn't briefly flash
+        // Connecting before settling.
+        if (!serverConfig.enabled || !isMcpServerSupported(serverConfig)) {
           return {
             name: serverConfig.id,
             config: serverConfig,
@@ -702,10 +711,6 @@ export class McpManager {
     serverConfig: McpServerConfig,
     signal?: AbortSignal,
   ): Promise<McpServerState> {
-    if (this.remoteMcpDisabled) {
-      throw new McpNotAvailableException()
-    }
-
     const { id: name, parameters: serverParams, enabled } = serverConfig
 
     if (!enabled) {
@@ -764,7 +769,11 @@ export class McpManager {
       }
     }
 
-    let remoteTransportBackend: McpRemoteTransportBackend = 'chromium-fetch'
+    // Chromium fetch streams, but on mobile CORS stops it at most servers;
+    // `requestUrl` bypasses CORS and is the only way through there.
+    let remoteTransportBackend: McpRemoteTransportBackend = Platform.isDesktop
+      ? 'chromium-fetch'
+      : 'obsidian-request-url-json'
     let oauthProvider: McpOAuthClientProvider | undefined
 
     try {
@@ -789,6 +798,7 @@ export class McpManager {
 
       if (
         !signal?.aborted &&
+        remoteTransportBackend === 'chromium-fetch' &&
         remoteTransport.shouldRetryMcpHttpWithJsonBackend({
           params: serverParams,
           error,
@@ -1125,19 +1135,17 @@ export class McpManager {
     // snapshot: asking the remote server again here made every cache miss
     // (including model-modality variants that only affect builtins) pay a
     // network round trip on the LLM hot path.
-    const availableTools = this.remoteMcpDisabled
-      ? []
-      : this.servers.flatMap((server): McpTool[] => {
-          if (server.status !== McpServerStatus.Connected) {
-            return []
-          }
-          return server.tools
-            .filter((tool) => !server.config.toolOptions[tool.name]?.disabled)
-            .map((tool) => ({
-              ...tool,
-              name: getToolName(server.name, tool.name),
-            }))
-        })
+    const availableTools = this.servers.flatMap((server): McpTool[] => {
+      if (server.status !== McpServerStatus.Connected) {
+        return []
+      }
+      return server.tools
+        .filter((tool) => !server.config.toolOptions[tool.name]?.disabled)
+        .map((tool) => ({
+          ...tool,
+          name: getToolName(server.name, tool.name),
+        }))
+    })
 
     const builtinTools = getLocalFileTools({
       vaultBasePath: getVaultBasePath(this.app),
@@ -1454,10 +1462,6 @@ export class McpManager {
           args: parsedArgs ?? {},
           signal: compositeSignal,
         })
-      }
-
-      if (this.remoteMcpDisabled) {
-        throw new McpNotAvailableException()
       }
 
       const server = this.servers.find((server) => server.name === serverName)

@@ -1,6 +1,6 @@
 import type { SSEClientTransportOptions } from '@modelcontextprotocol/sdk/client/sse.js'
 import type { StreamableHTTPClientTransportOptions } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { Platform, type RequestUrlParam, requestUrl } from 'obsidian'
+import { type RequestUrlParam, requestUrl } from 'obsidian'
 
 import type { McpServerParameters } from '../../types/mcp.types'
 import { createLLMDebugFetch } from '../llm/debugCapture'
@@ -235,12 +235,6 @@ function requestUrlWithAbort(
 
 function createRequestUrlJsonFetch(): typeof fetch {
   return createLLMDebugFetch(async (input, init) => {
-    if (!Platform.isDesktop) {
-      throw new Error(
-        'MCP remote HTTP transport is only available on desktop Obsidian.',
-      )
-    }
-
     const url = requestInputToUrl(input)
     const method = getRequestMethod(input, init)
     const headers = getRequestHeaders(input, init)

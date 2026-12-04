@@ -1356,8 +1356,7 @@ export const it: DeepPartial<TranslationKeys> = {
       desc: 'Gestisci i server MCP per configurare le capacità degli strumenti personalizzati.',
       warning:
         'Avviso: i server MCP possono eseguire codice arbitrario. Aggiungi solo server di cui ti fidi.',
-      notSupportedOnMobile:
-        'Gli strumenti personalizzati (MCP) non sono supportati su mobile',
+      desktopOnly: 'Solo desktop',
       mcpServers: 'Server MCP',
       addServer: 'Aggiungi server strumenti personalizzati (MCP)',
       serverName: 'Nome server',

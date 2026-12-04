@@ -1349,7 +1349,7 @@ export const zh: TranslationKeys = {
       desc: '配置 MCP 服务器以管理自定义工具能力',
       warning:
         '使用工具时，工具响应会传递给语言模型(LLM)。如果工具结果包含大量内容，这可能会显著增加LLM使用量和相关成本。启用或使用可能返回长输出的工具时请注意。',
-      notSupportedOnMobile: '移动设备不支持自定义工具（MCP）',
+      desktopOnly: '仅桌面端',
       mcpServers: 'MCP 服务器',
       addServer: '添加MCP服务器',
       serverName: '服务器名称',

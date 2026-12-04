@@ -1444,8 +1444,7 @@ export const en: TranslationKeys = {
       desc: 'Configure MCP servers to manage custom tool capabilities',
       warning:
         'When using tools, the tool response is passed to the language model; if the tool result contains a large amount of content, this can significantly increase model usage and associated costs, so please be mindful when enabling or using tools that may return long outputs.',
-      notSupportedOnMobile:
-        'Custom tools (MCP) are not supported on mobile devices',
+      desktopOnly: 'Desktop only',
       mcpServers: 'MCP servers',
       addServer: 'Add custom tool server (MCP)',
       serverName: 'Server name',

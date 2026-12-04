@@ -36,9 +36,8 @@ describe('McpCoordinator module chat mode replay', () => {
   const originalIsDesktop = Platform.isDesktop
 
   beforeEach(() => {
-    // Keep tests on the simpler mobile (remoteMcpDisabled) McpManager path so
-    // remote-server connection wiring stays out of scope, matching
-    // mcpManager.inProcessRegistry.test.ts.
+    // Run as mobile so no desktop-only McpManager wiring (the login shell
+    // environment) is touched, matching mcpManager.inProcessRegistry.test.ts.
     Platform.isDesktop = false
   })
 

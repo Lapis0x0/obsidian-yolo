@@ -4,6 +4,12 @@
   flex-direction: column;
 }
 
+/* The built-in tools table borrows these classes but lays itself out in
+ * agent.css; only the server list takes the narrow layout below. */
+.yolo-mcp-servers-container:not(.yolo-builtin-tools-table) {
+  container: yolo-mcp-servers / inline-size;
+}
+
 .yolo-mcp-servers-header {
   display: grid;
   grid-template-columns: 1fr 128px 64px 112px; /* Match columns with .yolo-mcp-server-row to ensure proper alignment */
@@ -529,5 +535,39 @@ button.yolo-mcp-tool-description-toggle.is-expanded {
   .yolo-mcp-oauth-actions {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+/* Too narrow for four columns (phones): drop the header and give the name
+ * its own line above the status, toggle and actions. Kept last so it wins
+ * over the base rules above. */
+@container yolo-mcp-servers (max-width: 480px) {
+  .yolo-mcp-servers-header {
+    display: none;
+  }
+
+  .yolo-mcp-server-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'name name name'
+      'status toggle actions';
+    row-gap: 0;
+  }
+
+  .yolo-mcp-server-name {
+    grid-area: name;
+    font-weight: var(--font-medium);
+  }
+
+  .yolo-mcp-server-status {
+    grid-area: status;
+  }
+
+  .yolo-mcp-server-toggle {
+    grid-area: toggle;
+  }
+
+  .yolo-mcp-server-actions {
+    grid-area: actions;
   }
 }

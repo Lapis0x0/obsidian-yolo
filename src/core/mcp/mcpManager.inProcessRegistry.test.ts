@@ -14,9 +14,8 @@ describe('McpManager in-process tool server registry', () => {
   const originalIsDesktop = Platform.isDesktop
 
   beforeEach(() => {
-    // Registry behavior is platform-agnostic; keep tests on the simpler
-    // mobile (remoteMcpDisabled) path so remote-server wiring stays out of
-    // scope.
+    // Registry behavior is platform-agnostic; run as mobile so no
+    // desktop-only wiring (the login shell environment) is touched.
     Platform.isDesktop = false
   })
 
