@@ -341,4 +341,77 @@ describe('ChatManager', () => {
       )
     })
   })
+
+  describe('writers on separate instances', () => {
+    const idA = '123e4567-e89b-12d3-a456-426614174000'
+    const idB = '223e4567-e89b-12d3-a456-426614174000'
+
+    test('keeps the fields each concurrent writer sets on one conversation', async () => {
+      const conversation = makeConversation(idA, 'Chat', 1000)
+      const { app, files } = createFakeFs({
+        [`${CHATS_DIR}/v1_${idA}.json`]: JSON.stringify(conversation),
+      })
+
+      await Promise.all([
+        new ChatManager(app).updateChat(idA, { title: 'Renamed' }),
+        new ChatManager(app).updateChat(idA, { projectId: 'project-1' }),
+        new ChatManager(app).updateChat(idA, { isPinned: true }),
+      ])
+
+      const stored = JSON.parse(
+        files.get(`${CHATS_DIR}/v1_${idA}.json`) as string,
+      ) as ChatConversation
+      expect(stored).toMatchObject({
+        title: 'Renamed',
+        projectId: 'project-1',
+        isPinned: true,
+      })
+    })
+
+    test('creates a missing conversation once when two writers find it missing', async () => {
+      const { app, files } = createFakeFs({})
+      const createIfMissing = (title: string) =>
+        new ChatManager(app).mutateChat(idA, (current) =>
+          current
+            ? ChatManager.applyUpdates(current, { projectId: title })
+            : ChatManager.newChat({ id: idA, title }),
+        )
+
+      await Promise.all([createIfMissing('first'), createIfMissing('second')])
+
+      const stored = JSON.parse(
+        files.get(`${CHATS_DIR}/v1_${idA}.json`) as string,
+      ) as ChatConversation
+      // The second writer saw the file the first one created.
+      expect(stored).toMatchObject({ title: 'first', projectId: 'second' })
+    })
+
+    test('keeps every conversation in the index when two are written at once', async () => {
+      const { app, files } = createFakeFs({
+        [`${CHATS_DIR}/v1_${idA}.json`]: JSON.stringify(
+          makeConversation(idA, 'A', 1000),
+        ),
+        [`${CHATS_DIR}/v1_${idB}.json`]: JSON.stringify(
+          makeConversation(idB, 'B', 1000),
+        ),
+      })
+
+      await Promise.all([
+        new ChatManager(app).updateChat(idA, { title: 'A2' }),
+        new ChatManager(app).updateChat(idB, { title: 'B2' }),
+      ])
+
+      const index = JSON.parse(
+        files.get(`${CHATS_DIR}/chat_index.json`) as string,
+      ) as { id: string; title: string }[]
+      expect(
+        index
+          .map(({ id, title }) => ({ id, title }))
+          .sort((a, b) => a.id.localeCompare(b.id)),
+      ).toEqual([
+        { id: idA, title: 'A2' },
+        { id: idB, title: 'B2' },
+      ])
+    })
+  })
 })

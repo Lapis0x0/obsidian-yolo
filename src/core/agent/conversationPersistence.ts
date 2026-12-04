@@ -99,36 +99,33 @@ export const createAgentConversationPersistence = (
       const settings = getSettings()
       const chatManager = new ChatManager(app, settings)
       const serializedMessages = messages.map(serializeChatMessage)
-      const existingConversation = await chatManager.findById(conversationId)
-      const compactedMessages = await compactConversationMessagesForStorage({
-        app,
-        conversationId,
-        messages: serializedMessages,
-        previousMessages: existingConversation?.messages,
-        settings,
-      })
-
-      if (existingConversation) {
-        await chatManager.updateChat(
+      await chatManager.mutateChat(conversationId, async (current) => {
+        const compactedMessages = await compactConversationMessagesForStorage({
+          app,
           conversationId,
-          {
-            messages: compactedMessages,
-            compaction:
-              compaction ??
-              normalizeChatConversationCompactionState(
-                existingConversation.compaction,
-              ),
-          },
-          touchUpdatedAt === undefined ? undefined : { touchUpdatedAt },
-        )
-      } else {
-        await chatManager.createChat({
+          messages: serializedMessages,
+          previousMessages: current?.messages,
+          settings,
+        })
+        if (current) {
+          return ChatManager.applyUpdates(
+            current,
+            {
+              messages: compactedMessages,
+              compaction:
+                compaction ??
+                normalizeChatConversationCompactionState(current.compaction),
+            },
+            touchUpdatedAt === undefined ? undefined : { touchUpdatedAt },
+          )
+        }
+        return ChatManager.newChat({
           id: conversationId,
           title: DEFAULT_UNTITLED_CONVERSATION_TITLE,
           messages: compactedMessages,
           compaction: compaction ?? [],
         })
-      }
+      })
 
       window.dispatchEvent(new CustomEvent(CHAT_HISTORY_UPDATED_EVENT))
     },

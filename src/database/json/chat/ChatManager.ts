@@ -19,6 +19,49 @@ import {
   getLegacyChatSortKey,
 } from './types'
 
+/**
+ * Serializes every read-modify-write of one conversation file, and of the
+ * index, across all `ChatManager` instances in this realm. Writers are many
+ * (the agent service, chat views, the provider-session pointer, external
+ * agent tasks) and each builds its own instance, so a queue owned by an
+ * instance cannot order them: two writers would each read the old file and
+ * the later write would drop the earlier one's fields.
+ */
+const exclusiveChains = new Map<string, Promise<void>>()
+
+function runExclusive<R>(key: string, operation: () => Promise<R>): Promise<R> {
+  const previous = exclusiveChains.get(key) ?? Promise.resolve()
+  const run = previous.then(operation)
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  )
+  exclusiveChains.set(key, tail)
+  void tail.then(() => {
+    if (exclusiveChains.get(key) === tail) exclusiveChains.delete(key)
+  })
+  return run
+}
+
+const conversationLockKey = (id: string) => `conversation:${id}`
+const INDEX_LOCK_KEY = 'index'
+
+/**
+ * What a `mutateChat` call decides from the file as it is now: the
+ * conversation to write (a new one when the file does not exist yet), or
+ * null to leave the file as it is.
+ */
+export type ChatMutation = (
+  current: ChatConversation | null,
+) => ChatConversation | null | Promise<ChatConversation | null>
+
+export type ChatUpdates = Partial<
+  Omit<
+    ChatConversation,
+    'id' | 'createdAt' | 'updatedAt' | 'schemaVersion' | 'origin'
+  >
+>
+
 export class ChatManager extends AbstractJsonRepository<
   ChatConversation,
   ChatConversationMetadata
@@ -98,15 +141,12 @@ export class ChatManager extends AbstractJsonRepository<
     return encodedTitle
   }
 
-  public async createChat(
+  /** A conversation that does not exist yet, filled in with the defaults. */
+  public static newChat(
     initialData: Partial<ChatConversation>,
-  ): Promise<ChatConversation> {
-    if (initialData.title && initialData.title.length === 0) {
-      throw new EmptyChatTitleException()
-    }
-
+  ): ChatConversation {
     const now = Date.now()
-    const newChat: ChatConversation = {
+    return {
       id: uuidv4(),
       title: 'New chat',
       messages: [],
@@ -118,10 +158,89 @@ export class ChatManager extends AbstractJsonRepository<
       ...initialData,
       origin: getChatConversationOrigin(initialData),
     }
+  }
 
-    await this.create(newChat)
-    await this.upsertIndex(newChat)
-    return newChat
+  /** The conversation with `updates` applied, as `updateChat` writes it. */
+  public static applyUpdates(
+    chat: ChatConversation,
+    updates: ChatUpdates,
+    options?: { touchUpdatedAt?: boolean },
+  ): ChatConversation {
+    if (updates.title !== undefined && updates.title.length === 0) {
+      throw new EmptyChatTitleException()
+    }
+    return {
+      ...chat,
+      ...updates,
+      updatedAt:
+        options?.touchUpdatedAt === false ? chat.updatedAt : Date.now(),
+    }
+  }
+
+  /**
+   * The one way a conversation file changes. `mutate` sees the file as it is
+   * at the moment of the write — every other write to this conversation waits
+   * until this one has landed — and returns what to write, so fields another
+   * writer set in between are never written back stale. Creating the file
+   * goes through here too, so two writers that both find it missing cannot
+   * both create it. Returns the conversation as it is afterwards.
+   */
+  public mutateChat(
+    id: string,
+    mutate: ChatMutation,
+  ): Promise<ChatConversation | null> {
+    return runExclusive(conversationLockKey(id), async () => {
+      const allMetadata = await this.listMetadata()
+      const targetMetadata = allMetadata.find((meta) => meta.id === id)
+      const current = targetMetadata
+        ? await this.read(targetMetadata.fileName)
+        : null
+      const next = await mutate(current)
+      if (!next) return current
+      if (next.id !== id) {
+        throw new Error(`Conversation ${id} cannot be written as ${next.id}`)
+      }
+      const nextFileName = this.generateFileName(next)
+      // A write that changes nothing but `updatedAt` still marks both the
+      // conversation file and the index dirty for whatever syncs the vault,
+      // so skip it. `updatedAt` tracks content changes; leaving it untouched
+      // when the content is identical is the correct reading of the field,
+      // not a compromise.
+      if (
+        current &&
+        targetMetadata &&
+        nextFileName === targetMetadata.fileName &&
+        this.contentSignature(next) === this.contentSignature(current)
+      ) {
+        return current
+      }
+
+      const nextPath = normalizePath(path.join(this.dataDir, nextFileName))
+      await this.writeFile(nextPath, JSON.stringify(next, null, 2))
+      if (targetMetadata && targetMetadata.fileName !== nextFileName) {
+        await this.delete(targetMetadata.fileName)
+      }
+      await this.upsertIndex(next)
+      return next
+    })
+  }
+
+  public async createChat(
+    initialData: Partial<ChatConversation>,
+  ): Promise<ChatConversation> {
+    const newChat = ChatManager.newChat(initialData)
+    let existed = false
+    const written = await this.mutateChat(newChat.id, (current) => {
+      if (current) {
+        existed = true
+        return null
+      }
+      return newChat
+    })
+    if (existed || !written) {
+      throw new Error(`Conversation already exists: ${newChat.id}`)
+    }
+    return written
   }
 
   public async findById(id: string): Promise<ChatConversation | null> {
@@ -133,64 +252,29 @@ export class ChatManager extends AbstractJsonRepository<
     return this.read(targetMetadata.fileName)
   }
 
+  /** Writes `updates` onto the conversation; null when it does not exist. */
   public async updateChat(
     id: string,
-    updates: Partial<
-      Omit<
-        ChatConversation,
-        'id' | 'createdAt' | 'updatedAt' | 'schemaVersion' | 'origin'
-      >
-    >,
+    updates: ChatUpdates,
     options?: {
       touchUpdatedAt?: boolean
     },
   ): Promise<ChatConversation | null> {
-    const allMetadata = await this.listMetadata()
-    const targetMetadata = allMetadata.find((meta) => meta.id === id)
-    if (!targetMetadata) return null
-    const chat = await this.read(targetMetadata.fileName)
-    if (!chat) return null
-
-    if (updates.title !== undefined && updates.title.length === 0) {
-      throw new EmptyChatTitleException()
-    }
-
-    const touchUpdatedAt = options?.touchUpdatedAt !== false
-    const updatedChat: ChatConversation = {
-      ...chat,
-      ...updates,
-      updatedAt: touchUpdatedAt ? Date.now() : chat.updatedAt,
-    }
-
-    const nextFileName = this.generateFileName(updatedChat)
-
-    // A write that changes nothing but `updatedAt` still marks both the
-    // conversation file and the index dirty for whatever syncs the vault, so
-    // skip it. `updatedAt` tracks content changes; leaving it untouched when
-    // the content is identical is the correct reading of the field, not a
-    // compromise.
-    if (
-      nextFileName === targetMetadata.fileName &&
-      this.contentSignature(updatedChat) === this.contentSignature(chat)
-    ) {
-      return chat
-    }
-
-    const nextPath = normalizePath(path.join(this.dataDir, nextFileName))
-    await this.writeFile(nextPath, JSON.stringify(updatedChat, null, 2))
-    if (targetMetadata.fileName !== nextFileName) {
-      await this.delete(targetMetadata.fileName)
-    }
-    await this.upsertIndex(updatedChat)
-    return updatedChat
+    return this.mutateChat(id, (current) =>
+      current ? ChatManager.applyUpdates(current, updates, options) : null,
+    )
   }
 
   public async deleteChat(id: string): Promise<boolean> {
-    const allMetadata = await this.listMetadata()
-    const targetMetadata = allMetadata.find((meta) => meta.id === id)
-    if (!targetMetadata) return false
+    const deleted = await runExclusive(conversationLockKey(id), async () => {
+      const allMetadata = await this.listMetadata()
+      const targetMetadata = allMetadata.find((meta) => meta.id === id)
+      if (!targetMetadata) return false
+      await this.delete(targetMetadata.fileName)
+      return true
+    })
+    if (!deleted) return false
 
-    await this.delete(targetMetadata.fileName)
     await deletePromptSnapshotStore(this.app, id, this.settings)
     await deleteEditReviewSnapshotStore(this.app, id)
     editUndoSnapshotStore.deleteConversation(id)
@@ -198,7 +282,13 @@ export class ChatManager extends AbstractJsonRepository<
     return true
   }
 
-  public async listChats(): Promise<ChatConversationMetadata[]> {
+  public listChats(): Promise<ChatConversationMetadata[]> {
+    // The reconcile reads the index, rebuilds it and writes it back, so it
+    // runs under the index lock like every other index write.
+    return runExclusive(INDEX_LOCK_KEY, () => this.reconcileIndex())
+  }
+
+  private async reconcileIndex(): Promise<ChatConversationMetadata[]> {
     // The conversation files on disk are the source of truth; chat_index.json
     // is only a metadata cache that lets us skip reading every file on each
     // list. Reconcile against the directory so a missing / empty / stale index
@@ -373,7 +463,11 @@ export class ChatManager extends AbstractJsonRepository<
     return [...list].sort((a, b) => b.updatedAt - a.updatedAt)
   }
 
-  private async upsertIndex(chat: ChatConversation): Promise<void> {
+  private upsertIndex(chat: ChatConversation): Promise<void> {
+    return runExclusive(INDEX_LOCK_KEY, () => this.upsertIndexEntry(chat))
+  }
+
+  private async upsertIndexEntry(chat: ChatConversation): Promise<void> {
     const index = (await this.readIndex()) ?? []
     const normalized = this.normalizeIndex(index)
     const targetIndex = normalized.findIndex((item) => item.id === chat.id)
@@ -397,7 +491,11 @@ export class ChatManager extends AbstractJsonRepository<
     await this.writeIndex(normalized)
   }
 
-  private async removeFromIndex(id: string): Promise<void> {
+  private removeFromIndex(id: string): Promise<void> {
+    return runExclusive(INDEX_LOCK_KEY, () => this.removeIndexEntry(id))
+  }
+
+  private async removeIndexEntry(id: string): Promise<void> {
     const index = await this.readIndex()
     if (!index) return
     const next = index.filter((item) => item.id !== id)
