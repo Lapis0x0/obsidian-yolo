@@ -36,10 +36,7 @@ export function useLongPress<T extends HTMLElement>({
       if (!event.isPrimary || event.button !== 0) return
       const element = event.currentTarget
       // 行里的按钮、输入框各管各的；行自己就是按钮时不算
-      const control =
-        event.target instanceof Element
-          ? event.target.closest('button, input')
-          : null
+      const control = (event.target as Element | null)?.closest('button, input')
       if (control && control !== element) return
       // 自己处理轻点时不需要浏览器再补鼠标事件
       if (onTap) event.preventDefault()

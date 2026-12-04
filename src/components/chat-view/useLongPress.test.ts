@@ -31,13 +31,6 @@ const pointer = (x = 0, y = 0) =>
   }) as unknown as PointerEvent<HTMLElement>
 
 describe('useLongPress', () => {
-  const originalElement = (global as { Element?: unknown }).Element
-  beforeAll(() => {
-    ;(global as { Element?: unknown }).Element = class {}
-  })
-  afterAll(() => {
-    ;(global as { Element?: unknown }).Element = originalElement
-  })
   beforeEach(() => jest.useFakeTimers())
   afterEach(() => jest.useRealTimers())
 

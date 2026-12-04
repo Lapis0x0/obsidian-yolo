@@ -293,11 +293,10 @@ export function ContextMenu({
       onEnterSubmenu: () => {
         const active = layerRef.current?.ownerDocument.activeElement
         if (
-          active instanceof HTMLElement &&
-          menuRef.current?.contains(active) &&
-          active.matches(SUBMENU_TRIGGER_SELECTOR)
+          active?.matches(SUBMENU_TRIGGER_SELECTOR) &&
+          menuRef.current?.contains(active)
         ) {
-          active.click()
+          ;(active as HTMLElement).click()
         }
       },
       onLeaveSubmenu: () => {
@@ -318,15 +317,17 @@ export function ContextMenu({
 
   useEffect(() => {
     const ownerDocument = getNodeDocument(anchor.element)
+    // popout 里的元素属于另一个窗口的构造器，判断都不能用 instanceof
     const isInMenu = (target: EventTarget | null) =>
-      target instanceof Node && layerRef.current?.contains(target) === true
+      layerRef.current?.contains(target as Node | null) === true
     const handlePointerDown = (event: PointerEvent) => {
       if (isInMenu(event.target)) return
       // 打开这个菜单的按钮自己负责收起，在这里关掉的话它的 click 会再打开
       if (
         event.button === 0 &&
-        event.target instanceof Element &&
-        event.target.closest('[aria-haspopup="menu"][aria-expanded="true"]')
+        (event.target as Element | null)?.closest(
+          '[aria-haspopup="menu"][aria-expanded="true"]',
+        )
       ) {
         return
       }
