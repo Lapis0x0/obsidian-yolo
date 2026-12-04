@@ -145,6 +145,7 @@ import { useChatStreamManager } from './useChatStreamManager'
 import { useChatTimelineReadModel } from './useChatTimelineReadModel'
 import { useCliRuntimeOrchestration } from './useCliRuntimeOrchestration'
 import { useContentEnterFade } from './useContentEnterFade'
+import type { ConversationActions } from './useConversationMenu'
 import { useYoloChatSession } from './useYoloChatSession'
 import { YoloChatSurface } from './YoloChatSurface'
 
@@ -1849,6 +1850,14 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     [generateConversationTitle, getConversationById, syncCliConversationTitle],
   )
 
+  // 一条对话列在哪里——侧边栏、项目主页——都是同一组动作
+  const conversationActions: ConversationActions = {
+    onMoveToProject: setConversationProject,
+    onDeleteConversation: deleteConversationWithCleanup,
+    onUpdateTitle: renameConversation,
+    onRetryTitle: retryConversationTitle,
+    onExportConversation: handleExportChatToVault,
+  }
   const sidebar = (
     <ChatSidebar
       layout={sidebarLayout.layout}
@@ -1870,18 +1879,14 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
           })
         })
       }
-      onMoveToProject={setConversationProject}
       onPlaceConversation={placeConversation}
       cliRuntimeScope={canUseCliRuntime ? cliRuntimeScope : undefined}
       chatList={chatList}
       currentConversationId={activeHistoryConversationId}
       runSummariesByConversationId={runSummariesByConversationId}
       onSelectConversation={handleLoadConversation}
-      onDeleteConversation={deleteConversationWithCleanup}
-      onUpdateTitle={renameConversation}
+      conversationActions={conversationActions}
       onTogglePinned={toggleConversationPinned}
-      onRetryTitle={retryConversationTitle}
-      onExportConversation={handleExportChatToVault}
       handleRef={sidebarHandleRef}
     />
   )
@@ -2041,6 +2046,8 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
       onSelectConversation={(conversationId) =>
         void handleLoadConversation(conversationId)
       }
+      projects={settings.projects}
+      conversationActions={conversationActions}
     />
   ) : null
   const emptyStateOverride = conversationProject

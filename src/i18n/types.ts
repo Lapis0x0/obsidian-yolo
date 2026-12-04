@@ -1605,7 +1605,6 @@ export type TranslationKeys = {
       justNow?: string
       conversationCount?: string
       runningCount?: string
-      lastActivity?: string
       more?: string
       conversations?: string
       noConversationsHint?: string

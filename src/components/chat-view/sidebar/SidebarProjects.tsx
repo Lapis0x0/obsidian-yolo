@@ -1,6 +1,5 @@
 import { Ellipsis, Plus, Settings2, SquarePen, Trash2 } from 'lucide-react'
-import { Platform } from 'obsidian'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { useLanguage } from '../../../contexts/language-context'
 import type { AgentConversationRunSummary } from '../../../core/agent/service'
@@ -15,11 +14,15 @@ import {
   type ContextMenuAnchor,
   ContextMenuItem,
 } from '../ContextMenu'
-import { ConversationMenu } from '../ConversationMenu'
 import { PROJECT_ICONS, projectColorStyle } from '../projects/projectAppearance'
 import { TitleEditor } from '../TitleEditor'
-import { useDeleteConfirmation } from '../useDeleteConfirmation'
-import { useLongPress } from '../useLongPress'
+import {
+  type ConversationActions,
+  type ConversationMenuController,
+  ConversationMoreButton,
+  useConversationMenu,
+  useConversationRowProps,
+} from '../useConversationMenu'
 
 import { useProjectCardDisclosure } from './useProjectCardDisclosure'
 import {
@@ -62,15 +65,6 @@ function RunDot({ state }: { state: RunState }) {
   )
 }
 
-/** 打开着的菜单：某个项目的 ⋯，或项目里某条对话的 */
-type OpenMenu =
-  | { kind: 'project'; project: ChatProject; anchor: ContextMenuAnchor }
-  | {
-      kind: 'conversation'
-      conversationId: string
-      anchor: ContextMenuAnchor
-    }
-
 type SidebarProjectsProps = {
   projects: readonly ChatProject[]
   chatList: readonly ChatConversationMetadata[]
@@ -87,14 +81,7 @@ type SidebarProjectsProps = {
   /** 新建项目 */
   onCreateProject: () => void
   onSelectConversation: (conversationId: string) => void
-  onMoveToProject: (conversationId: string, projectId: string | null) => unknown
-  onDeleteConversation: (conversationId: string) => void | Promise<void>
-  onUpdateTitle: (
-    conversationId: string,
-    newTitle: string,
-  ) => void | Promise<void>
-  onRetryTitle: (conversationId: string) => void | Promise<void>
-  onExportConversation: (conversationId: string) => void | Promise<void>
+  conversationActions: ConversationActions
 }
 
 /**
@@ -118,51 +105,20 @@ export function SidebarProjects({
   onDeleteProject,
   onCreateProject,
   onSelectConversation,
-  onMoveToProject,
-  onDeleteConversation,
-  onUpdateTitle,
-  onRetryTitle,
-  onExportConversation,
+  conversationActions,
 }: SidebarProjectsProps) {
   const { t } = useLanguage()
-  const [menu, setMenu] = useState<OpenMenu | null>(null)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [retryingIds, setRetryingIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  )
-  const run = (action: () => unknown, failure: string) => {
-    void Promise.resolve(action()).catch((error: unknown) => {
-      console.error(failure, error)
-    })
-  }
-  const deletion = useDeleteConfirmation((conversationId) =>
-    run(
-      () => onDeleteConversation(conversationId),
-      'Failed to delete conversation',
-    ),
-  )
-  const closeMenu = () => {
-    setMenu(null)
-    deletion.reset()
-  }
-  const retryTitle = (conversationId: string) => {
-    setRetryingIds((current) => new Set(current).add(conversationId))
-    run(
-      () =>
-        Promise.resolve(onRetryTitle(conversationId)).finally(() =>
-          setRetryingIds((current) => {
-            const next = new Set(current)
-            next.delete(conversationId)
-            return next
-          }),
-        ),
-      'Failed to retry conversation title generation',
-    )
-  }
-  const menuConversation =
-    menu?.kind === 'conversation'
-      ? chatList.find((chat) => chat.id === menu.conversationId)
-      : undefined
+  /** 打开着的项目 ⋯ 菜单 */
+  const [projectMenu, setProjectMenu] = useState<{
+    project: ChatProject
+    anchor: ContextMenuAnchor
+  } | null>(null)
+  const closeProjectMenu = () => setProjectMenu(null)
+  const conversationMenu = useConversationMenu({
+    conversations: chatList,
+    projects,
+    actions: conversationActions,
+  })
   /** 点过「再显示」的项目此刻列出的对话数；没有的按 EXPANDED_CONVERSATION_LIMIT */
   const [shownCounts, setShownCounts] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
@@ -239,45 +195,26 @@ export function SidebarProjects({
             }}
             onOpenProject={onOpenProject}
             onSelectConversation={onSelectConversation}
-            menuOpen={
-              menu?.kind === 'project' && menu.project.id === project.id
-            }
-            onOpenMenu={(anchor) =>
-              setMenu({ kind: 'project', project, anchor })
-            }
-            onCloseMenu={closeMenu}
-            menuConversationId={
-              menu?.kind === 'conversation' ? menu.conversationId : null
-            }
-            onOpenConversationMenu={(conversationId, anchor) =>
-              setMenu({ kind: 'conversation', conversationId, anchor })
-            }
-            editingConversationId={editingId}
-            onFinishEdit={(conversationId, title) => {
-              setEditingId(null)
-              if (title === null) return
-              run(
-                () => onUpdateTitle(conversationId, title),
-                'Failed to update conversation title',
-              )
-            }}
-            retryingConversationIds={retryingIds}
+            menuOpen={projectMenu?.project.id === project.id}
+            onOpenMenu={(anchor) => setProjectMenu({ project, anchor })}
+            onCloseMenu={closeProjectMenu}
+            conversationMenu={conversationMenu}
           />
         ))}
       </ul>
-      {menu?.kind === 'project' ? (
+      {projectMenu ? (
         <ContextMenu
-          key={menu.project.id}
-          anchor={menu.anchor}
+          key={projectMenu.project.id}
+          anchor={projectMenu.anchor}
           label={t('chat.projects.more', 'More')}
-          onClose={closeMenu}
+          onClose={closeProjectMenu}
         >
           <ContextMenuItem
             icon={<Settings2 />}
             label={t('chat.projects.editTitle', 'Project settings')}
             onClick={() => {
-              closeMenu()
-              onOpenProjectSettings(menu.project)
+              closeProjectMenu()
+              onOpenProjectSettings(projectMenu.project)
             }}
           />
           <hr />
@@ -286,35 +223,13 @@ export function SidebarProjects({
             danger
             label={t('chat.projects.deleteTitle', 'Delete project')}
             onClick={() => {
-              closeMenu()
-              onDeleteProject(menu.project)
+              closeProjectMenu()
+              onDeleteProject(projectMenu.project)
             }}
           />
         </ContextMenu>
       ) : null}
-      {menu?.kind === 'conversation' && menuConversation ? (
-        <ConversationMenu
-          key={menuConversation.id}
-          conversation={menuConversation}
-          anchor={menu.anchor}
-          onClose={closeMenu}
-          onRename={() => setEditingId(menuConversation.id)}
-          projects={projects}
-          onMoveToProject={(projectId) =>
-            void onMoveToProject(menuConversation.id, projectId)
-          }
-          retryingTitle={retryingIds.has(menuConversation.id)}
-          onRetryTitle={() => retryTitle(menuConversation.id)}
-          onExport={() =>
-            run(
-              () => onExportConversation(menuConversation.id),
-              'Failed to export conversation',
-            )
-          }
-          confirmingDelete={deletion.confirmingId === menuConversation.id}
-          onRequestDelete={() => deletion.request(menuConversation.id)}
-        />
-      ) : null}
+      {conversationMenu.element}
     </section>
   )
 }
@@ -334,11 +249,7 @@ function SidebarProjectItem({
   menuOpen,
   onOpenMenu,
   onCloseMenu,
-  menuConversationId,
-  onOpenConversationMenu,
-  editingConversationId,
-  onFinishEdit,
-  retryingConversationIds,
+  conversationMenu,
 }: {
   project: ChatProject
   /** 这个项目的全部对话，按顺序 */
@@ -358,15 +269,7 @@ function SidebarProjectItem({
   menuOpen: boolean
   onOpenMenu: (anchor: ContextMenuAnchor) => void
   onCloseMenu: () => void
-  menuConversationId: string | null
-  onOpenConversationMenu: (
-    conversationId: string,
-    anchor: ContextMenuAnchor,
-  ) => void
-  editingConversationId: string | null
-  /** title 为 null 表示放弃改名 */
-  onFinishEdit: (conversationId: string, title: string | null) => void
-  retryingConversationIds: ReadonlySet<string>
+  conversationMenu: ConversationMenuController
 }) {
   const { t } = useLanguage()
   const cardRef = useRef<HTMLLIElement>(null)
@@ -480,13 +383,8 @@ function SidebarProjectItem({
               projectId={project.id}
               active={chat.id === currentConversationId}
               runState={getRunState(runSummariesByConversationId.get(chat.id))}
-              menuOpen={chat.id === menuConversationId}
-              editing={chat.id === editingConversationId}
-              retryingTitle={retryingConversationIds.has(chat.id)}
               onSelect={onSelectConversation}
-              onOpenMenu={onOpenConversationMenu}
-              onCloseMenu={onCloseMenu}
-              onFinishEdit={onFinishEdit}
+              menu={conversationMenu}
             />
           ))}
           {hasMore ? (
@@ -528,13 +426,8 @@ function ProjectConversationRow({
   projectId,
   active,
   runState,
-  menuOpen,
-  editing,
-  retryingTitle,
   onSelect,
-  onOpenMenu,
-  onCloseMenu,
-  onFinishEdit,
+  menu,
 }: {
   chat: ChatConversationMetadata
   /** 还没列出的下一条：藏在「再显示」那一行下面，不能点、不参与拖动 */
@@ -542,26 +435,20 @@ function ProjectConversationRow({
   projectId: string
   active: boolean
   runState: RunState
-  menuOpen: boolean
-  editing: boolean
-  retryingTitle: boolean
   onSelect: (conversationId: string) => void
-  onOpenMenu: (conversationId: string, anchor: ContextMenuAnchor) => void
-  onCloseMenu: () => void
-  onFinishEdit: (conversationId: string, title: string | null) => void
+  menu: ConversationMenuController
 }) {
   const { t } = useLanguage()
   const title = getConversationDisplayTitle(
     chat.title,
     t('chat.untitledConversation', 'New chat'),
   )
-  const moreLabelId = useId()
-  const isMobile = Platform.isMobileApp
-  const longPress = useLongPress<HTMLButtonElement>({
-    enabled: isMobile,
-    onLongPress: (element) => onOpenMenu(chat.id, { element }),
+  const rowProps = useConversationRowProps({
+    conversationId: chat.id,
+    menu,
+    onSelect,
   })
-  if (editing && !peek) {
+  if (menu.editingId === chat.id && !peek) {
     return (
       <li>
         <div className="yolo-chat-sidebar-project-conversation-editor">
@@ -572,7 +459,7 @@ function ProjectConversationRow({
               'chat.paneTitle.editingAriaLabel',
               'Editing conversation title',
             )}
-            onDone={(nextTitle) => onFinishEdit(chat.id, nextTitle)}
+            onDone={(nextTitle) => menu.finishEdit(chat.id, nextTitle)}
           />
         </div>
       </li>
@@ -590,27 +477,14 @@ function ProjectConversationRow({
         type="button"
         className={`yolo-chat-sidebar-project-conversation${
           active ? ' is-active' : ''
-        }${menuOpen ? ' is-menu-open' : ''}${
-          retryingTitle ? ' is-retrying' : ''
+        }${menu.openId === chat.id ? ' is-menu-open' : ''}${
+          menu.retryingIds.has(chat.id) ? ' is-retrying' : ''
         }`}
         tabIndex={peek ? -1 : undefined}
         {...(peek
           ? undefined
           : sortableRowAttributes(chat.id, projectSortGroup(projectId)))}
-        {...longPress.handlers}
-        onPointerLeave={longPress.cancel}
-        onClick={() => {
-          if (!longPress.consumeClick()) onSelect(chat.id)
-        }}
-        onContextMenu={(event) => {
-          event.preventDefault()
-          // 安卓长按也会发这个事件，移动端一律走上面的长按
-          if (isMobile) return
-          onOpenMenu(chat.id, {
-            element: event.currentTarget,
-            pointer: { x: event.clientX, y: event.clientY },
-          })
-        }}
+        {...rowProps}
       >
         <span className="yolo-chat-sidebar-project-conversation-title">
           {title}
@@ -620,23 +494,12 @@ function ProjectConversationRow({
         ) : null}
         <RunDot state={runState} />
       </button>
-      {peek || isMobile ? null : (
-        <button
-          type="button"
+      {peek ? null : (
+        <ConversationMoreButton
+          conversationId={chat.id}
+          menu={menu}
           className="yolo-chat-sidebar-project-conversation-more"
-          aria-labelledby={moreLabelId}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          onClick={(event) => {
-            if (menuOpen) onCloseMenu()
-            else onOpenMenu(chat.id, { element: event.currentTarget })
-          }}
-        >
-          <Ellipsis size={15} />
-          <span id={moreLabelId} className="yolo-sr-only">
-            {t('sidebar.chatList.moreActions', 'More actions')}
-          </span>
-        </button>
+        />
       )}
     </li>
   )

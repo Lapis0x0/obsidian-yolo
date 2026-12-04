@@ -1871,7 +1871,6 @@ export const en: TranslationKeys = {
       justNow: 'just now',
       conversationCount: '{count} conversations',
       runningCount: '{count} running',
-      lastActivity: 'Last activity {time}',
       more: 'More',
       conversations: 'Conversations',
       noConversationsHint:

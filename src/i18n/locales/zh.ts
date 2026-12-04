@@ -1779,7 +1779,6 @@ export const zh: TranslationKeys = {
       justNow: '刚刚',
       conversationCount: '{count} 个对话',
       runningCount: '{count} 个运行中',
-      lastActivity: '最近活动 {time}',
       more: '更多',
       conversations: '对话',
       noConversationsHint: '在这里开始的对话都会归入这个项目。',

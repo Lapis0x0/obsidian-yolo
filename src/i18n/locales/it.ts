@@ -1728,7 +1728,6 @@ export const it: DeepPartial<TranslationKeys> = {
       justNow: 'proprio ora',
       conversationCount: '{count} conversazioni',
       runningCount: '{count} in esecuzione',
-      lastActivity: 'Ultima attività {time}',
       more: 'Altro',
       conversations: 'Conversazioni',
       noConversationsHint:

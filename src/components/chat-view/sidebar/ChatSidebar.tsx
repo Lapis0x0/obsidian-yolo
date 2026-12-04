@@ -12,6 +12,7 @@ import type { ChatProject } from '../../../types/project.types'
 import { AgentPicker } from '../agent-picker/AgentPicker'
 import type { AgentRef } from '../agent-picker/agentRef'
 import { ChatHistoryList, type ChatHistoryListHandle } from '../ChatHistoryList'
+import type { ConversationActions } from '../useConversationMenu'
 
 import { PinnedAgents } from './PinnedAgents'
 import { SidebarProjects } from './SidebarProjects'
@@ -47,14 +48,8 @@ type ChatSidebarProps = {
   currentConversationId: string
   runSummariesByConversationId: Map<string, AgentConversationRunSummary>
   onSelectConversation: (conversationId: string) => void | Promise<void>
-  onDeleteConversation: (conversationId: string) => void | Promise<void>
-  onUpdateTitle: (
-    conversationId: string,
-    newTitle: string,
-  ) => void | Promise<void>
+  conversationActions: ConversationActions
   onTogglePinned: (conversationId: string) => void | Promise<void>
-  onRetryTitle: (conversationId: string) => void | Promise<void>
-  onExportConversation: (conversationId: string) => void | Promise<void>
   projects: readonly ChatProject[] | undefined
   /** 当前对话所属的项目 */
   currentProjectId: string | undefined
@@ -62,7 +57,6 @@ type ChatSidebarProps = {
   /** 不传项目表示新建 */
   onOpenProjectSettings: (project?: ChatProject) => void
   onDeleteProject: (project: ChatProject) => void
-  onMoveToProject: (conversationId: string, projectId: string | null) => unknown
   /** 拖动对话后写下它的新位置（所属项目、是否置顶、排序） */
   onPlaceConversation: (
     conversationId: string,
@@ -92,17 +86,13 @@ export function ChatSidebar({
   currentConversationId,
   runSummariesByConversationId,
   onSelectConversation,
-  onDeleteConversation,
-  onUpdateTitle,
+  conversationActions,
   onTogglePinned,
-  onRetryTitle,
-  onExportConversation,
   projects,
   currentProjectId,
   onOpenProject,
   onOpenProjectSettings,
   onDeleteProject,
-  onMoveToProject,
   onPlaceConversation,
   handleRef,
 }: ChatSidebarProps) {
@@ -336,11 +326,7 @@ export function ChatSidebar({
               onOpenProjectSettings={onOpenProjectSettings}
               onDeleteProject={onDeleteProject}
               onCreateProject={() => onOpenProjectSettings()}
-              onMoveToProject={onMoveToProject}
-              onDeleteConversation={onDeleteConversation}
-              onUpdateTitle={onUpdateTitle}
-              onRetryTitle={onRetryTitle}
-              onExportConversation={onExportConversation}
+              conversationActions={conversationActions}
               onSelectConversation={(conversationId) => {
                 closeIfDrawer()
                 if (conversationId === currentConversationId) return
@@ -353,7 +339,7 @@ export function ChatSidebar({
             <ChatHistoryList
               chatList={chatList}
               projects={projects}
-              onMoveToProject={onMoveToProject}
+              onMoveToProject={conversationActions.onMoveToProject}
               sortable
               onExclusiveViewChange={setHistoryExclusive}
               currentConversationId={currentConversationId}
@@ -363,11 +349,11 @@ export function ChatSidebar({
                 if (conversationId === currentConversationId) return
                 return onSelectConversation(conversationId)
               }}
-              onDelete={onDeleteConversation}
-              onUpdateTitle={onUpdateTitle}
+              onDelete={conversationActions.onDeleteConversation}
+              onUpdateTitle={conversationActions.onUpdateTitle}
               onTogglePinned={onTogglePinned}
-              onRetryTitle={onRetryTitle}
-              onExportConversation={onExportConversation}
+              onRetryTitle={conversationActions.onRetryTitle}
+              onExportConversation={conversationActions.onExportConversation}
               onIdleEscape={isDrawer ? onCloseDrawer : undefined}
               handleRef={historyHandleRef}
             />

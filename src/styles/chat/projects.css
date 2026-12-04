@@ -339,7 +339,7 @@ button.yolo-chat-sidebar-project-conversation:is(
 }
 
 /* 行尾的 ⋯：悬停时出现，盖在行上，不改变标题的宽度。运行时标记、状态点让位
- * 给它；没有这些时标题的尾部在它下面淡出 */
+ * 给它；没有这些时标题的尾部在它下面淡出。移动端没有 ⋯，都不让位 */
 li.yolo-chat-sidebar-project-conversation-row {
   position: relative;
 }
@@ -377,7 +377,8 @@ button.yolo-chat-sidebar-project-conversation-more:is(
   color: var(--text-normal);
 }
 
-.yolo-chat-sidebar-project-conversation-row:is(
+body:not(.is-mobile)
+  .yolo-chat-sidebar-project-conversation-row:is(
     :hover,
     :has(> [aria-expanded='true']),
     :has(> .yolo-chat-sidebar-project-conversation-more:focus-visible)
@@ -742,8 +743,81 @@ button.yolo-project-home-conversation {
   cursor: pointer;
 }
 
-button.yolo-project-home-conversation:hover {
+.yolo-project-home-conversation-row {
+  position: relative;
+}
+
+/* 指针停在 ⋯ 上、菜单开着时，行仍然是悬停的样子 */
+.yolo-project-home-conversation-row:is(:hover, :has(> [aria-expanded='true']))
+  > button.yolo-project-home-conversation {
   background: var(--background-modifier-hover);
+}
+
+button.yolo-project-home-conversation {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+button.yolo-project-home-conversation.is-retrying
+  .yolo-project-home-conversation-title {
+  opacity: 0.45;
+}
+
+/* 行尾的 ⋯：悬停时出现在时间的位置上。移动端没有 ⋯，点过的行会一直算悬停，
+ * 时间不能因此消失 */
+button.yolo-project-home-conversation-more {
+  position: absolute;
+  inset-block-start: calc((100% - 26px) / 2);
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+button.yolo-project-home-conversation-more:is(:hover, [aria-expanded='true']) {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+body:not(.is-mobile)
+  .yolo-project-home-conversation-row:is(
+    :hover,
+    :has(> [aria-expanded='true']),
+    :has(> .yolo-project-home-conversation-more:focus-visible)
+  ) {
+  > .yolo-project-home-conversation-more {
+    opacity: 1;
+  }
+
+  > .yolo-project-home-conversation .yolo-project-home-conversation-time {
+    opacity: 0;
+  }
+}
+
+/* 改名：输入框盖在原来的行上，行高不变，文字左缘与标题对齐 */
+.yolo-project-home-conversation-row.is-editing
+  > button.yolo-project-home-conversation
+  > * {
+  visibility: hidden;
+}
+
+input[type='text'].yolo-project-home-conversation-input {
+  position: absolute;
+  inset: 5px 0 6px;
+  width: 100%;
+  height: auto;
+  padding: 0 9px;
+  font-size: var(--yolo-font-title);
 }
 
 .yolo-project-home-conversation-title {
