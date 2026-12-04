@@ -157,6 +157,54 @@ function resolveSelectorRange(
   return range.toString() === selector.exact ? range : null
 }
 
+const MESSAGE_LIST_SELECTOR = '.yolo-chat-messages'
+const CONTENT_SELECTOR = '.yolo-assistant-message-selectable-content'
+const INTERACTIVE_SELECTOR =
+  'button, a, input, textarea, select, [contenteditable="true"]'
+
+/** Where a selection may begin: the whole message list, blank space included. */
+function getSelectionSurface(container: HTMLElement): HTMLElement {
+  return container.closest<HTMLElement>(MESSAGE_LIST_SELECTOR) ?? container
+}
+
+/**
+ * A selection may cover several assistant messages; exactly one of them
+ * offers the quote. That is the message the drag started in, or, when it
+ * started in blank space, the first message the selection covers.
+ */
+function ownsSelection(
+  content: HTMLElement,
+  anchorNode: Node | null,
+  range: Range,
+): boolean {
+  if (!range.intersectsNode(content)) return false
+  const anchorElement = isInstanceOf(anchorNode, Element)
+    ? anchorNode
+    : (anchorNode?.parentElement ?? null)
+  const anchorContent = anchorElement?.closest(CONTENT_SELECTOR)
+  if (anchorContent) return anchorContent === content
+  const firstCovered = Array.from(
+    getSelectionSurface(content).querySelectorAll(CONTENT_SELECTOR),
+  ).find((candidate) => range.intersectsNode(candidate))
+  return firstCovered === content
+}
+
+/**
+ * The part of `range` inside `content`, which `range` must intersect. A drag
+ * that starts or ends in the blank space around the body text still selects
+ * the text it covers.
+ */
+function clampRangeToContent(range: Range, content: HTMLElement): Range {
+  const clamped = range.cloneRange()
+  if (!content.contains(clamped.startContainer)) {
+    clamped.setStart(content, 0)
+  }
+  if (!content.contains(clamped.endContainer)) {
+    clamped.setEnd(content, content.childNodes.length)
+  }
+  return clamped
+}
+
 function createSelector(
   container: HTMLElement,
   sourceRange: Range,
@@ -306,19 +354,13 @@ export default function AssistantSelectionQuoteButton({
       return
     }
 
-    const anchorNode = selection.anchorNode
-    const focusNode = selection.focusNode
-    if (
-      !anchorNode ||
-      !focusNode ||
-      !content.contains(anchorNode) ||
-      !content.contains(focusNode)
-    ) {
+    const selectedRange = selection.getRangeAt(0)
+    if (!ownsSelection(content, selection.anchorNode, selectedRange)) {
       hideSelectionAction()
       return
     }
 
-    const range = selection.getRangeAt(0)
+    const range = clampRangeToContent(selectedRange, content)
     const selector = createSelector(content, range)
     const rects = getRangeRects(range)
     const rect = rects.at(-1)
@@ -447,6 +489,21 @@ export default function AssistantSelectionQuoteButton({
       finalizeSelectionFrameRef.current = null
     }
 
+    // Any press in the message list may start a selection that ends up
+    // covering this message; `processSelection` decides whether it does.
+    // Pressing a control (the quote button, a marker, a link) is not a
+    // selection, except inside the body text, where links are just text.
+    const isSelectionStart = (target: Node) => {
+      const container = containerRef.current
+      if (!container) return false
+      if (contentRef.current?.contains(target)) return true
+      if (!getSelectionSurface(container).contains(target)) return false
+      const element = isInstanceOf(target, Element)
+        ? target
+        : target.parentElement
+      return !element?.closest(INTERACTIVE_SELECTOR)
+    }
+
     const beginSelection = () => {
       cancelFinalizeSelection()
       isSelectingRef.current = true
@@ -470,7 +527,7 @@ export default function AssistantSelectionQuoteButton({
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target
       if (!isInstanceOf(target, Node)) return
-      if (!contentRef.current?.contains(target)) {
+      if (!isSelectionStart(target)) {
         if (!buttonRef.current?.contains(target)) hideSelectionAction()
         return
       }
@@ -521,7 +578,7 @@ export default function AssistantSelectionQuoteButton({
 
     const handleSelectStart = (event: Event) => {
       const target = event.target
-      if (isInstanceOf(target, Node) && contentRef.current?.contains(target)) {
+      if (isInstanceOf(target, Node) && isSelectionStart(target)) {
         beginSelection()
       }
     }
