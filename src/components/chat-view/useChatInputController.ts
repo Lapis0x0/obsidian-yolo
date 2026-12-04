@@ -1139,6 +1139,7 @@ export function useChatInputController({
         if (queuedMessageEditState) {
           preferencesController.setReasoningLevel(
             queuedMessageEditState.preservedReasoningLevel,
+            { rememberAsDefault: false },
           )
           replaceInputMessage(queuedMessageEditState.preservedInputMessage)
           setQueuedMessageEditState(null)

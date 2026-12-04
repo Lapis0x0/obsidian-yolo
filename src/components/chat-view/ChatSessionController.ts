@@ -425,6 +425,14 @@ export class ChatSessionController {
     )
     if (!changed) return
     this.snapshot = { ...this.snapshot, ...partial }
+    // The conversation's preferences follow its identity at once, so a
+    // command issued right after a switch — a new chat with a chosen agent —
+    // acts on the conversation now shown, not on the one left behind.
+    if (partial.currentConversationId !== undefined) {
+      this.preferencesController.setActiveConversationId(
+        this.snapshot.currentConversationId,
+      )
+    }
     this.listeners.forEach((listener) => listener())
   }
 

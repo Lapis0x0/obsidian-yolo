@@ -86,8 +86,8 @@ export type UseChatRuntimePreferencesParams = {
   seededActiveRuntimeId: ChatRuntimeId | undefined
   hasInitialConversationId: boolean
 
-  // 会话身份——由 Chat.tsx 持有，本 hook 调用时已可用
-  currentConversationId: string
+  // 视图打开时的会话；此后由 ChatSessionController 切换会话时让偏好控制器跟上
+  initialConversationId: string
 }
 
 /**
@@ -110,7 +110,7 @@ export function useChatRuntimePreferences({
   chatMountedRef,
   seededActiveRuntimeId,
   hasInitialConversationId,
-  currentConversationId,
+  initialConversationId,
 }: UseChatRuntimePreferencesParams) {
   const plugin = usePlugin()
   const preferencesStore = plugin.getConversationPreferencesStore()
@@ -178,12 +178,11 @@ export function useChatRuntimePreferences({
   const moduleChatModeRegistry = plugin.getModuleChatModeRegistry()
   const controllerRef = useRef<ConversationPreferencesController>()
   const preferencesController = (controllerRef.current ??=
-    new ConversationPreferencesController(currentConversationId, {
+    new ConversationPreferencesController(initialConversationId, {
       store: preferencesStore,
       getSettings: () => settingsRef.current,
       getModuleChatModes: moduleChatModeRegistry.getSnapshot,
     }))
-  preferencesController.setActiveConversationId(currentConversationId)
 
   // What the snapshot derives from besides the stored preferences: the
   // assistants and models that exist, and which module modes are available.

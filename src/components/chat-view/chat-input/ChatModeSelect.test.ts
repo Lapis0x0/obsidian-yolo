@@ -3,8 +3,6 @@ import { Platform } from 'obsidian'
 import {
   isChatMode,
   normalizePersistedChatMode,
-  readYoloPreference,
-  yoloPreferenceKeyForMode,
   yoloPreferencePatch,
 } from '../../../core/agent/chat-mode'
 import {
@@ -19,7 +17,6 @@ import {
   CLAUDE_CODE_CHAT_MODES,
   CODEX_CHAT_MODES,
   type ModuleChatModeOption,
-  chatModeForSave,
   isYoloModeActive,
   narrowToMentionChatMode,
   resolveEffectiveChatMode,
@@ -108,23 +105,6 @@ describe('isToolChatMode', () => {
 })
 
 describe('per-mode YOLO preference', () => {
-  it('routes Max to its own field and leaves every other mode on the Agent field', () => {
-    expect(yoloPreferenceKeyForMode('max')).toBe('maxYoloEnabled')
-    expect(yoloPreferenceKeyForMode('agent')).toBe('agentYoloEnabled')
-    expect(yoloPreferenceKeyForMode('ask')).toBe('agentYoloEnabled')
-    expect(yoloPreferenceKeyForMode('module:learning:chat')).toBe(
-      'agentYoloEnabled',
-    )
-  })
-
-  it('reads the field belonging to the mode, not whichever one is set', () => {
-    const stored = { agentYoloEnabled: false, maxYoloEnabled: true }
-    expect(readYoloPreference(stored, 'agent')).toBe(false)
-    expect(readYoloPreference(stored, 'max')).toBe(true)
-    expect(readYoloPreference(null, 'max')).toBeUndefined()
-    expect(readYoloPreference({}, 'agent')).toBeUndefined()
-  })
-
   it('patches only the current mode, so switching modes cannot overwrite the other profile', () => {
     expect(yoloPreferencePatch('max', true)).toEqual({ maxYoloEnabled: true })
     expect(yoloPreferencePatch('agent', false)).toEqual({
@@ -308,14 +288,5 @@ describe('resolveEffectiveChatMode', () => {
     expect(
       resolveEffectiveChatMode('module:learning:chat', [availableEntry]),
     ).toBe('module:learning:chat')
-  })
-})
-
-describe('chatModeForSave', () => {
-  it('always returns the persisted value verbatim — the write-back discipline is enforced by call sites always passing persistedChatMode, never an effective/downgraded value', () => {
-    expect(chatModeForSave('ask')).toBe('ask')
-    expect(chatModeForSave('agent')).toBe('agent')
-    expect(chatModeForSave('max')).toBe('max')
-    expect(chatModeForSave('module:learning:chat')).toBe('module:learning:chat')
   })
 })

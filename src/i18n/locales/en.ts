@@ -2497,18 +2497,6 @@ export const en: TranslationKeys = {
         viewDetails: 'View parameters',
       },
     },
-    conversationSettings: {
-      openAria: 'Conversation settings',
-      chatMemory: 'Chat memory',
-      maxContext: 'Maximum context',
-      sampling: 'Sampling parameters',
-      temperature: 'Temperature',
-      topP: 'Top p',
-      streaming: 'Streaming',
-      geminiTools: 'Gemini tools',
-      webSearch: 'Web search',
-      urlContext: 'URL context',
-    },
     notification: {
       approvalTitle: 'YOLO needs your confirmation',
       approvalBody:

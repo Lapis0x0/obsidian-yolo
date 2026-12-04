@@ -139,6 +139,18 @@ describe('ConversationPreferencesStore', () => {
     await expect(opening).resolves.toMatchObject({ yolo: { agent: true } })
   })
 
+  it('keeps a conversation deleted while its file was being read forgotten', async () => {
+    const { store } = setup({
+      files: { stored: makeConversation('stored') },
+    })
+
+    const opening = store.open('stored')
+    store.drop('stored')
+    await opening
+
+    expect(store.get('stored')).toBeUndefined()
+  })
+
   it('writes only the preference fields of a stored conversation, at once', async () => {
     const { store, files, flush } = setup({
       files: {
@@ -241,6 +253,17 @@ describe('ConversationPreferencesStore', () => {
     await flush()
 
     expect(store.get('c')?.assistantId).toBe('assistant-b')
+    expect(setSettings).not.toHaveBeenCalled()
+  })
+
+  it('puts back a reasoning level without remembering it for the model when asked to', async () => {
+    const { store, setSettings, flush } = setup()
+    store.create('c')
+
+    store.setReasoningLevel('c', 'low', { rememberAsDefault: false })
+    await flush()
+
+    expect(store.get('c')?.reasoningLevel).toBe('low')
     expect(setSettings).not.toHaveBeenCalled()
   })
 

@@ -104,11 +104,16 @@ export class ConversationPreferencesStore {
         const preferences = conversation
           ? readConversationPreferences(conversation, settings)
           : defaultConversationPreferences(settings)
-        this.set(conversationId, preferences)
+        // Deleted while the file was being read: keep it forgotten.
+        if (this.loading.get(conversationId) === load) {
+          this.set(conversationId, preferences)
+        }
         return preferences
       })
       .finally(() => {
-        this.loading.delete(conversationId)
+        if (this.loading.get(conversationId) === load) {
+          this.loading.delete(conversationId)
+        }
       })
     this.loading.set(conversationId, load)
     return load
@@ -177,13 +182,19 @@ export class ConversationPreferencesStore {
     })
   }
 
-  /** Also remembered for the model, so it comes back the next time it is picked. */
+  /**
+   * Also remembered for the model, so it comes back the next time it is
+   * picked — unless `rememberAsDefault` is off, where the view puts back a
+   * level the user did not choose just now.
+   */
   setReasoningLevel(
     conversationId: string,
     reasoningLevel: ReasoningLevel,
+    options: { rememberAsDefault?: boolean } = {},
   ): void {
     const { modelId } = this.require(conversationId)
     this.update(conversationId, { reasoningLevel })
+    if (options.rememberAsDefault === false) return
     this.rememberDefaults((current) => {
       const remembered = current.chatOptions.reasoningLevelByModelId ?? {}
       if (!modelId || remembered[modelId] === reasoningLevel) return current

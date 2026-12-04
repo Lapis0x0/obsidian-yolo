@@ -2355,18 +2355,6 @@ export const zh: TranslationKeys = {
         viewDetails: '查看参数',
       },
     },
-    conversationSettings: {
-      openAria: '对话设置',
-      chatMemory: '聊天记忆',
-      maxContext: '上下文条数',
-      sampling: '采样参数',
-      temperature: '温度',
-      topP: 'Top P',
-      streaming: '流式输出',
-      geminiTools: 'Gemini 工具',
-      webSearch: '联网搜索',
-      urlContext: 'URL 上下文',
-    },
     notification: {
       approvalTitle: 'YOLO 需要你的确认',
       approvalBody: '当前任务暂停中，正在等待你审批一个工具调用。',

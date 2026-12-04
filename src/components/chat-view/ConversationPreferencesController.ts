@@ -135,14 +135,12 @@ export class ConversationPreferencesController {
   }
 
   /**
-   * Follows the conversation the view now shows. Called while the view
-   * renders, so it updates the snapshot React is about to read without
-   * notifying anyone — a notification here would be a state update in the
-   * middle of a render.
+   * Follows the conversation the view now shows. The session controller,
+   * which owns that identity, calls it the moment it switches.
    */
   setActiveConversationId(conversationId: string): void {
     if (conversationId === this.conversationId) return
-    this.bind(conversationId, { notify: false })
+    this.bind(conversationId)
   }
 
   /** Re-derives the snapshot after settings or module availability changed. */
@@ -195,8 +193,13 @@ export class ConversationPreferencesController {
     this.runWithModelChange((id) => this.deps.store.setModel(id, modelId))
   }
 
-  setReasoningLevel = (reasoningLevel: ReasoningLevel): void => {
-    this.run((id) => this.deps.store.setReasoningLevel(id, reasoningLevel))
+  setReasoningLevel = (
+    reasoningLevel: ReasoningLevel,
+    options?: { rememberAsDefault?: boolean },
+  ): void => {
+    this.run((id) =>
+      this.deps.store.setReasoningLevel(id, reasoningLevel, options),
+    )
   }
 
   /**
@@ -210,10 +213,7 @@ export class ConversationPreferencesController {
 
   // === Internals ===
 
-  private bind(
-    conversationId: string,
-    { notify }: { notify: boolean } = { notify: true },
-  ): void {
+  private bind(conversationId: string): void {
     this.unsubscribeStore()
     this.unsubscribeStore = () => undefined
     this.conversationId = conversationId
@@ -222,11 +222,7 @@ export class ConversationPreferencesController {
         this.publish(),
       )
     }
-    if (notify) {
-      this.publish()
-    } else {
-      this.snapshot = this.computeSnapshot()
-    }
+    this.publish()
     if (!this.deps.store.get(conversationId)) {
       void this.deps.store.open(conversationId).catch((error: unknown) => {
         console.error('[YOLO] Failed to open conversation preferences', {

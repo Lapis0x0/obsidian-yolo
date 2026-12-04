@@ -603,7 +603,7 @@ export const yoloSettingsSchema = z.object({
       chatMode: z.enum(['ask', 'agent', 'max']).optional(),
       // Auto-approve tool calls (YOLO). Orthogonal to chatMode, and stored per
       // trust profile: Agent and Max each keep their own. Ask has no profile
-      // of its own and reads Agent's. See `yoloPreferenceKeyForMode`.
+      // of its own and reads Agent's. See `trustProfileForMode`.
       agentYoloEnabled: z.boolean().optional(),
       maxYoloEnabled: z.boolean().optional(),
       // Whether the user has acknowledged the first-time full access (YOLO) warning

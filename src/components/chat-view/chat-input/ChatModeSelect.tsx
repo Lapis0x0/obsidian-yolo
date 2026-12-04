@@ -25,7 +25,6 @@ import type {
   ChatModeSelectOptionValue,
   ChatModeSelectValue,
   ModuleChatModeId,
-  PersistedChatMode,
   ToolChatMode,
 } from '../../../core/agent/chat-mode'
 import {
@@ -81,8 +80,8 @@ export const isChatModeSelectOptionValue = (
  * else (built-in values, and module ids that are registered + available)
  * passes through unchanged.
  *
- * This is the ONLY place that downgrades a persisted value — call sites must
- * never persist the result back (see `chatModeForSave`). That is what lets a
+ * This is the ONLY place that downgrades a persisted value — the result is
+ * derived when read and never stored back. That is what lets a
  * vault synced between a desktop and a phone keep running Max on the desktop
  * while the phone silently reads the same conversation as Agent.
  */
@@ -103,19 +102,6 @@ export const resolveEffectiveChatMode = (
     ? persisted
     : 'agent'
 }
-
-/**
- * The only sanctioned way to read the chat mode that belongs in a persisted
- * conversation (override, new-conversation default, branch copy, every
- * per-message save). Callers MUST pass the session's tracked
- * `persistedChatMode`, never a runtime-downgraded effective value — a
- * disabled module must never permanently overwrite a session's chat mode.
- * Kept as a named seam (not inlined) so every write-back call site is
- * greppable and self-documents intent.
- */
-export const chatModeForSave = (
-  persistedChatMode: ChatMode,
-): PersistedChatMode => persistedChatMode
 
 export const isAgentChatMode = (mode: ChatModeSelectOptionValue): boolean =>
   mode === 'agent'

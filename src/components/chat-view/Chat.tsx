@@ -375,26 +375,19 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
       chatMountedRef.current = false
     }
   }, [])
-  // seed 早于 useChatInputController：activeRuntimeId 直接消费本 state。会话
-  // 身份的唯一 owner 是下方构造的 ChatSessionController；这里只是它构造
-  // 前（早于 preferencesController 就绪）需要的一次性初始值，构造完成后
-  // `currentConversationId` 这个标识符改为从 controller 快照读取——写一次、
-  // 不再更新的种子 useState 没有 setter。
-  const [initialConversationId] = useState<string>(
-    () =>
+  // 视图打开时的会话。会话身份的唯一 owner 是下方构造的 ChatSessionController；
+  // 这里只是它和 preferencesController 构造时需要的一次性初始值。新生成的 id
+  // 是一个新对话：直接按全局默认建好偏好，而不是去对话目录里找一个不存在的文件
+  // ——带指定助手的选区动作会在视图挂载后立刻发送，此时偏好必须已经就位。
+  const [initialConversationId] = useState<string>(() => {
+    const existingConversationId =
       seededRuntimeSnapshot?.currentConversationId ??
-      props.initialConversationId ??
-      uuidv4(),
-  )
-  // ChatSessionController 要等 preferencesController（下方 useChatRuntimePreferences
-  // 的产出）就绪才能构造,但 useChatRuntimePreferences 本身在每次渲染都要读取
-  // 「当前」会话 id（推进 ConversationPreferencesController 内部的会话游标）。
-  // 用同一个 ref 承接：首次渲染 controller 尚未构造,退回 initialConversationId；
-  // 此后每次渲染 controller 已经从上一轮渲染起持续存在,直接读它的最新快照。
-  const sessionControllerRef = useRef<ChatSessionController | null>(null)
-  const currentConversationId =
-    sessionControllerRef.current?.getSnapshot().currentConversationId ??
-    initialConversationId
+      props.initialConversationId
+    if (existingConversationId) return existingConversationId
+    const newConversationId = uuidv4()
+    plugin.getConversationPreferencesStore().create(newConversationId)
+    return newConversationId
+  })
 
   // normalizeReasoningLevel / initialReasoningLevel / getReasoningLevelForModelId
   // 只依赖全局 settings（与 conversationAssistantId 等会话级偏好无关），提到
@@ -460,7 +453,7 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     chatMountedRef,
     seededActiveRuntimeId: seededRuntimeSnapshot?.activeRuntimeId,
     hasInitialConversationId: props.initialConversationId !== undefined,
-    currentConversationId,
+    initialConversationId,
   })
   // An id the conversation remembers can name an assistant deleted since; the
   // preferences hook re-points it, and until then the request runs as the
@@ -594,6 +587,7 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     runtimeNavigationGenerationRef,
     getCliSubmitContext: () => cliSubmitContextRef.current,
   })
+  const sessionControllerRef = useRef<ChatSessionController | null>(null)
   const sessionController = (sessionControllerRef.current ??=
     new ChatSessionController(
       initialConversationId,
@@ -617,6 +611,7 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
   }, [sessionController])
 
   const {
+    currentConversationId,
     chatMessages,
     compactionState,
     pendingCompactionAnchorMessageId,
@@ -2037,8 +2032,11 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
                           preservedInputMessage: getLatestInputMessage(),
                           preservedReasoningLevel,
                         })
+                        // Puts back the level the queued message was sent
+                        // with; not a new choice to remember for the model.
                         preferencesController.setReasoningLevel(
                           editingReasoningLevel,
+                          { rememberAsDefault: false },
                         )
                         replaceInputMessage({
                           ...removed,

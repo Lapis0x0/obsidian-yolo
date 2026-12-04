@@ -150,33 +150,10 @@ export const normalizeYoloEnabled = (
 }
 
 /**
- * A trust profile belongs to one mode, so the persisted YOLO flag is stored
- * per mode. Ask and Plan have no profile of their own and keep reading and
- * writing Agent's, exactly as they did when it was the only one.
- *
- * The key names a field that both `ConversationOverrideSettings` and
- * `settings.chatOptions` carry, so one lookup serves the per-conversation
- * override and the global default alike.
+ * The overrides / chatOptions patch that stores `enabled` for `mode`. A trust
+ * profile belongs to one mode: Max owns one, and every other mode keeps
+ * Agent's (see `trustProfileForMode`).
  */
-export type YoloPreferenceKey = 'agentYoloEnabled' | 'maxYoloEnabled'
-
-export const yoloPreferenceKeyForMode = (
-  mode: ChatModeSelectOptionValue,
-): YoloPreferenceKey => (mode === 'max' ? 'maxYoloEnabled' : 'agentYoloEnabled')
-
-/** Anything carrying the per-mode YOLO fields: overrides or `chatOptions`. */
-export type YoloPreferenceSource = {
-  agentYoloEnabled?: boolean | null
-  maxYoloEnabled?: boolean | null
-}
-
-/** Reads the YOLO flag `mode` owns out of an overrides / chatOptions record. */
-export const readYoloPreference = (
-  source: YoloPreferenceSource | null | undefined,
-  mode: ChatModeSelectOptionValue,
-): boolean | null | undefined => source?.[yoloPreferenceKeyForMode(mode)]
-
-/** The overrides / chatOptions patch that stores `enabled` for `mode`. */
 export const yoloPreferencePatch = (
   mode: ChatModeSelectOptionValue,
   enabled: boolean,

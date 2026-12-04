@@ -209,11 +209,15 @@ function createPreferencesController(conversationId: string) {
   })
   store.create(conversationId)
   store.setModel(conversationId, 'model-1')
-  return new ConversationPreferencesController(conversationId, {
-    store,
-    getSettings: () => settings,
-    getModuleChatModes: () => [],
-  })
+  const preferencesController = new ConversationPreferencesController(
+    conversationId,
+    {
+      store,
+      getSettings: () => settings,
+      getModuleChatModes: () => [],
+    },
+  )
+  return { preferencesController, preferencesStore: store }
 }
 
 function createDeps(agentService: ReturnType<typeof createMockAgentService>) {
@@ -279,7 +283,8 @@ function createController(
   initialMessages: ChatMessage[] = [],
 ) {
   const agentService = createMockAgentService()
-  const preferencesController = createPreferencesController(conversationId)
+  const { preferencesController, preferencesStore } =
+    createPreferencesController(conversationId)
   const { deps, ...mocks } = createDeps(agentService)
   const controller = new ChatSessionController(
     conversationId,
@@ -295,12 +300,36 @@ function createController(
     preferencesController,
     deps,
   )
-  return { controller, preferencesController, agentService, ...mocks }
+  return {
+    controller,
+    preferencesController,
+    preferencesStore,
+    agentService,
+    ...mocks,
+  }
 }
 
 describe('ChatSessionController', () => {
   afterEach(() => {
     jest.clearAllMocks()
+  })
+
+  it('points the preferences at a conversation the moment it switches to it, so a command issued right after lands there', () => {
+    const { controller, preferencesController, preferencesStore } =
+      createController('c1')
+    preferencesController.connect()
+    preferencesStore.create('c2')
+
+    // "New chat with this agent": the switch and the command run back to
+    // back, before the view renders again.
+    controller.setCurrentConversationId('c2')
+    preferencesController.setModel('model-2')
+
+    expect(preferencesStore.get('c2')?.modelId).toBe('model-2')
+    expect(preferencesStore.get('c1')?.modelId).toBe('model-1')
+    expect(preferencesController.getSnapshot().conversationModelId).toBe(
+      'model-2',
+    )
   })
 
   it('removes a historical user message, drops its per-message maps entries, and persists', async () => {

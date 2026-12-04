@@ -979,7 +979,7 @@ export class AgentToolGateway {
     // Module chat mode tools carry a persisted approval policy fixed at
     // creation time (see `attachChatModeSnapshot`). It fully replaces
     // the normal approval resolution below — in particular it is NOT
-    // affected by `bypassToolApproval` (YOLO) or the mcpManager "always
+    // affected by `isToolApprovalBypassed` (YOLO) or the mcpManager "always
     // allow this conversation" list, which only `shouldAutoExecuteTool`
     // consults. This is what makes `requiresApproval: true` an unconditional
     // per-call confirmation gate.

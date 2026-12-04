@@ -2141,18 +2141,6 @@ export type TranslationKeys = {
       }
     }
     // conversation settings popover
-    conversationSettings?: {
-      openAria?: string
-      chatMemory?: string
-      maxContext?: string
-      sampling?: string
-      temperature?: string
-      topP?: string
-      streaming?: string
-      geminiTools?: string
-      webSearch?: string
-      urlContext?: string
-    }
     notification?: {
       approvalTitle?: string
       approvalBody?: string

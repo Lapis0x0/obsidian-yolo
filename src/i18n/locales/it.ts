@@ -2365,18 +2365,6 @@ export const it: DeepPartial<TranslationKeys> = {
         viewDetails: 'Vedi parametri',
       },
     },
-    conversationSettings: {
-      openAria: 'Impostazioni conversazione',
-      chatMemory: 'Memoria chat',
-      maxContext: 'Contesto massimo',
-      sampling: 'Parametri di campionamento',
-      temperature: 'Temperatura',
-      topP: 'Top p',
-      streaming: 'Streaming',
-      geminiTools: 'Strumenti Gemini',
-      webSearch: 'Ricerca web',
-      urlContext: 'Contesto URL',
-    },
     notification: {
       approvalTitle: 'YOLO richiede la tua conferma',
       approvalBody:
