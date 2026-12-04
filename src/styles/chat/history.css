@@ -343,8 +343,7 @@ input[type='text'].yolo-chat-list-dropdown-item-title-input {
 
 .yolo-chat-list-dropdown-item:hover,
 .yolo-chat-list-dropdown-item:focus-within,
-.yolo-chat-history
-  li.yolo-chat-list-dropdown-item:is(:hover, :focus-within, :has(:hover)) {
+.yolo-chat-history li.yolo-chat-list-dropdown-item:is(:hover, :focus-within) {
   --yolo-chat-list-row-tint: color-mix(
     in srgb,
     var(--background-modifier-hover) 92%,
