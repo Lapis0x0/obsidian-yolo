@@ -9,7 +9,6 @@ import type { AgentConversationRunSummary } from '../../../core/agent/service'
 import { resolveMemoryIndexPaths } from '../../../core/memory/memoryStore'
 import type { ChatConversationMetadata } from '../../../database/json/chat/types'
 import type { ChatProject } from '../../../types/project.types'
-import { getConversationDisplayTitle } from '../../../utils/chat/conversationTitle'
 import { ObsidianIcon } from '../../common/ObsidianIcon'
 import { ScopeEditorModal } from '../../settings/scope/ScopeEditorModal'
 import {
@@ -18,17 +17,10 @@ import {
   workspaceScopeFromRules,
 } from '../../settings/scope/scopeRules'
 import { collectScopeCandidateFiles } from '../../settings/scope/scopeVault'
-import { ChatRuntimeBadge } from '../ChatHistoryList'
-import { TitleEditor } from '../TitleEditor'
-import {
-  type ConversationActions,
-  type ConversationMenuController,
-  ConversationMoreButton,
-  useConversationMenu,
-  useConversationRowProps,
-} from '../useConversationMenu'
+import type { ConversationActions } from '../useConversationMenu'
 
 import { PROJECT_ICONS, projectColorStyle } from './projectAppearance'
+import { ProjectConversations } from './ProjectConversations'
 import { useExistingInstructionFiles } from './ProjectSettingsModal'
 
 /** 项目指令预览只取开头几行，右栏卡片里放不下更多 */
@@ -202,132 +194,6 @@ export function ProjectHomeHeader({
         <div className="yolo-project-home-agent-row">{agentSwitcher}</div>
       ) : null}
     </div>
-  )
-}
-
-function ConversationRow({
-  chat,
-  summary,
-  time,
-  onSelect,
-  menu,
-}: {
-  chat: ChatConversationMetadata
-  summary: AgentConversationRunSummary | undefined
-  time: string
-  onSelect: (conversationId: string) => void
-  menu: ConversationMenuController
-}) {
-  const { t } = useLanguage()
-  const title = getConversationDisplayTitle(
-    chat.title,
-    t('chat.untitledConversation', 'New chat'),
-  )
-  const editing = menu.editingId === chat.id
-  const rowProps = useConversationRowProps({
-    conversationId: chat.id,
-    menu,
-    onSelect,
-  })
-  return (
-    <div
-      className={`yolo-project-home-conversation-row${
-        editing ? ' is-editing' : ''
-      }`}
-    >
-      <button
-        type="button"
-        className={`yolo-project-home-conversation${
-          menu.retryingIds.has(chat.id) ? ' is-retrying' : ''
-        }`}
-        {...rowProps}
-      >
-        <span className="yolo-project-home-conversation-title">
-          <span>{title}</span>
-          {summary?.isActive ? (
-            <span
-              className={`yolo-chat-run-dot is-${
-                summary.isWaitingApproval ? 'waiting' : 'running'
-              }`}
-            />
-          ) : null}
-        </span>
-        {chat.cliSession ? (
-          <ChatRuntimeBadge runtimeId={chat.cliSession.runtimeId} />
-        ) : null}
-        <span className="yolo-project-home-conversation-time">{time}</span>
-      </button>
-      {editing ? (
-        <TitleEditor
-          title={title}
-          className="yolo-project-home-conversation-input"
-          ariaLabel={t(
-            'chat.paneTitle.editingAriaLabel',
-            'Editing conversation title',
-          )}
-          onDone={(nextTitle) => menu.finishEdit(chat.id, nextTitle)}
-        />
-      ) : (
-        <ConversationMoreButton
-          conversationId={chat.id}
-          menu={menu}
-          className="yolo-project-home-conversation-more"
-        />
-      )}
-    </div>
-  )
-}
-
-function ConversationList({
-  conversations,
-  runSummariesByConversationId,
-  onSelectConversation,
-  projects,
-  conversationActions,
-}: Pick<
-  ProjectHomeData,
-  | 'conversations'
-  | 'runSummariesByConversationId'
-  | 'onSelectConversation'
-  | 'projects'
-  | 'conversationActions'
->) {
-  const { t } = useLanguage()
-  const formatRelativeTime = useRelativeTime()
-  const menu = useConversationMenu({
-    conversations,
-    projects,
-    actions: conversationActions,
-  })
-  return (
-    <section className="yolo-project-home-conversations">
-      <div className="yolo-project-home-section-title">
-        <h2>{t('chat.projects.conversations', 'Conversations')}</h2>
-        <span>{conversations.length}</span>
-      </div>
-      {conversations.length === 0 ? (
-        <div className="yolo-project-home-empty">
-          {t(
-            'chat.projects.noConversationsHint',
-            'Conversations you start here belong to this project.',
-          )}
-        </div>
-      ) : (
-        <div className="yolo-project-home-conversation-list">
-          {conversations.map((chat) => (
-            <ConversationRow
-              key={chat.id}
-              chat={chat}
-              summary={runSummariesByConversationId.get(chat.id)}
-              time={formatRelativeTime(chat.updatedAt)}
-              onSelect={onSelectConversation}
-              menu={menu}
-            />
-          ))}
-        </div>
-      )}
-      {menu.element}
-    </section>
   )
 }
 
@@ -532,15 +398,19 @@ export function ProjectHomeBody({
   projects,
   conversationActions,
 }: Omit<ProjectHomeData, 'onOpenSettings'>) {
+  const formatTime = useRelativeTime()
   return (
     <div
       className="yolo-project-home-body"
       style={projectColorStyle(project.color)}
     >
-      <ConversationList
+      <ProjectConversations
+        key={project.id}
+        project={project}
         conversations={conversations}
         runSummariesByConversationId={runSummariesByConversationId}
-        onSelectConversation={onSelectConversation}
+        formatTime={formatTime}
+        onOpen={onSelectConversation}
         projects={projects}
         conversationActions={conversationActions}
       />

@@ -1873,6 +1873,9 @@ export const en: TranslationKeys = {
       runningCount: '{count} running',
       more: 'More',
       conversations: 'Conversations',
+      select: 'Select',
+      selectedCount: '{count} selected',
+      confirmDeleteSelected: 'Click again to delete {count}',
       noConversationsHint:
         'Conversations you start here belong to this project.',
       openInObsidian: 'Open in Obsidian',

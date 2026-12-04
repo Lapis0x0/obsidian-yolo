@@ -1,5 +1,6 @@
 import {
   Check,
+  CheckSquare,
   Download,
   FolderInput,
   FolderOutput,
@@ -24,6 +25,43 @@ import {
 } from './ContextMenu'
 import { PROJECT_ICONS } from './projects/projectAppearance'
 
+/** 「移到项目」里的项：所有项目（勾选当前所在的），在项目里时多一项「移出项目」 */
+export function ProjectMenuItems({
+  projects,
+  currentProjectId,
+  onPick,
+}: {
+  projects: readonly ChatProject[]
+  currentProjectId: string | undefined
+  /** null 表示移出项目 */
+  onPick: (projectId: string | null) => void
+}) {
+  const { t } = useLanguage()
+  return (
+    <>
+      {projects.map((project) => (
+        <ContextMenuItem
+          key={project.id}
+          icon={<ObsidianIcon name={project.icon ?? PROJECT_ICONS[0]} />}
+          label={project.name}
+          trailing={project.id === currentProjectId ? <Check /> : undefined}
+          onClick={() => onPick(project.id)}
+        />
+      ))}
+      {projects.some((project) => project.id === currentProjectId) ? (
+        <>
+          <hr />
+          <ContextMenuItem
+            icon={<FolderOutput />}
+            label={t('chat.projects.removeFromProject', 'Remove from project')}
+            onClick={() => onPick(null)}
+          />
+        </>
+      ) : null}
+    </>
+  )
+}
+
 /**
  * 一条对话的操作菜单。对话列在哪里——侧边栏的对话列表、项目里——都是这一份。
  */
@@ -33,6 +71,7 @@ export function ConversationMenu({
   parentScope,
   onClose,
   onTogglePinned,
+  onStartSelection,
   onRename,
   projects,
   onMoveToProject,
@@ -48,6 +87,8 @@ export function ConversationMenu({
   onClose: (reason: ContextMenuCloseReason | 'picked') => void
   /** 不传则没有置顶这一项（项目里、任务对话不分置顶） */
   onTogglePinned?: () => void
+  /** 不传则没有「选择」这一项（列表不支持多选） */
+  onStartSelection?: () => void
   onRename: () => void
   projects?: readonly ChatProject[]
   /** 不传，或没有任何项目时，没有「移到项目」 */
@@ -84,6 +125,13 @@ export function ConversationMenu({
           onClick={pick(onTogglePinned)}
         />
       ) : null}
+      {onStartSelection ? (
+        <ContextMenuItem
+          icon={<CheckSquare />}
+          label={t('chat.projects.select', 'Select')}
+          onClick={pick(onStartSelection)}
+        />
+      ) : null}
       <ContextMenuItem
         icon={<Pencil />}
         label={t('common.edit', 'Edit')}
@@ -94,33 +142,16 @@ export function ConversationMenu({
           icon={<FolderInput />}
           label={t('chat.projects.moveToProject', 'Move to project')}
         >
-          {projects.map((project) => {
-            const current = project.id === conversation.projectId
-            return (
-              <ContextMenuItem
-                key={project.id}
-                icon={<ObsidianIcon name={project.icon ?? PROJECT_ICONS[0]} />}
-                label={project.name}
-                trailing={current ? <Check /> : undefined}
-                onClick={pick(() => {
-                  if (!current) onMoveToProject(project.id)
-                })}
-              />
-            )
-          })}
-          {projects.some((project) => project.id === conversation.projectId) ? (
-            <>
-              <hr />
-              <ContextMenuItem
-                icon={<FolderOutput />}
-                label={t(
-                  'chat.projects.removeFromProject',
-                  'Remove from project',
-                )}
-                onClick={pick(() => onMoveToProject(null))}
-              />
-            </>
-          ) : null}
+          <ProjectMenuItems
+            projects={projects}
+            currentProjectId={conversation.projectId}
+            onPick={(projectId) => {
+              onClose('picked')
+              if (projectId !== conversation.projectId) {
+                onMoveToProject(projectId)
+              }
+            }}
+          />
         </ContextSubmenu>
       ) : null}
       {isCli ? null : (

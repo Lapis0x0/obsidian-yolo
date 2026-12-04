@@ -1730,6 +1730,9 @@ export const it: DeepPartial<TranslationKeys> = {
       runningCount: '{count} in esecuzione',
       more: 'Altro',
       conversations: 'Conversazioni',
+      select: 'Seleziona',
+      selectedCount: '{count} selezionate',
+      confirmDeleteSelected: 'Clicca di nuovo per eliminarne {count}',
       noConversationsHint:
         'Le conversazioni avviate qui appartengono a questo progetto.',
       openInObsidian: 'Apri in Obsidian',

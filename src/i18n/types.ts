@@ -1607,6 +1607,9 @@ export type TranslationKeys = {
       runningCount?: string
       more?: string
       conversations?: string
+      select?: string
+      selectedCount?: string
+      confirmDeleteSelected?: string
       noConversationsHint?: string
       openInObsidian?: string
       memoryCount?: string

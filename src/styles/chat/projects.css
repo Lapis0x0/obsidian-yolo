@@ -698,8 +698,74 @@ button.yolo-project-home-button:hover {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 0 10px 10px;
+  /* 选中后换成操作条，高度不变。上面 4px 是操作条吸顶时的留白，平时用负的
+   * 外边距抵掉，文字仍与右栏卡片的上沿齐平 */
+  box-sizing: border-box;
+  height: 38px;
+  margin-top: -4px;
+  padding: 4px 10px 0;
   border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* 选中后的操作条：列表往下滚时停在页面顶上。左边补一段底色，盖住留白里滚过
+ * 的复选框 */
+.is-selecting > .yolo-project-home-section-title {
+  position: sticky;
+  top: var(--yolo-project-home-sticky-top, 0);
+  z-index: 1;
+  align-items: flex-start;
+  background: var(--background-primary);
+  box-shadow: -32px 0 0 var(--background-primary);
+}
+
+.yolo-project-home-selection-actions {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  /* 按钮比文字高，往上收，文字仍与左边的「已选」同一行 */
+  margin-block: -2px;
+  margin-inline-end: -8px;
+}
+
+.yolo-project-home-selection-actions button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--yolo-font-ui);
+  cursor: pointer;
+}
+
+.yolo-project-home-selection-actions button:is(:hover, [aria-expanded='true']) {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.yolo-project-home-selection-actions
+  button.is-danger:is(:hover, .is-confirming) {
+  color: var(--color-red);
+}
+
+.yolo-project-home-selection-actions button svg {
+  flex-shrink: 0;
+}
+
+.yolo-project-home-selection-actions button span {
+  overflow: hidden;
+  color: inherit;
+  font-size: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .yolo-project-home-section-title h2 {
@@ -763,6 +829,88 @@ button.yolo-project-home-conversation.is-retrying
   opacity: 0.45;
 }
 
+/* 复选框：在列表左侧的留白里，悬停时浮出，选择状态下常驻，标题不移位。留白
+ * 不够时（窄屏）平时没有，选择状态下放进行里，各行一起让出位置 */
+button.yolo-project-home-conversation-check {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -32px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.yolo-project-home-conversations:not(.has-gutter)
+  button.yolo-project-home-conversation-check {
+  display: none;
+  inset-inline-start: 0;
+}
+
+.yolo-project-home-conversations.is-selecting:not(.has-gutter) {
+  button.yolo-project-home-conversation-check {
+    display: grid;
+  }
+
+  button.yolo-project-home-conversation {
+    padding-inline-start: 32px;
+  }
+}
+
+.yolo-project-home-conversation-check > span {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--text-faint);
+  border-radius: 4px;
+  color: transparent;
+}
+
+.yolo-project-home-conversation-row.is-selected
+  .yolo-project-home-conversation-check
+  > span {
+  border-color: var(--yolo-project-color);
+  background: var(--yolo-project-color);
+  color: var(--background-primary);
+}
+
+.is-selecting button.yolo-project-home-conversation-check,
+.yolo-project-home-conversation-row:hover
+  > button.yolo-project-home-conversation-check,
+button.yolo-project-home-conversation-check:focus-visible {
+  opacity: 1;
+}
+
+.yolo-project-home-conversation-row.is-editing
+  > button.yolo-project-home-conversation-check {
+  visibility: hidden;
+}
+
+.yolo-project-home-conversation-row.is-selected
+  > button.yolo-project-home-conversation {
+  background: color-mix(in srgb, var(--yolo-project-color) 12%, transparent);
+}
+
+/* 框选的框，挂在 body 上，见 marqueeSelection.ts */
+.yolo-marquee {
+  position: fixed;
+  z-index: 1000;
+  border: 1px solid
+    color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+  pointer-events: none;
+}
+
 /* 行尾的 ⋯：悬停时出现在时间的位置上。移动端没有 ⋯，点过的行会一直算悬停，
  * 时间不能因此消失 */
 button.yolo-project-home-conversation-more {
@@ -799,7 +947,8 @@ body:not(.is-mobile)
     opacity: 1;
   }
 
-  > .yolo-project-home-conversation .yolo-project-home-conversation-time {
+  > .yolo-project-home-conversation:has(+ .yolo-project-home-conversation-more)
+    .yolo-project-home-conversation-time {
     opacity: 0;
   }
 }

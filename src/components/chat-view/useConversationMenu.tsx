@@ -43,10 +43,13 @@ export function useConversationMenu({
   conversations,
   projects,
   actions,
+  onStartSelection,
 }: {
   conversations: readonly ChatConversationMetadata[]
   projects: readonly ChatProject[]
   actions: ConversationActions
+  /** 列表支持多选时，菜单里多一项「选择」 */
+  onStartSelection?: (conversationId: string) => void
 }): ConversationMenuController {
   const [menu, setMenu] = useState<{
     conversationId: string
@@ -97,6 +100,11 @@ export function useConversationMenu({
           conversation={conversation}
           anchor={menu.anchor}
           onClose={close}
+          onStartSelection={
+            onStartSelection
+              ? () => onStartSelection(conversation.id)
+              : undefined
+          }
           onRename={() => setEditingId(conversation.id)}
           projects={projects}
           onMoveToProject={(projectId) =>
@@ -133,32 +141,37 @@ export function useConversationMenu({
   }
 }
 
-/** 一行对话的按钮：点击打开，右键、移动端长按打开菜单 */
+/** 一行对话的按钮：点击打开，右键、移动端长按打开菜单（默认是这一条的菜单） */
 export function useConversationRowProps({
   conversationId,
   menu,
   onSelect,
+  onOpenMenu = (anchor) => menu.open(conversationId, anchor),
 }: {
   conversationId: string
   menu: ConversationMenuController
-  onSelect: (conversationId: string) => void
+  onSelect: (
+    conversationId: string,
+    event: MouseEvent<HTMLButtonElement>,
+  ) => void
+  onOpenMenu?: (anchor: ContextMenuAnchor) => void
 }) {
   const isMobile = Platform.isMobileApp
   const longPress = useLongPress<HTMLButtonElement>({
     enabled: isMobile,
-    onLongPress: (element) => menu.open(conversationId, { element }),
+    onLongPress: (element) => onOpenMenu({ element }),
   })
   return {
     ...longPress.handlers,
     onPointerLeave: longPress.cancel,
-    onClick: () => {
-      if (!longPress.consumeClick()) onSelect(conversationId)
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (!longPress.consumeClick()) onSelect(conversationId, event)
     },
     onContextMenu: (event: MouseEvent<HTMLButtonElement>) => {
       event.preventDefault()
       // 安卓长按也会发这个事件，移动端一律走上面的长按
       if (isMobile) return
-      menu.open(conversationId, {
+      onOpenMenu({
         element: event.currentTarget,
         pointer: { x: event.clientX, y: event.clientY },
       })
