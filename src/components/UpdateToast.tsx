@@ -490,16 +490,10 @@ function UpdateToast() {
               <button
                 type="button"
                 className="yolo-update-toast-secondary-btn"
-                title={t(
-                  'update.openInstallGuide',
-                  'How to update',
-                )}
+                title={t('update.openInstallGuide', 'How to update')}
                 onClick={openInstallGuide}
               >
-                {t(
-                  'update.openInstallGuide',
-                  'How to update',
-                )}
+                {t('update.openInstallGuide', 'How to update')}
               </button>
             ) : null}
             <button
