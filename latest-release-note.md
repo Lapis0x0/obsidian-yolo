@@ -1,37 +1,67 @@
-## 1.6.17 Subagent Control & Long-Session Stability 🛡️
+## 1.7.0 Projects & Intelligence UI ✨
 
-### Subagents
+> YOLO has left the official Obsidian plugin directory. Your installation keeps working; see the end of these notes for how to keep updating.
 
-- Fixed subagent delegation failing permanently after its allowed models were cleared. (#643)
-- Stopping a conversation now also cancels the subagents it dispatched. (#647)
-- The Activity & Reminders panel now lists running subagents, and clicking one opens its details; clicking a conversation entry no longer opens a duplicate window. (#645)
+### Projects and interface
 
-### Context and requests
+- Introduced the all-new Projects system and sidebar design, improving the UI/UX.
+- Added the visual, interactive Intelligence UI, making AI answers richer.
+- Unified the global font and font-size design.
+- Reply statistics are now hidden by default.
 
-- Fixed a single oversized terminal output filling up the context and leaving the conversation unable to continue; stopping now also aborts an in-progress context compaction. (#652)
-- Request timeouts now get their own message suggesting a longer timeout; the context-usage popover now follows the server-reported total, removing the mismatch between the usage percentage and the breakdown total. (#646)
+### Agents and connections
 
-### Review and progress feedback
+- Added Antigravity CLI as an Agent runtime. (#671)
+- Mobile now supports connecting to remote HTTP MCP servers. (#669)
 
-- Improved the review view experience. (#622)
-- Improved how collapsed multi-tool calls look.
+### Fixes
+
+- Fixed the "Quote" button not appearing when a drag selection starts from the blank area outside the reply body. (#667)
+- Fixed replies that were fully received being treated as failed when the connection dropped abnormally. (#661)
+- Fixed the reading position jumping back after switching away from a chat opened in a tab and back. (#658)
+- Fixed clicking "Apply" doing nothing in reading view. (#659)
+- Fixed no skills in a skill directory showing up when it contains a single broken link. (#654)
+
+### About leaving the official plugin directory
+
+Because the main plugin's auto-updater and on-demand module downloads don't fit Obsidian's new review rules, YOLO was removed from the official plugin directory in late November 2026. Development continues as usual.
+
+- Desktop: we recommend BRAT, or setting "Settings → YOLO → Other → Updates" to "Update automatically".
+- Mobile: the main plugin can't update itself, so install BRAT and enter Lapis0x0/obsidian-yolo under "Add beta plugin".
+
+The full story is in the README of the GitHub repository.
 
 ---
 
-## 1.6.17 子 Agent 管控与长会话稳定性 🛡️
+## 1.7.0 项目系统与 Intelligence UI ✨
 
-### 子 Agent
+> YOLO 已离开 Obsidian 官方插件目录。已安装的插件照常可用，如何继续更新详见文末说明。
 
-- 修复子 Agent 可用模型被清空后委派永久失败的问题。（#643）
-- 停止会话时一并取消它派出的子 Agent。（#647）
-- 活动与提醒面板列出运行中的子 Agent，点击直达详情；点击会话条目不再重复打开窗口。（#645）
+### 项目与界面
 
-### 上下文与请求
+- 引入全新的「项目」系统与侧边栏设计，优化 UIUX 交互。
+- 新增可视化交互 Intelligence UI，提高 AI 回答的内容丰富度。
+- 统一全局字体字号设计。
+- 回复统计现在将会默认隐藏。
 
-- 修复单条超长终端输出撑爆上下文导致会话无法继续的问题；停止时同时中止进行中的上下文压缩。（#652）
-- 请求超时单独提示并引导调大超时；上下文用量弹层以服务端总量为准，消除占用百分比与明细总数的矛盾。（#646）
+### Agent 与连接
 
-### 审阅与进度反馈
+- 新增 Antigravity CLI 作为 Agent 运行时。（#671）
+- 移动端支持连接远程 HTTP 的 MCP 服务。（#669）
 
-- 优化审阅视图的体验。（#622）
-- 优化多工具调用折叠的样式表现。
+### 问题修复
+
+- 修复从回复正文外侧空白处开始拖选时不出现「引用」按钮的问题。（#667）
+- 修复回复已完整收到、但连接异常断开时被误判为失败的问题。（#661）
+- 修复聊天开在标签页时，切走再切回后阅读位置往回跳跃的问题。（#658）
+- 修复阅读视图下点「应用」没有反应的问题。（#659）
+- 修复技能目录里有一条断链时，整个目录的技能都不显示的问题。（#654）
+
+### 关于离开官方插件目录
+
+由于主插件的自动更新和模块的按需下载不符合 Obsidian 新的审核规则，YOLO 于 2026 年 11 月底被移出官方插件目录，项目照常开发和维护。
+
+- 桌面端：建议使用 BRAT，或在「设置 → YOLO → 其他 → 更新方式」中选择「自动更新」。
+- 移动端：主插件无法自行更新，需要安装 BRAT，在「Add beta plugin」中填入 Lapis0x0/obsidian-yolo。
+
+完整说明见 GitHub 仓库的 README。
