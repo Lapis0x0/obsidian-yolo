@@ -73,6 +73,7 @@ Verify what you touched: host code → type-check + relevant tests; module code 
 Obsidian popouts are separate BrowserWindows. Plugin JS still runs in one realm, but each window has its own `document`, `window`, and keymap. Global `document` / `window` are the **main** window.
 
 - View-local DOM work (portals, listeners, `requestAnimationFrame`, `ResizeObserver`, `IntersectionObserver`, `getComputedStyle`, `activeElement`, timers) must use the node's `ownerDocument` / `defaultView`. Use `src/utils/dom/window-context.ts`; do not default to the globals.
+- Each window has its own DOM constructors, so `instanceof HTMLElement` (or `Node`, `MouseEvent`, …) is false for everything in a popout. Use `isInstanceOf` from the same file; ESLint rejects the native form.
 - Keyboard, Escape layering, and menus belong to Obsidian's keymap (`Scope` + `app.keymap.pushScope` / `popScope`, `Menu`, `Modal`). A React `onKeyDown` plus Radix/document-capture stack only sees keys that reach a node in that document, so it works in the main window and fails in the popout.
 - Overlay, shortcut, and portal behavior is not done until it has been checked in a popout, not only the main window.
 

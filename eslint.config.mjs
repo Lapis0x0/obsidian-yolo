@@ -69,6 +69,28 @@ const typescriptRuleOverrides = {
   ],
 }
 
+// A popout window has its own DOM constructors, so `instanceof` against the main
+// window's is false for everything in it. Request bodies (`Blob`, `File`) are
+// made by the plugin itself and stay out of this.
+const domTypeName =
+  '/^(?:EventTarget|Node|Element|Text|CharacterData|Document|DocumentFragment|ShadowRoot|Window|Range|Selection|HTML\\w*Element|SVG\\w*Element|\\w*Event)$/'
+const crossWindowInstanceofMessage =
+  "False for everything in a popout window. Use isInstanceOf (src/utils/dom/window-context.ts), or in a module check the shape (e.g. asElement / asNode in whiteboard). For a clipboard event: `'clipboardData' in event`."
+
+const crossWindowRules = {
+  'no-restricted-syntax': [
+    'error',
+    {
+      selector: `BinaryExpression[operator='instanceof'][right.name=${domTypeName}]`,
+      message: crossWindowInstanceofMessage,
+    },
+    {
+      selector: `BinaryExpression[operator='instanceof'][right.object.name=/^(?:window|globalThis|activeWindow)$/][right.property.name=${domTypeName}]`,
+      message: crossWindowInstanceofMessage,
+    },
+  ],
+}
+
 const typedConfigs = [
   ...tseslint.configs.recommended,
   ...tseslint.configs.strict,
@@ -112,7 +134,7 @@ export default tseslint.config(
         tsconfigRootDir: __dirname,
       },
     },
-    rules: typescriptRuleOverrides,
+    rules: { ...typescriptRuleOverrides, ...crossWindowRules },
   },
   {
     ignores: [
