@@ -1,5 +1,5 @@
 import { ChevronDown, PanelLeft, Search, SquarePen } from 'lucide-react'
-import { Scope } from 'obsidian'
+import { Platform, Scope } from 'obsidian'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useApp } from '../../../contexts/app-context'
@@ -39,7 +39,7 @@ type ChatSidebarProps = {
   onToggle: () => void
   /** 侧边栏元素挂上 / 卸下时回调，宽度由布局 hook 直接写在元素上 */
   registerSidebar: (element: HTMLElement | null) => void
-  /** 常驻列右边缘的拖拽把手，拖动调整宽度 */
+  /** 常驻列、抽屉右边缘的拖拽把手，拖动调整宽度 */
   resizeHandleProps: ChatSidebarResizeHandleProps
   onNewChat: () => void
   /** 新对话菜单、钉住的 Agent：用指定的 Agent 开新对话 */
@@ -364,7 +364,7 @@ export function ChatSidebar({
             </div>
           </div>
         </div>
-        {layout === 'column' ? (
+        {layout === 'column' || (isDrawer && !Platform.isMobile) ? (
           <div
             className="yolo-chat-sidebar-resize-handle"
             role="separator"

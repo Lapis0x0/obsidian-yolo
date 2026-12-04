@@ -6,7 +6,7 @@
  * 下边缘；对话容器仍然留在原来的内边距里，排版不受影响。
  */
 
-/* 常驻列的宽度。用户拖出来的宽度由 useChatSidebarLayout.ts 直接写在用到它的
+/* 常驻列、抽屉的宽度。用户拖出来的宽度由 useChatSidebarLayout.ts 直接写在用到它的
  * 两个元素上：侧边栏自己，和要按它让出位置的原生标题栏（见 topbar.css）。
  * 注册成不继承的属性：普通自定义属性会继承，拖动时每一帧改它，浏览器都要把
  * 侧边栏里上千个节点的样式重算一遍，拖起来一卡一卡的；不继承就只重算这一个
@@ -215,7 +215,7 @@ hr.yolo-chat-sidebar-rail-divider {
   inset-block: 0;
   inset-inline-start: 0;
   z-index: 20;
-  width: min(var(--yolo-chat-sidebar-width), 85%);
+  width: var(--yolo-chat-sidebar-width);
   box-shadow: var(--shadow-l);
   transform: translateX(calc(-100% - var(--yolo-chat-shell-pad-inline-start)));
   /* 关着时不画：藏在屏幕外，阴影也会漏进对话区。滑出去之后才藏 */

@@ -27,6 +27,8 @@ const SIDEBAR_MIN_WIDTH = 200
 const SIDEBAR_MAX_WIDTH = 480
 /** 对话区至少留这么宽，侧边栏拖宽时不能把它挤得更窄 */
 const CHAT_MIN_WIDTH = 500
+/** 抽屉盖在对话上，最多盖住这么多，总要露出一截对话可以点回去 */
+const DRAWER_MAX_RATIO = 0.85
 /**
  * 对话外壳至少这么宽才常驻侧边栏：默认宽度的侧边栏加上一段读起来不局促的
  * 对话区。右侧栏里的 YOLO Chat 通常窄于它，于是走抽屉。
@@ -38,6 +40,12 @@ const WIDTH_STORAGE_KEY = 'yolo-chat-sidebar-width'
 
 const clampWidth = (width: number) =>
   Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)))
+
+/** 外壳这么宽时侧边栏最宽能到多少 */
+const maxWidthIn = (shellWidth: number) =>
+  shellWidth >= SIDEBAR_COLUMN_MIN_SHELL_WIDTH
+    ? Math.max(SIDEBAR_MIN_WIDTH, shellWidth - CHAT_MIN_WIDTH)
+    : shellWidth * DRAWER_MAX_RATIO
 
 function readStoredWidth(app: App): number {
   const stored = Number(app.loadLocalStorage(WIDTH_STORAGE_KEY))
@@ -83,14 +91,9 @@ export function useChatSidebarLayout(
     const shell = shellRef.current
     if (!shell) return
     const shellWidth = shellWidthRef.current
-    // 常驻列要给对话区留出位置；抽屉盖在对话上，宽度上限交给 CSS（外壳的 85%）
-    const width =
-      shellWidth >= SIDEBAR_COLUMN_MIN_SHELL_WIDTH
-        ? Math.max(
-            SIDEBAR_MIN_WIDTH,
-            Math.min(preferredWidthRef.current, shellWidth - CHAT_MIN_WIDTH),
-          )
-        : preferredWidthRef.current
+    // 还没量到外壳
+    if (shellWidth === 0) return
+    const width = Math.min(preferredWidthRef.current, maxWidthIn(shellWidth))
     for (const target of widthTargets(shell, sidebarRef.current)) {
       target.setCssProps({ '--yolo-chat-sidebar-width': `${width}px` })
     }
@@ -199,7 +202,13 @@ export function useChatSidebarLayout(
     onPointerMove: (event: ReactPointerEvent<HTMLElement>) => {
       const drag = dragRef.current
       if (!drag) return
-      setPreferredWidth(drag.startWidth + event.clientX - drag.startX)
+      // 拖过头时停在此刻的上限，不记下一个看不见的宽度
+      setPreferredWidth(
+        Math.min(
+          drag.startWidth + event.clientX - drag.startX,
+          maxWidthIn(shellWidthRef.current),
+        ),
+      )
     },
     onLostPointerCapture: (event: ReactPointerEvent<HTMLElement>) => {
       event.currentTarget.classList.remove('is-dragging')
