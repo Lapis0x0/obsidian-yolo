@@ -17,6 +17,10 @@ import type { ConversationActions } from '../useConversationMenu'
 import { PinnedAgents } from './PinnedAgents'
 import { DROP_HISTORY_ATTRIBUTE, animateListChange } from './sidebarListMotion'
 import { SidebarProjects } from './SidebarProjects'
+import {
+  SIDEBAR_FADE_ATTRIBUTE,
+  SIDEBAR_ITEM_ATTRIBUTE,
+} from './sidebarToggleMotion'
 import type {
   ChatSidebarLayout,
   ChatSidebarResizeHandleProps,
@@ -150,6 +154,7 @@ export function ChatSidebar({
   const pendingSearchRef = useRef(false)
 
   const isDrawer = layout === 'drawer'
+  const isRail = layout === 'rail'
   const isHidden = isDrawer && !drawerOpen
 
   // inert 没有进 React 18 的 props 类型，直接写 DOM 属性。关着的抽屉不可聚焦、
@@ -172,7 +177,7 @@ export function ChatSidebar({
   }, [app, drawerOpen, isDrawer, onCloseDrawer])
 
   useEffect(() => {
-    if (layout === 'rail' || !pendingSearchRef.current) return
+    if (isRail || !pendingSearchRef.current) return
     if (isDrawer && !drawerOpen) return
     pendingSearchRef.current = false
     historyHandleRef.current?.focusSearch()
@@ -180,7 +185,7 @@ export function ChatSidebar({
 
   handleRef.current = {
     openSearch: () => {
-      if (layout === 'rail') {
+      if (isRail) {
         pendingSearchRef.current = true
         onToggle()
         return
@@ -201,45 +206,18 @@ export function ChatSidebar({
   const newChatLabel = t('chat.newChat', 'New chat')
   const searchLabel = t('sidebar.chatSidebar.search', 'Search conversations')
 
-  if (layout === 'rail') {
-    return (
-      <aside
-        ref={setAside}
-        className="yolo-chat-sidebar yolo-chat-sidebar--rail"
-      >
-        <button
-          type="button"
-          className="yolo-chat-sidebar-rail-button yolo-chat-sidebar-rail-button--primary"
-          aria-label={newChatLabel}
-          onClick={onNewChat}
-        >
-          <SquarePen size={16} />
-        </button>
-        <button
-          type="button"
-          className="yolo-chat-sidebar-rail-button"
-          aria-label={searchLabel}
-          onClick={() => handleRef.current?.openSearch()}
-        >
-          <Search size={16} />
-        </button>
-        <PinnedAgents
-          cliRuntimeScope={cliRuntimeScope}
-          compact
-          onStart={onNewChatWithAgent}
-        />
-        <div className="yolo-chat-sidebar-rail-spacer" />
-        <button
-          type="button"
-          className="yolo-chat-sidebar-rail-button"
-          aria-label={t('sidebar.chatSidebar.expand', 'Expand sidebar')}
-          onClick={onToggle}
-        >
-          <PanelLeft size={16} />
-        </button>
-      </aside>
-    )
-  }
+  const searchButton = (
+    <button
+      type="button"
+      className={isRail ? 'yolo-chat-sidebar-rail-button' : 'clickable-icon'}
+      aria-label={searchLabel}
+      onClick={() => handleRef.current?.openSearch()}
+      // 两种形态里的搜索隔得远，中间还有新对话，不滑过去，各自淡入
+      {...{ [SIDEBAR_ITEM_ATTRIBUTE]: isRail ? 'rail-search' : 'search' }}
+    >
+      <Search size={16} />
+    </button>
+  )
 
   return (
     <>
@@ -256,122 +234,134 @@ export function ChatSidebar({
           drawerOpen ? ' is-open' : ''
         }`}
       >
-        <div className="yolo-chat-sidebar-header">
-          <span className="yolo-chat-sidebar-title">
-            {t('sidebar.chatSidebar.title', 'YOLO')}
-          </span>
-          <button
-            type="button"
-            className="clickable-icon"
-            aria-label={searchLabel}
-            onClick={() => historyHandleRef.current?.focusSearch()}
-          >
-            <Search size={16} />
-          </button>
-          <button
-            type="button"
-            className="clickable-icon"
-            aria-label={
-              isDrawer
-                ? t('sidebar.chatSidebar.close', 'Close sidebar')
-                : t('sidebar.chatSidebar.collapse', 'Collapse sidebar')
-            }
-            onClick={isDrawer ? onCloseDrawer : onToggle}
-          >
-            <PanelLeft size={16} />
-          </button>
-        </div>
-        <div className="yolo-chat-sidebar-actions">
-          <div className="yolo-chat-sidebar-new-chat">
+        {/* 面板始终是常驻列那么宽，窄轨只露出它的左边一条 */}
+        <div className="yolo-chat-sidebar-panel">
+          <div className="yolo-chat-sidebar-header">
+            <span
+              className="yolo-chat-sidebar-title"
+              {...{ [SIDEBAR_FADE_ATTRIBUTE]: 'title' }}
+            >
+              {t('sidebar.chatSidebar.title', 'YOLO')}
+            </span>
+            {isRail ? null : searchButton}
             <button
               type="button"
-              className="yolo-chat-sidebar-new-chat-main"
-              onClick={() => {
-                onNewChat()
-                closeIfDrawer()
-              }}
+              className="clickable-icon"
+              aria-label={
+                isRail
+                  ? t('sidebar.chatSidebar.expand', 'Expand sidebar')
+                  : isDrawer
+                    ? t('sidebar.chatSidebar.close', 'Close sidebar')
+                    : t('sidebar.chatSidebar.collapse', 'Collapse sidebar')
+              }
+              onClick={isDrawer ? onCloseDrawer : onToggle}
+              {...{ [SIDEBAR_ITEM_ATTRIBUTE]: 'toggle' }}
             >
-              <SquarePen size={16} />
-              <span>{newChatLabel}</span>
+              <PanelLeft size={16} />
             </button>
-            <AgentPicker
-              onPick={(ref) => {
+          </div>
+          <div className="yolo-chat-sidebar-actions">
+            <div className="yolo-chat-sidebar-new-chat">
+              <button
+                type="button"
+                className="yolo-chat-sidebar-new-chat-main"
+                aria-label={isRail ? newChatLabel : undefined}
+                onClick={() => {
+                  onNewChat()
+                  closeIfDrawer()
+                }}
+              >
+                <SquarePen size={16} />
+                <span className="yolo-chat-sidebar-new-chat-label">
+                  {newChatLabel}
+                </span>
+              </button>
+              <AgentPicker
+                onPick={(ref) => {
+                  onNewChatWithAgent(ref)
+                  closeIfDrawer()
+                }}
+                cliRuntimeScope={cliRuntimeScope}
+                triggerClassName="yolo-chat-sidebar-new-chat-menu"
+                triggerLabel={t(
+                  'chat.agentPicker.newChatWithAgent',
+                  'New chat with an agent',
+                )}
+                triggerContent={<ChevronDown size={14} />}
+              />
+            </div>
+            <PinnedAgents
+              cliRuntimeScope={cliRuntimeScope}
+              compact={isRail}
+              onStart={(ref) => {
                 onNewChatWithAgent(ref)
                 closeIfDrawer()
               }}
-              cliRuntimeScope={cliRuntimeScope}
-              triggerClassName="yolo-chat-sidebar-new-chat-menu"
-              triggerLabel={t(
-                'chat.agentPicker.newChatWithAgent',
-                'New chat with an agent',
-              )}
-              triggerContent={<ChevronDown size={14} />}
             />
+            {isRail ? (
+              <>
+                <hr className="yolo-chat-sidebar-rail-divider" />
+                {searchButton}
+              </>
+            ) : null}
           </div>
-          <PinnedAgents
-            cliRuntimeScope={cliRuntimeScope}
-            compact={false}
-            onStart={(ref) => {
-              onNewChatWithAgent(ref)
-              closeIfDrawer()
-            }}
-          />
-        </div>
-        <div
-          ref={setScrollElement}
-          className="yolo-chat-sidebar-scroll yolo-scrollbar-autohide"
-        >
-          {historyExclusive ? null : (
-            <SidebarProjects
-              projects={projects ?? []}
-              chatList={chatList}
-              currentConversationId={currentConversationId}
-              currentProjectId={currentProjectId}
-              expandedIds={expandedProjectIds}
-              onSetExpanded={setProjectExpanded}
-              runSummariesByConversationId={runSummariesByConversationId}
-              onOpenProject={(project) => {
-                onOpenProject(project)
-                closeIfDrawer()
-              }}
-              onOpenProjectSettings={onOpenProjectSettings}
-              onDeleteProject={onDeleteProject}
-              onCreateProject={() => onOpenProjectSettings()}
-              conversationActions={animatedActions}
-              onSelectConversation={(conversationId) => {
-                closeIfDrawer()
-                if (conversationId === currentConversationId) return
-                void onSelectConversation(conversationId)
-              }}
-            />
-          )}
-          {/* 置顶和其余对话两个列表的范围，见 useSidebarConversationSort */}
-          <div {...{ [DROP_HISTORY_ATTRIBUTE]: '' }}>
-            <ChatHistoryList
-              chatList={chatList}
-              projects={projects}
-              onMoveToProject={animatedActions.onMoveToProject}
-              sortable
-              onExclusiveViewChange={setHistoryExclusive}
-              currentConversationId={currentConversationId}
-              runSummariesByConversationId={runSummariesByConversationId}
-              onSelect={(conversationId) => {
-                closeIfDrawer()
-                if (conversationId === currentConversationId) return
-                return onSelectConversation(conversationId)
-              }}
-              onDelete={animatedActions.onDeleteConversation}
-              onUpdateTitle={conversationActions.onUpdateTitle}
-              onTogglePinned={(conversationId) =>
-                animateListChange(scrollElement, conversationId, () =>
-                  onTogglePinned(conversationId),
-                )
-              }
-              onRetryTitle={conversationActions.onRetryTitle}
-              onExportConversation={conversationActions.onExportConversation}
-              onIdleEscape={isDrawer ? onCloseDrawer : undefined}
-              handleRef={historyHandleRef}
-            />
+          <div
+            ref={setScrollElement}
+            className="yolo-chat-sidebar-scroll yolo-scrollbar-autohide"
+            {...{ [SIDEBAR_FADE_ATTRIBUTE]: 'list' }}
+          >
+            {historyExclusive ? null : (
+              <SidebarProjects
+                projects={projects ?? []}
+                chatList={chatList}
+                currentConversationId={currentConversationId}
+                currentProjectId={currentProjectId}
+                expandedIds={expandedProjectIds}
+                onSetExpanded={setProjectExpanded}
+                runSummariesByConversationId={runSummariesByConversationId}
+                onOpenProject={(project) => {
+                  onOpenProject(project)
+                  closeIfDrawer()
+                }}
+                onOpenProjectSettings={onOpenProjectSettings}
+                onDeleteProject={onDeleteProject}
+                onCreateProject={() => onOpenProjectSettings()}
+                conversationActions={animatedActions}
+                onSelectConversation={(conversationId) => {
+                  closeIfDrawer()
+                  if (conversationId === currentConversationId) return
+                  void onSelectConversation(conversationId)
+                }}
+              />
+            )}
+            {/* 置顶和其余对话两个列表的范围，见 useSidebarConversationSort */}
+            <div {...{ [DROP_HISTORY_ATTRIBUTE]: '' }}>
+              <ChatHistoryList
+                chatList={chatList}
+                projects={projects}
+                onMoveToProject={animatedActions.onMoveToProject}
+                sortable
+                onExclusiveViewChange={setHistoryExclusive}
+                currentConversationId={currentConversationId}
+                runSummariesByConversationId={runSummariesByConversationId}
+                onSelect={(conversationId) => {
+                  closeIfDrawer()
+                  if (conversationId === currentConversationId) return
+                  return onSelectConversation(conversationId)
+                }}
+                onDelete={animatedActions.onDeleteConversation}
+                onUpdateTitle={conversationActions.onUpdateTitle}
+                onTogglePinned={(conversationId) =>
+                  animateListChange(scrollElement, conversationId, () =>
+                    onTogglePinned(conversationId),
+                  )
+                }
+                onRetryTitle={conversationActions.onRetryTitle}
+                onExportConversation={conversationActions.onExportConversation}
+                onIdleEscape={isDrawer ? onCloseDrawer : undefined}
+                handleRef={historyHandleRef}
+              />
+            </div>
           </div>
         </div>
         {layout === 'column' ? (

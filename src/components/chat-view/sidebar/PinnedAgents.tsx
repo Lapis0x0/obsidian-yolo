@@ -13,6 +13,11 @@ import {
   togglePinnedAgent,
 } from '../agent-picker/agentRef'
 
+import {
+  SIDEBAR_FADE_ATTRIBUTE,
+  SIDEBAR_ITEM_ATTRIBUTE,
+} from './sidebarToggleMotion'
+
 /**
  * 钉住的 Agent 能不能显示：Agent 被删了、或这台设备上没有 CLI 运行时，就不
  * 显示，但不从设置里删掉——换回桌面端或重建同名 Agent 后它还在。
@@ -100,11 +105,15 @@ function PinnedAgentButton({
         className={`yolo-chat-sidebar-pinned-agent-icon is-${
           agent.kind === 'assistant' ? 'yolo' : 'cli'
         }`}
+        {...{ [SIDEBAR_ITEM_ATTRIBUTE]: `agent:${serializeAgentRef(agent)}` }}
       >
         {display.icon}
       </span>
       {compact ? null : (
-        <span className="yolo-chat-sidebar-pinned-agent-name">
+        <span
+          className="yolo-chat-sidebar-pinned-agent-name"
+          {...{ [SIDEBAR_FADE_ATTRIBUTE]: `name:${serializeAgentRef(agent)}` }}
+        >
           {/* 一行只有 48px：CLI 的名字取第一个词（Claude Code → Claude），
               完整名字在 aria-label 里 */}
           {agent.kind === 'assistant'

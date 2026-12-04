@@ -1,0 +1,231 @@
+import {
+  MOTION_DURATION_ENTER_S,
+  MOTION_DURATION_FEEDBACK_S,
+  MOTION_EASE_OUT_CSS,
+} from '../../../styles/tokens/motion'
+
+/**
+ * 侧边栏在常驻列和窄轨之间切换时的动画。布局一次到位，动画只把看得见的东西
+ * 从旧位置送到新位置，不逐帧重排，长对话也不卡：
+ *
+ * - 侧边栏的面板始终是常驻列那么宽，窄轨只露出左边一条（clip-path），右边缘
+ *   的位置就是露出多少，收起是把右边缘推过去；
+ * - 开关、搜索、钉住的 Agent 在两种形态里都有，从旧位置滑到新位置；
+ * - 标题和对话列表淡入淡出；
+ * - 对话区和原生标题栏里的东西跟着挪。
+ */
+
+/** 两种形态里都有的东西，值是它的名字 */
+export const SIDEBAR_ITEM_ATTRIBUTE = 'data-sidebar-item'
+/** 只在常驻列里有的东西：窄轨里不显示，切换时淡入淡出 */
+export const SIDEBAR_FADE_ATTRIBUTE = 'data-sidebar-fade'
+
+const PANEL_SELECTOR = ':scope > .yolo-chat-sidebar-panel'
+const NEW_CHAT_SELECTOR = '.yolo-chat-sidebar-new-chat'
+
+type SidebarSnapshot = {
+  /** 右边缘离面板右侧多远 */
+  inset: number
+  items: Map<string, DOMRect>
+  fades: Map<string, { top: number; opacity: number }>
+  newChatWidth: number
+  chatCenter: number | null
+  /** 原生标题栏左侧的导航按钮和标题 */
+  headerLefts: Map<HTMLElement, number>
+}
+
+const centerOf = (element: Element) => {
+  const rect = element.getBoundingClientRect()
+  return rect.left + rect.width / 2
+}
+
+const partsOf = (sidebar: HTMLElement) => {
+  const shell = sidebar.parentElement
+  return {
+    panel: sidebar.querySelector<HTMLElement>(PANEL_SELECTOR),
+    newChat: sidebar.querySelector<HTMLElement>(NEW_CHAT_SELECTOR),
+    items: Array.from(
+      sidebar.querySelectorAll<HTMLElement>(`[${SIDEBAR_ITEM_ATTRIBUTE}]`),
+    ),
+    fades: Array.from(
+      sidebar.querySelectorAll<HTMLElement>(`[${SIDEBAR_FADE_ATTRIBUTE}]`),
+    ),
+    chat: shell?.querySelector<HTMLElement>(':scope > .yolo-chat-container'),
+    headerParts: Array.from(
+      shell
+        ?.closest(".workspace-leaf-content[data-type='yolo-chat-view']")
+        ?.querySelectorAll<HTMLElement>(
+          ':scope > .view-header > .view-header-left, :scope > .view-header > .view-header-title-container',
+        ) ?? [],
+    ),
+  }
+}
+
+/** 记下此刻的样子（动画途中再点一下时，就是途中的样子） */
+export function captureSidebar(sidebar: HTMLElement): SidebarSnapshot {
+  const win = sidebar.ownerDocument.defaultView
+  const { panel, newChat, items, fades, chat, headerParts } = partsOf(sidebar)
+  // 动画途中是写死的 inset，可能缩写成一个值；静止时不是（没有，或是 calc），
+  // 右边缘就在侧边栏自己的宽度上
+  const clip = panel
+    ? /^inset\(([\d.px ]+)\)$/.exec(
+        win?.getComputedStyle(panel).clipPath ?? '',
+      )?.[1]
+    : undefined
+  const [top, right = top] = clip?.split(' ') ?? []
+  return {
+    inset:
+      right === undefined
+        ? (panel?.offsetWidth ?? 0) - sidebar.offsetWidth
+        : parseFloat(right),
+    items: new Map(
+      items.map((element) => [
+        element.getAttribute(SIDEBAR_ITEM_ATTRIBUTE) ?? '',
+        element.getBoundingClientRect(),
+      ]),
+    ),
+    fades: new Map(
+      fades.map((element) => {
+        const style = win?.getComputedStyle(element)
+        return [
+          element.getAttribute(SIDEBAR_FADE_ATTRIBUTE) ?? '',
+          {
+            top: element.getBoundingClientRect().top,
+            opacity:
+              style?.visibility === 'hidden'
+                ? 0
+                : parseFloat(style?.opacity ?? '1'),
+          },
+        ]
+      }),
+    ),
+    newChatWidth: newChat?.getBoundingClientRect().width ?? 0,
+    chatCenter: chat ? centerOf(chat) : null,
+    headerLefts: new Map(
+      headerParts.map((element) => [
+        element,
+        element.getBoundingClientRect().left,
+      ]),
+    ),
+  }
+}
+
+/** 正在播的动画，再切换一次时先撤掉，量到的才是真实布局 */
+const running = new WeakMap<HTMLElement, Animation[]>()
+
+/** 已经切换成新形态，从快照里的样子动画过来 */
+export function playSidebarToggle(
+  sidebar: HTMLElement,
+  before: SidebarSnapshot,
+) {
+  const win = sidebar.ownerDocument.defaultView
+  for (const animation of running.get(sidebar) ?? []) animation.cancel()
+  if (!win || win.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const { panel, newChat, items, fades, chat, headerParts } = partsOf(sidebar)
+  if (!panel) return
+
+  // 先量完再统一动，见 sidebarListMotion
+  const inset = panel.offsetWidth - sidebar.offsetWidth
+  const newChatWidth = newChat?.getBoundingClientRect().width ?? 0
+  const moves: [HTMLElement, number, number][] = []
+  const entering: HTMLElement[] = []
+  for (const element of items) {
+    const from = before.items.get(
+      element.getAttribute(SIDEBAR_ITEM_ATTRIBUTE) ?? '',
+    )
+    const to = element.getBoundingClientRect()
+    if (from) moves.push([element, from.left - to.left, from.top - to.top])
+    else entering.push(element)
+  }
+  if (chat && before.chatCenter !== null) {
+    // 正文居中：对话区少了或多了一截，正文只挪它的一半
+    moves.push([chat, before.chatCenter - centerOf(chat), 0])
+  }
+  for (const element of headerParts) {
+    const from = before.headerLefts.get(element)
+    if (from === undefined) continue
+    moves.push([element, from - element.getBoundingClientRect().left, 0])
+  }
+  const faded = fades.map((element) => {
+    const from = before.fades.get(
+      element.getAttribute(SIDEBAR_FADE_ATTRIBUTE) ?? '',
+    )
+    const hidden = win.getComputedStyle(element).visibility === 'hidden'
+    return {
+      element,
+      hidden,
+      opacity: from?.opacity ?? 0,
+      // 淡出的留在原处，不跟着别的东西的新位置跳
+      dy: hidden && from ? from.top - element.getBoundingClientRect().top : 0,
+    }
+  })
+
+  const timing = {
+    duration: MOTION_DURATION_ENTER_S * 1000,
+    easing: MOTION_EASE_OUT_CSS,
+  }
+  const animations: Animation[] = []
+  // 动画豁免：clip-path 只重画侧边栏这一块，不重排
+  animations.push(
+    panel.animate(
+      [
+        { clipPath: `inset(0px ${before.inset}px 0px 0px)` },
+        { clipPath: `inset(0px ${inset}px 0px 0px)` },
+      ],
+      timing,
+    ),
+    panel.animate(
+      [
+        { transform: `translateX(${inset - before.inset}px)` },
+        { transform: 'none' },
+      ],
+      { ...timing, pseudoElement: '::after' },
+    ),
+  )
+  for (const [element, dx, dy] of moves) {
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue
+    animations.push(
+      element.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+        timing,
+      ),
+    )
+  }
+  // 淡入先慢后快：滑动的东西快到位了它们才显出来，途中不叠在一起
+  const fadeIn = { duration: timing.duration, easing: 'ease-in' }
+  for (const element of entering) {
+    animations.push(element.animate([{ opacity: 0 }, { opacity: 1 }], fadeIn))
+  }
+  // 动画豁免：按钮在自己那一行里变宽变窄，只重排它自己；用 transform 缩放会把
+  // 圆角和文字压扁
+  if (newChat && Math.abs(newChatWidth - before.newChatWidth) > 0.5) {
+    animations.push(
+      newChat.animate(
+        [{ width: `${before.newChatWidth}px` }, { width: `${newChatWidth}px` }],
+        timing,
+      ),
+    )
+  }
+  for (const { element, hidden, opacity, dy } of faded) {
+    animations.push(
+      hidden
+        ? element.animate(
+            [
+              {
+                opacity,
+                visibility: 'visible',
+                transform: `translateY(${dy}px)`,
+              },
+              {
+                opacity: 0,
+                visibility: 'visible',
+                transform: `translateY(${dy}px)`,
+              },
+            ],
+            { duration: MOTION_DURATION_FEEDBACK_S * 1000, easing: 'ease' },
+          )
+        : element.animate([{ opacity }, { opacity: 1 }], fadeIn),
+    )
+  }
+  running.set(sidebar, animations)
+}

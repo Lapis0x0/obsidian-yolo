@@ -19,7 +19,7 @@
 
 /* 窄轨宽度定义在叶子上而不是外壳上：原生标题栏（外壳之外）也要按它让出位置 */
 .workspace-leaf-content[data-type='yolo-chat-view'] {
-  --yolo-chat-sidebar-rail-width: 52px;
+  --yolo-chat-sidebar-rail-width: 58px;
 }
 
 .yolo-chat-shell {
@@ -50,12 +50,39 @@
   margin-block: calc(var(--yolo-chat-shell-pad-block-start) * -1)
     calc(var(--yolo-chat-shell-pad-block-end) * -1);
   margin-inline-start: calc(var(--yolo-chat-shell-pad-inline-start) * -1);
+}
+
+/* 面板：侧边栏的底色和全部内容。窄轨只露出它的左边一条，面板的宽度和里面
+ * 列表的排版都不变，展开、收起不用重排列表（见 sidebarToggleMotion.ts） */
+.yolo-chat-sidebar-panel {
+  --yolo-chat-sidebar-width: inherit;
+
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  padding-inline-end: 1px;
   background: var(--yolo-chat-sidebar-background);
-  border-inline-end: 1px solid var(--background-modifier-border);
+}
+
+/* 右边缘的线：是伪元素而不是边框，展开、收起时它跟着右边缘走 */
+.yolo-chat-sidebar-panel::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 1px;
+  background: var(--background-modifier-border);
+  pointer-events: none;
 }
 
 .yolo-chat-sidebar--column {
   position: relative;
+  /* 收起途中面板还没合拢，盖在对话区和原生标题栏上面 */
+  z-index: 2;
   width: var(--yolo-chat-sidebar-width);
   margin-inline-end: var(--size-4-3);
 }
@@ -96,16 +123,65 @@
 /* 窄轨 ------------------------------------------------------------------ */
 
 .yolo-chat-sidebar--rail {
+  position: relative;
+  z-index: 2;
   width: var(--yolo-chat-sidebar-rail-width);
-  align-items: center;
-  gap: var(--size-2-3);
-  padding: var(--size-4-3) 0;
   margin-inline-end: var(--size-4-3);
+}
+
+.yolo-chat-sidebar--rail > .yolo-chat-sidebar-panel {
+  width: var(--yolo-chat-sidebar-width);
+  clip-path: inset(0 calc(100% - var(--yolo-chat-sidebar-rail-width)) 0 0);
+}
+
+.yolo-chat-sidebar--rail > .yolo-chat-sidebar-panel::after {
+  inset-inline-end: calc(100% - var(--yolo-chat-sidebar-rail-width));
+}
+
+/* 面板比窄轨宽，窄轨里的东西都排在露出来的那一条里 */
+.yolo-chat-sidebar--rail
+  :is(.yolo-chat-sidebar-header, .yolo-chat-sidebar-actions) {
+  box-sizing: border-box;
+  width: var(--yolo-chat-sidebar-rail-width);
+}
+
+.yolo-chat-sidebar--rail .yolo-chat-sidebar-header {
+  position: relative;
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.yolo-chat-sidebar--rail .yolo-chat-sidebar-actions {
+  display: flex;
+  flex-direction: column;
+}
+
+.yolo-chat-sidebar--rail .yolo-chat-sidebar-title {
+  position: absolute;
+  inset-inline-start: 20px;
+  visibility: hidden;
+}
+
+.yolo-chat-sidebar--rail .yolo-chat-sidebar-scroll {
+  visibility: hidden;
+}
+
+/* 新对话：和展开时同一个按钮，左上角不动，缩成只剩图标的方块 */
+.yolo-chat-sidebar--rail .yolo-chat-sidebar-new-chat-label {
+  opacity: 0;
+}
+
+.yolo-chat-sidebar--rail button.yolo-chat-sidebar-new-chat-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  visibility: hidden;
+  opacity: 0;
 }
 
 button.yolo-chat-sidebar-rail-button {
   display: flex;
   align-items: center;
+  align-self: center;
   justify-content: center;
   width: 36px;
   height: 36px;
@@ -124,14 +200,12 @@ button.yolo-chat-sidebar-rail-button:hover {
   color: var(--text-normal);
 }
 
-button.yolo-chat-sidebar-rail-button--primary {
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-primary);
-  color: var(--text-normal);
-}
-
-.yolo-chat-sidebar-rail-spacer {
-  flex: 1;
+/* 上面的点了开新对话，下面的搜索是找旧对话 */
+hr.yolo-chat-sidebar-rail-divider {
+  align-self: stretch;
+  margin: var(--size-4-2) 4px;
+  border: 0;
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 /* 抽屉 ------------------------------------------------------------------ */
@@ -144,11 +218,16 @@ button.yolo-chat-sidebar-rail-button--primary {
   width: min(var(--yolo-chat-sidebar-width), 85%);
   box-shadow: var(--shadow-l);
   transform: translateX(calc(-100% - var(--yolo-chat-shell-pad-inline-start)));
-  transition: transform var(--yolo-anim-duration-exit) var(--yolo-anim-ease-in);
+  /* 关着时不画：藏在屏幕外，阴影也会漏进对话区。滑出去之后才藏 */
+  visibility: hidden;
+  transition:
+    transform var(--yolo-anim-duration-exit) var(--yolo-anim-ease-in),
+    visibility 0s var(--yolo-anim-duration-exit);
 }
 
 .yolo-chat-sidebar--drawer.is-open {
   transform: none;
+  visibility: visible;
   transition: transform var(--yolo-anim-duration-enter)
     var(--yolo-anim-ease-out);
 }
@@ -187,6 +266,7 @@ button.yolo-chat-sidebar-rail-button--primary {
   color: var(--text-normal);
   font-size: var(--yolo-font-title);
   font-weight: var(--font-semibold);
+  white-space: nowrap;
 }
 
 .yolo-chat-sidebar-actions {
@@ -205,7 +285,10 @@ button.yolo-chat-sidebar-rail-button--primary {
 
 /* 新对话：左边开默认对话，右边 ▾ 选一个 Agent 再开 */
 .yolo-chat-sidebar-new-chat {
+  position: relative;
   display: flex;
+  flex-shrink: 0;
+  box-sizing: border-box;
   height: 38px;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-l);
@@ -235,8 +318,9 @@ button.yolo-chat-sidebar-new-chat-main {
   flex: 1;
   justify-content: flex-start;
   min-width: 0;
-  gap: 9px;
-  padding: 0 12px;
+  gap: 11px;
+  /* 图标正中在左起 19px 处：窄轨里按钮缩成 38px 的方块，图标不用动 */
+  padding: 0 10px;
   font-size: var(--yolo-font-ui-emphasis);
   font-weight: var(--font-medium);
 }
@@ -253,6 +337,21 @@ button.yolo-chat-sidebar-new-chat-main:hover,
 button.yolo-chat-sidebar-new-chat-menu:hover,
 button.yolo-chat-sidebar-new-chat-menu[data-state='open'] {
   background: var(--background-modifier-hover);
+}
+
+button.yolo-chat-sidebar-new-chat-main svg {
+  flex-shrink: 0;
+}
+
+.yolo-chat-sidebar-new-chat-label {
+  white-space: nowrap;
+  transition: opacity var(--yolo-anim-duration-feedback) ease;
+}
+
+button.yolo-chat-sidebar-new-chat-menu {
+  transition:
+    opacity var(--yolo-anim-duration-feedback) ease,
+    visibility var(--yolo-anim-duration-feedback);
 }
 
 button.yolo-chat-sidebar-new-chat-menu svg {
@@ -276,9 +375,6 @@ button.yolo-chat-sidebar-new-chat-menu[data-state='open'] svg {
   flex-direction: column;
   align-items: center;
   gap: var(--size-2-3);
-  padding: var(--size-2-3) 0 0;
-  border-top: 1px solid var(--background-modifier-border);
-  margin-top: var(--size-2-2);
 }
 
 button.yolo-chat-sidebar-pinned-agent {

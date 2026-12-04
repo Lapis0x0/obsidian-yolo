@@ -56,6 +56,11 @@
   left: 0;
 }
 
+/* 收起途中对话区从右边滑过来，探出叶子的那一截不该撑出横向滚动条 */
+.workspace-leaf-content[data-type='yolo-chat-view'] > .view-content {
+  overflow-x: hidden;
+}
+
 /* 侧边栏宽度是不继承的属性（见 sidebar.css），在标题栏自己身上取值 */
 .workspace-leaf-content[data-type='yolo-chat-view']:has(
     > .view-header .yolo-view-header-actions-slot:not(:empty)

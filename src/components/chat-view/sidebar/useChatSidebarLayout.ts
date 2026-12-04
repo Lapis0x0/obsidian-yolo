@@ -4,15 +4,18 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
 
 import { getNodeWindow } from '../../../utils/dom/window-context'
 
+import { captureSidebar, playSidebarToggle } from './sidebarToggleMotion'
+
 /**
  * - column：常驻一列
- * - rail：宽度够但用户收起了，只剩一条窄轨
+ * - rail：宽度够但用户收起了，只露出左边一条窄轨
  * - drawer：宽度不够，侧边栏隐藏，按需以抽屉盖在对话上
  */
 export type ChatSidebarLayout = 'column' | 'rail' | 'drawer'
@@ -73,7 +76,7 @@ export function useChatSidebarLayout(
   const preferredWidthRef = useRef(readStoredWidth(app))
   const shellWidthRef = useRef(0)
 
-  // 侧边栏在形态之间切换时会换一个元素，挂上时由 ref 回调登记并补写宽度
+  // 挂上时由 ref 回调登记并补写宽度
   const sidebarRef = useRef<HTMLElement | null>(null)
 
   const applyWidth = useCallback(() => {
@@ -134,18 +137,28 @@ export function useChatSidebarLayout(
       ? 'rail'
       : 'column'
 
+  // 用户展开、收起时播放过渡；窗口变宽变窄引起的形态变化不播
+  const beforeToggleRef = useRef<ReturnType<typeof captureSidebar> | null>(null)
+  useLayoutEffect(() => {
+    const before = beforeToggleRef.current
+    beforeToggleRef.current = null
+    if (before && sidebarRef.current) {
+      playSidebarToggle(sidebarRef.current, before)
+    }
+  }, [layout])
+
   /** 展开 / 收起常驻列，或开关抽屉，视当前形态而定。 */
   const toggle = useCallback(() => {
     if (!isWide) {
       setDrawerOpen((open) => !open)
       return
     }
-    setCollapsed((previous) => {
-      const next = !previous
-      app.saveLocalStorage(COLLAPSED_STORAGE_KEY, next ? 'true' : null)
-      return next
-    })
-  }, [app, isWide])
+    if (sidebarRef.current) {
+      beforeToggleRef.current = captureSidebar(sidebarRef.current)
+    }
+    app.saveLocalStorage(COLLAPSED_STORAGE_KEY, collapsed ? null : 'true')
+    setCollapsed(!collapsed)
+  }, [app, collapsed, isWide])
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
