@@ -85,19 +85,20 @@ const measureAs = (
 
 /** 卡片后面跟着让位的元素：同列表里后面的项目，和项目区之后的整块（对话列表） */
 const followersOf = (card: HTMLElement): HTMLElement[] => {
+  // 独立窗口里的元素属于那个窗口的构造器，不能用 instanceof 判断
   const followers: HTMLElement[] = []
   for (
-    let next = card.nextElementSibling;
-    next instanceof HTMLElement;
-    next = next.nextElementSibling
+    let next = card.nextElementSibling as HTMLElement | null;
+    next;
+    next = next.nextElementSibling as HTMLElement | null
   ) {
     followers.push(next)
   }
   const section = card.closest('.yolo-chat-sidebar-projects')
   for (
-    let next = section?.nextElementSibling;
-    next instanceof HTMLElement;
-    next = next.nextElementSibling
+    let next = (section?.nextElementSibling ?? null) as HTMLElement | null;
+    next;
+    next = next.nextElementSibling as HTMLElement | null
   ) {
     followers.push(next)
   }

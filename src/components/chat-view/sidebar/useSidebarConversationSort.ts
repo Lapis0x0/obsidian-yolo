@@ -765,10 +765,10 @@ export function useSidebarConversationSort({
               card: element,
             }
             // 项目列表变长时，后面的项目卡片和整个对话列表都往下让
-            let next = element.nextElementSibling
-            while (next instanceof HTMLElement) {
+            let next = element.nextElementSibling as HTMLElement | null
+            while (next) {
               list.followers.push(next)
-              next = next.nextElementSibling
+              next = next.nextElementSibling as HTMLElement | null
             }
             if (history) list.followers.push(history)
             lists.push(list)
@@ -1121,10 +1121,10 @@ export function useSidebarConversationSort({
     const handlePointerDown = (event: PointerEvent) => {
       if (event.button !== 0 || event.pointerType === 'touch') return
       if (session || landingTimer !== null) return
-      const target = event.target
-      if (!(target instanceof Element)) return
-      const row = target.closest<HTMLElement>('[data-sort-group]')
-      if (!row || !container.contains(row)) return
+      // 独立窗口里的元素属于那个窗口的构造器，不能用 instanceof 判断
+      const target = event.target as Element | null
+      const row = target?.closest<HTMLElement>('[data-sort-group]')
+      if (!target || !row || !container.contains(row)) return
       // 从行里的按钮、输入框上按下的，是那个控件的操作；行本身可以是按钮
       const control = target.closest('button, a, input, textarea, select')
       if (control && control !== row && row.contains(control)) return
