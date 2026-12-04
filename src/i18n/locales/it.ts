@@ -91,6 +91,8 @@ export const it: DeepPartial<TranslationKeys> = {
       grokShortLabel: 'Gk',
       codebuddyLabel: 'CodeBuddy',
       codebuddyShortLabel: 'CB',
+      antigravityLabel: 'Antigravity',
+      antigravityShortLabel: 'AG',
     },
     chatList: {
       empty: 'Nessuna conversazione',
@@ -730,6 +732,9 @@ export const it: DeepPartial<TranslationKeys> = {
       codebuddyCliPathName: 'Percorso CLI di CodeBuddy',
       codebuddyCliPathDesc:
         'Percorso personalizzato dell\'eseguibile codebuddy — incolla l\'output di "which codebuddy" ("where codebuddy" su Windows). Lascia vuoto per il rilevamento automatico. Salvato solo su questo dispositivo.',
+      antigravityCliPathName: 'Percorso CLI di Antigravity',
+      antigravityCliPathDesc:
+        'Percorso personalizzato dell\'eseguibile agy — incolla l\'output di "which agy" ("where agy" su Windows). Lascia vuoto per il rilevamento automatico. Salvato solo su questo dispositivo.',
       cliPathMissing:
         'Questo percorso non esiste su questo dispositivo; verrà usato il rilevamento automatico.',
       autoContextCompactionBlockTitle: 'Compattazione contesto',

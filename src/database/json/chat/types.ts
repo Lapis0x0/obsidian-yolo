@@ -18,6 +18,7 @@ export type ChatConversationCliSession = {
     | 'omp'
     | 'grok'
     | 'codebuddy'
+    | 'antigravity'
   nativeSessionId: string
   sessionPathHint?: string
   /** Hermes profile this session lives under (see `CliSessionRef.profileId`). */

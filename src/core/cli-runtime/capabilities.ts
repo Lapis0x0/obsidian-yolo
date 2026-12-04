@@ -217,6 +217,29 @@ export const RUNTIME_CAPABILITIES: Record<
     supportsImageAttachments: false,
     supportsQueueWhileGenerating: false,
   },
+  // The Antigravity CLI matches CodeBuddy's ACP surface — `loadSession`,
+  // image prompts, a `plan` session mode, and `/compact` — with one
+  // exception: native skills stay off, because it lists its skills and its
+  // own workflow commands together with nothing telling them apart (see its
+  // profile).
+  antigravity: {
+    supportsPlanMode: true,
+    showsYoloToggle: true,
+    needsWarmup: false,
+    hasNativeSkills: false,
+    hasNativeMcpPanel: false,
+    hasPluginManagement: false,
+    hasAssistants: false,
+    supportsMessageRewrite: false,
+    supportsContextCompaction: true,
+    supportsVaultExport: false,
+    supportsSubagentWatch: false,
+    supportsModelControl: false,
+    supportsReasoningSelect: false,
+    skipsImageModelCapabilityCheck: true,
+    supportsImageAttachments: true,
+    supportsQueueWhileGenerating: false,
+  },
 }
 
 /**

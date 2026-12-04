@@ -75,6 +75,8 @@ export const en: TranslationKeys = {
       grokShortLabel: 'Gk',
       codebuddyLabel: 'CodeBuddy',
       codebuddyShortLabel: 'CB',
+      antigravityLabel: 'Antigravity',
+      antigravityShortLabel: 'AG',
     },
     chatList: {
       empty: 'No conversations',
@@ -719,6 +721,9 @@ export const en: TranslationKeys = {
       codebuddyCliPathName: 'CodeBuddy CLI path',
       codebuddyCliPathDesc:
         'Custom path to the codebuddy executable — paste the output of "which codebuddy" ("where codebuddy" on Windows). Leave empty to auto-detect. Stored on this device only.',
+      antigravityCliPathName: 'Antigravity CLI path',
+      antigravityCliPathDesc:
+        'Custom path to the agy executable — paste the output of "which agy" ("where agy" on Windows). Leave empty to auto-detect. Stored on this device only.',
       cliPathMissing:
         'This path does not exist on this device; auto-detection will be used instead.',
       autoContextCompactionBlockTitle: 'Context compaction',

@@ -31,6 +31,7 @@ const documentSchema = z.object({
     omp: z.array(modelSchema).optional(),
     grok: z.array(modelSchema).optional(),
     codebuddy: z.array(modelSchema).optional(),
+    antigravity: z.array(modelSchema).optional(),
   }),
 })
 

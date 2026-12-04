@@ -147,6 +147,19 @@ export function AgentCliPathSection({ app }: AgentCliPathSectionProps) {
         )}
         placeholder="/usr/local/bin/codebuddy"
       />
+      <CliPathRow
+        app={app}
+        runtimeId="antigravity"
+        name={t(
+          'settings.agent.antigravityCliPathName',
+          'Antigravity CLI path',
+        )}
+        desc={t(
+          'settings.agent.antigravityCliPathDesc',
+          'Custom path to the agy executable — paste the output of "which agy" ("where agy" on Windows). Leave empty to auto-detect. Stored on this device only.',
+        )}
+        placeholder="~/.local/bin/agy"
+      />
     </>
   )
 }

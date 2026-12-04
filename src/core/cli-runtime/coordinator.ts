@@ -2,6 +2,7 @@ import { App, FileSystemAdapter, Platform } from 'obsidian'
 
 import type { YoloSettingsLike } from '../paths/yoloManagedData'
 
+import { createAntigravityRuntimeFactory } from './antigravity/factory'
 import type { ClaudeRuntimeOptions } from './claude/factory'
 import { createClaudeRuntimeFactory } from './claude/factory'
 import { createCliChatRuntimeActions } from './cli-actions'
@@ -153,6 +154,7 @@ const defaultLoadRuntimeFactories = async (
     ompFactory,
     grokFactory,
     codebuddyFactory,
+    antigravityFactory,
   ] = await Promise.all([
     createClaudeRuntimeFactory(deps),
     createCodexRuntimeFactory(deps),
@@ -161,6 +163,7 @@ const defaultLoadRuntimeFactories = async (
     createOmpRuntimeFactory(deps),
     createGrokRuntimeFactory(deps),
     createCodebuddyRuntimeFactory(deps),
+    createAntigravityRuntimeFactory(deps),
   ])
   return {
     'claude-code': claudeFactory,
@@ -170,6 +173,7 @@ const defaultLoadRuntimeFactories = async (
     omp: ompFactory,
     grok: grokFactory,
     codebuddy: codebuddyFactory,
+    antigravity: antigravityFactory,
   }
 }
 

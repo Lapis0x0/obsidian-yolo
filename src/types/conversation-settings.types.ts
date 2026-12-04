@@ -20,6 +20,7 @@ export type ConversationOverrideSettings = {
     omp?: 'agent' | 'plan' | null
     grok?: 'agent' | 'plan' | null
     codebuddy?: 'agent' | 'plan' | null
+    antigravity?: 'agent' | 'plan' | null
   } | null
   /** Per-conversation CLI YOLO flag, keyed like settings `cliAgentYoloEnabledByRuntime`. */
   cliAgentYoloEnabledByRuntime?: {
@@ -30,6 +31,7 @@ export type ConversationOverrideSettings = {
     omp?: boolean | null
     grok?: boolean | null
     codebuddy?: boolean | null
+    antigravity?: boolean | null
   } | null
   temperature?: number | null
   top_p?: number | null

@@ -1,5 +1,6 @@
 import anthropicLogo from '../../assets/provider-icons/anthropic.svg'
 import codebuddyLogo from '../../assets/provider-icons/codebuddy.svg'
+import geminiLogo from '../../assets/provider-icons/gemini.svg'
 import hermesLogo from '../../assets/provider-icons/hermes.svg'
 import ompLogo from '../../assets/provider-icons/omp.svg'
 import openaiLogo from '../../assets/provider-icons/openai.svg'
@@ -111,6 +112,15 @@ const DESCRIPTORS_BY_ID: Readonly<Record<CliRuntimeId, CliRuntimeDescriptor>> =
       defaultShortLabel: 'CB',
       icon: { src: codebuddyLogo, provider: 'codebuddy' },
       capabilities: RUNTIME_CAPABILITIES.codebuddy,
+    },
+    antigravity: {
+      id: 'antigravity',
+      defaultLabel: 'Antigravity',
+      labelKey: 'sidebar.runtimeSelector.antigravityLabel',
+      shortLabelKey: 'sidebar.runtimeSelector.antigravityShortLabel',
+      defaultShortLabel: 'AG',
+      icon: { src: geminiLogo, provider: 'gemini' },
+      capabilities: RUNTIME_CAPABILITIES.antigravity,
     },
   }
 

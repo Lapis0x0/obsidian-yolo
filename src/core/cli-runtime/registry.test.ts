@@ -65,6 +65,7 @@ describe('CLI runtime registry', () => {
       ['pi', ['omp']],
       ['grok', []],
       ['codebuddy', []],
+      ['antigravity', []],
     ])
   })
 

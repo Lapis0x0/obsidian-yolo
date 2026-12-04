@@ -84,6 +84,8 @@ export type TranslationKeys = {
       grokShortLabel: string
       codebuddyLabel: string
       codebuddyShortLabel: string
+      antigravityLabel: string
+      antigravityShortLabel: string
     }
     chatList?: {
       empty?: string
@@ -505,6 +507,8 @@ export type TranslationKeys = {
       grokCliPathDesc?: string
       codebuddyCliPathName?: string
       codebuddyCliPathDesc?: string
+      antigravityCliPathName?: string
+      antigravityCliPathDesc?: string
       cliPathMissing?: string
       autoContextCompactionBlockTitle?: string
       autoContextCompaction?: string
