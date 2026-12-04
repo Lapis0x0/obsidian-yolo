@@ -1,4 +1,4 @@
-let mockSearchQuery = ''
+let searchQuery = ''
 
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react')
@@ -14,7 +14,7 @@ jest.mock('react', () => {
         typeof initialValue === 'function'
           ? (initialValue as () => T)()
           : initialValue
-      return [resolvedValue === '' ? mockSearchQuery : resolvedValue, jest.fn()]
+      return [resolvedValue, jest.fn()]
     },
   }
 })
@@ -74,6 +74,7 @@ import {
   placeSubmenu,
   registerContextMenuKeys,
 } from './ContextMenu'
+import { handleSidebarSearchKeyDown } from './sidebar/SidebarSearch'
 import { resolveDeleteConfirmation } from './useDeleteConfirmation'
 
 const chat = (
@@ -111,6 +112,14 @@ const createTree = (
     onTogglePinned: jest.fn(),
     onRetryTitle: jest.fn(),
     onExportConversation: jest.fn(),
+    search: searchQuery
+      ? {
+          query: searchQuery,
+          focused: true,
+          inputRef: { current: null },
+          close: jest.fn(),
+        }
+      : null,
   })
 
 // ChatListItem 由 React.memo 包装：元素的 type 是 memo 对象，内层组件函数在
@@ -152,12 +161,6 @@ const findDivByClass = (root: ReactElement, cls: string) =>
       element.type === 'div' && classNames(element.props).includes(cls),
   )
 
-const findInputByClass = (root: ReactElement, cls: string) =>
-  walkElements(root).find(
-    (element) =>
-      element.type === 'input' && classNames(element.props).includes(cls),
-  )
-
 // createTree 只暴露 onSelect（既有用例的需要）；点击误触测试还要断言
 // onTogglePinned/onRetryTitle/onExportConversation 等其余动作 prop 有没有被
 // 调用，所以单独建一棵能拿到全部 mock 的树，不动 createTree 以免影响既有用例。
@@ -181,11 +184,11 @@ const createInteractionTree = (chatList: ChatConversationMetadata[]) => {
 
 describe('ChatHistoryList', () => {
   beforeEach(() => {
-    mockSearchQuery = ''
+    searchQuery = ''
   })
 
   it('keeps title filtering and selection on the unified history list', async () => {
-    mockSearchQuery = 'alpha'
+    searchQuery = 'alpha'
     const onSelect = jest.fn()
     const rows = historyRows(
       createTree(
@@ -428,19 +431,6 @@ describe('ChatHistoryList', () => {
       expect(mocks.onDelete).not.toHaveBeenCalledWith('a')
     })
 
-    const buildSearchInputKeyDown = (chatList: ChatConversationMetadata[]) => {
-      // 搜索框只在唤出或有搜索词时渲染；mock 的 useState 让空串初值取这个值
-      mockSearchQuery = 'n'
-      const { tree, mocks } = createInteractionTree(chatList)
-      mockSearchQuery = ''
-      const searchInput = findInputByClass(tree, 'yolo-chat-list-search-input')
-      if (!searchInput) throw new Error('expected the search input')
-      return {
-        onKeyDown: searchInput.props.onKeyDown as (e: unknown) => void,
-        mocks,
-      }
-    }
-
     const keyEvent = (
       overrides: Partial<{
         key: string
@@ -461,37 +451,29 @@ describe('ChatHistoryList', () => {
     })
 
     it('Enter is left for the keymap scope (no preventDefault/stopPropagation, no dispatch here)', () => {
-      const { onKeyDown, mocks } = buildSearchInputKeyDown([
-        chat('alpha', 'Alpha'),
-        chat('beta', 'Beta'),
-      ])
       const event = keyEvent({ key: 'Enter' })
-      onKeyDown(event)
+      handleSidebarSearchKeyDown(event as never)
       expect(event.preventDefault).not.toHaveBeenCalled()
       expect(event.stopPropagation).not.toHaveBeenCalled()
-      expect(mocks.onSelect).not.toHaveBeenCalled()
     })
 
     it('an unrecognized key (normal typing) only stops propagation, never preventDefault', () => {
-      const { onKeyDown } = buildSearchInputKeyDown([chat('yolo', 'Normal')])
       const event = keyEvent({ key: 'a' })
-      onKeyDown(event)
+      handleSidebarSearchKeyDown(event as never)
       expect(event.stopPropagation).toHaveBeenCalledTimes(1)
       expect(event.preventDefault).not.toHaveBeenCalled()
     })
 
     it('Backspace without a modifier is left alone so normal text editing keeps working', () => {
-      const { onKeyDown } = buildSearchInputKeyDown([chat('yolo', 'Normal')])
       const event = keyEvent({ key: 'Backspace' })
-      onKeyDown(event)
+      handleSidebarSearchKeyDown(event as never)
       expect(event.stopPropagation).toHaveBeenCalledTimes(1)
       expect(event.preventDefault).not.toHaveBeenCalled()
     })
 
     it('Escape is left for the keymap scope so the panel/menu layers can consume it', () => {
-      const { onKeyDown } = buildSearchInputKeyDown([chat('yolo', 'Normal')])
       const event = keyEvent({ key: 'Escape' })
-      onKeyDown(event)
+      handleSidebarSearchKeyDown(event as never)
       expect(event.stopPropagation).not.toHaveBeenCalled()
       expect(event.preventDefault).not.toHaveBeenCalled()
     })

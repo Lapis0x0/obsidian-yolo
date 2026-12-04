@@ -77,7 +77,6 @@ export const zh: TranslationKeys = {
       codebuddyShortLabel: 'CB',
     },
     chatList: {
-      searchPlaceholder: '搜索聊天记录',
       empty: '暂无聊天记录',
       noTaskConversations: '暂无任务会话',
       taskConversations: '任务会话',
@@ -94,13 +93,6 @@ export const zh: TranslationKeys = {
       exportShort: '导出',
       moreActions: '更多操作',
       confirmDelete: '再次点击确认删除',
-      legend: {
-        navigate: '导航',
-        open: '打开',
-        delete: '删除',
-        pin: '置顶',
-        rename: '改名',
-      },
       groups: {
         pinned: '置顶',
         conversations: '对话',
@@ -114,6 +106,7 @@ export const zh: TranslationKeys = {
     chatSidebar: {
       title: 'YOLO',
       search: '搜索对话',
+      closeSearch: '关闭搜索',
       open: '打开侧边栏',
       close: '关闭侧边栏',
       collapse: '收起侧边栏',

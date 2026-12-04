@@ -93,7 +93,6 @@ export const it: DeepPartial<TranslationKeys> = {
       codebuddyShortLabel: 'CB',
     },
     chatList: {
-      searchPlaceholder: 'Cerca conversazioni',
       empty: 'Nessuna conversazione',
       noTaskConversations: 'Nessuna conversazione di attività',
       taskConversations: 'Conversazioni di attività',
@@ -110,13 +109,6 @@ export const it: DeepPartial<TranslationKeys> = {
       exportShort: 'Esporta',
       moreActions: 'Altre azioni',
       confirmDelete: 'Clicca di nuovo per eliminare',
-      legend: {
-        navigate: 'Naviga',
-        open: 'Apri',
-        delete: 'Elimina',
-        pin: 'Fissa',
-        rename: 'Rinomina',
-      },
       groups: {
         pinned: 'Fissate',
         conversations: 'Chat',
@@ -130,6 +122,7 @@ export const it: DeepPartial<TranslationKeys> = {
     chatSidebar: {
       title: 'YOLO',
       search: 'Cerca conversazioni',
+      closeSearch: 'Chiudi ricerca',
       open: 'Apri barra laterale',
       close: 'Chiudi barra laterale',
       collapse: 'Comprimi barra laterale',

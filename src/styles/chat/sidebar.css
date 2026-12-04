@@ -66,6 +66,8 @@
   min-height: 0;
   padding-inline-end: 1px;
   background: var(--yolo-chat-sidebar-background);
+  /* 列表滑动时不探出面板 */
+  overflow: clip;
 }
 
 /* 右边缘的线：是伪元素而不是边框，展开、收起时它跟着右边缘走 */
@@ -267,6 +269,107 @@ hr.yolo-chat-sidebar-rail-divider {
   font-size: var(--yolo-font-title);
   font-weight: var(--font-semibold);
   white-space: nowrap;
+}
+
+/* 搜索：平时是标题栏里的一个放大镜，打开时原地向左长到标题的位置。占位的
+ * 盒子始终是放大镜那么大，搜索框浮在上面，标题和开关都不用重排 */
+.yolo-chat-sidebar-header {
+  container-type: inline-size;
+}
+
+.yolo-chat-sidebar-search-anchor {
+  position: relative;
+  flex-shrink: 0;
+  width: 28px;
+  height: 24px;
+}
+
+/* 动画豁免：搜索框是绝对定位的，变宽只重排它自己；用 transform 缩放会把圆角和
+ * 文字压扁 */
+.yolo-chat-sidebar-search {
+  position: absolute;
+  inset-block: -4px;
+  inset-inline-end: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  transition:
+    width var(--yolo-anim-duration-enter) var(--yolo-anim-ease-out),
+    background-color var(--yolo-anim-duration-feedback) ease,
+    border-color var(--yolo-anim-duration-feedback) ease;
+}
+
+.yolo-chat-sidebar-search.is-open {
+  /* cqi 是标题栏去掉内边距的宽度：让出右边的开关（30px），左边探进内边距 10px，
+   * 和下面的新对话左缘对齐 */
+  width: calc(100cqi - 30px + 10px);
+  border-color: var(--background-modifier-border);
+  background: var(--background-primary);
+}
+
+.yolo-chat-sidebar-search > button.yolo-chat-sidebar-search-button {
+  flex-shrink: 0;
+  width: 26px;
+  padding: 4px 0;
+}
+
+.yolo-chat-sidebar-search.is-open > button.yolo-chat-sidebar-search-button {
+  pointer-events: none;
+  color: var(--text-faint);
+}
+
+.yolo-chat-sidebar-search input[type='text'].yolo-chat-sidebar-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px;
+  border: 0 !important;
+  border-radius: 0;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-normal);
+  font-size: var(--yolo-font-ui-emphasis);
+}
+
+.yolo-chat-sidebar-search > button.yolo-chat-sidebar-search-close {
+  flex-shrink: 0;
+  margin-inline-end: 2px;
+  padding: 4px;
+  color: var(--text-faint);
+}
+
+.yolo-chat-sidebar-search:not(.is-open)
+  > :is(.yolo-chat-sidebar-search-input, .yolo-chat-sidebar-search-close) {
+  visibility: hidden;
+}
+
+.yolo-chat-sidebar-title {
+  transition: opacity var(--yolo-anim-duration-feedback) ease;
+}
+
+.yolo-chat-sidebar-header.is-searching .yolo-chat-sidebar-title {
+  opacity: 0;
+}
+
+/* 搜索框里有了字，结果要紧贴搜索框：新对话和 Agent 让位，在原处淡出 */
+.yolo-chat-sidebar-actions {
+  transition: opacity var(--yolo-anim-duration-enter) ease;
+}
+
+.yolo-chat-sidebar-actions.is-away {
+  position: absolute;
+  inset-inline: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--yolo-anim-duration-feedback) ease,
+    visibility var(--yolo-anim-duration-feedback);
 }
 
 .yolo-chat-sidebar-actions {

@@ -77,7 +77,6 @@ export const en: TranslationKeys = {
       codebuddyShortLabel: 'CB',
     },
     chatList: {
-      searchPlaceholder: 'Search conversations',
       empty: 'No conversations',
       noTaskConversations: 'No task conversations',
       taskConversations: 'Task conversations',
@@ -94,13 +93,6 @@ export const en: TranslationKeys = {
       exportShort: 'Export',
       moreActions: 'More actions',
       confirmDelete: 'Click again to delete',
-      legend: {
-        navigate: 'Navigate',
-        open: 'Open',
-        delete: 'Delete',
-        pin: 'Pin',
-        rename: 'Rename',
-      },
       groups: {
         pinned: 'Pinned',
         conversations: 'Chats',
@@ -114,6 +106,7 @@ export const en: TranslationKeys = {
     chatSidebar: {
       title: 'YOLO',
       search: 'Search conversations',
+      closeSearch: 'Close search',
       open: 'Open sidebar',
       close: 'Close sidebar',
       collapse: 'Collapse sidebar',

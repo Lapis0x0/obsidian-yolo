@@ -62,58 +62,6 @@
   outline: none;
 }
 
-.yolo-chat-list-search {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 6px 10px;
-  background: var(--yolo-chat-history-surface);
-  border-bottom: 1px solid
-    color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
-}
-
-.yolo-chat-list-search-field {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  border: 0;
-}
-
-.yolo-chat-list-search-icon {
-  color: var(--text-muted);
-  margin-left: 4px;
-}
-
-.yolo-chat-list-search-input {
-  flex: 1;
-  min-width: 0;
-  padding-left: 0;
-  border: 0;
-  box-shadow: none;
-  outline: none;
-  background: transparent;
-  appearance: none;
-  -webkit-appearance: none;
-  color: var(--text-normal);
-  font-size: var(--yolo-font-ui);
-}
-
-.yolo-chat-list-search input.yolo-chat-list-search-input {
-  border: 0 !important;
-  box-shadow: none !important;
-  background: transparent !important;
-  outline: none !important;
-  appearance: none !important;
-  -webkit-appearance: none !important;
-}
-
-.yolo-chat-list-search-input::placeholder {
-  color: var(--text-muted);
-}
-
 .yolo-chat-list-section-count {
   flex-shrink: 0;
   color: var(--text-faint);
@@ -184,57 +132,6 @@ button.yolo-chat-list-origin-filter:focus-visible {
   position: relative;
 }
 
-/*
- * issue #567 Step 5：键位图例，仿 Obsidian 快速切换器的 prompt-instructions。
- * 是 .yolo-chat-history（flex column）里 <ul> 的下一个兄弟节点，
- * flex-shrink: 0 保证它不参与滚动区、不被压缩——列表滚动只发生在上面的
- * .yolo-chat-history-list 内部。
- */
-.yolo-chat-list-legend {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 10px;
-  border-top: 1px solid
-    color-mix(in srgb, var(--background-modifier-border) 52%, transparent);
-  padding: 6px 10px;
-  background: var(--yolo-chat-history-surface);
-}
-
-.yolo-chat-list-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-faint);
-  font-size: var(--yolo-font-badge);
-  line-height: var(--yolo-leading-ui);
-}
-
-.yolo-chat-list-legend-key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 14px;
-  height: 14px;
-  border: 1px solid
-    color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
-  border-radius: var(--radius-s);
-  padding: 0 3px;
-  background: var(--background-modifier-hover);
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: var(--yolo-font-badge);
-  line-height: 1;
-}
-
-.yolo-chat-list-legend-label {
-  color: var(--text-faint);
-}
-
 .yolo-chat-list-dropdown-item {
   /*
    * 打开性能：弹层子树 ~1700 个 DOM 节点（每行 ~35 个，操作按钮的 SVG 图标
@@ -298,6 +195,17 @@ button.yolo-chat-list-origin-filter:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* 搜索结果右侧的项目名 */
+.yolo-chat-list-dropdown-item-project {
+  flex: 0 1 auto;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--yolo-font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .yolo-chat-list-dropdown-item-title-group {
@@ -948,23 +856,5 @@ button.yolo-chat-history-back:hover {
 .yolo-chat-history-task-header .yolo-chat-list-origin-filters {
   border-bottom: 0;
   padding: var(--size-2-2) 0 0;
-  background: transparent;
-}
-
-.yolo-chat-history .yolo-chat-list-search {
-  position: static;
-  padding: 0 var(--size-4-2) var(--size-2-3);
-  border-bottom: 0;
-  background: transparent;
-}
-
-.yolo-chat-history .yolo-chat-list-search-field {
-  padding: var(--size-2-2) var(--size-2-3);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
-  background: var(--background-primary);
-}
-
-.yolo-chat-history .yolo-chat-list-legend {
   background: transparent;
 }

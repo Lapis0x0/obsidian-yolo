@@ -4,11 +4,11 @@ import {
   ChevronRight,
   Ellipsis,
   Pin,
-  Search,
   Trash2,
 } from 'lucide-react'
 import { Platform, Scope } from 'obsidian'
 import {
+  type RefObject,
   memo,
   useCallback,
   useEffect,
@@ -392,53 +392,6 @@ export function ChatRuntimeBadge({ runtimeId }: { runtimeId: CliRuntimeId }) {
   )
 }
 
-/**
- * issue #567：仿 Obsidian 快速切换器 prompt-instructions 的键位图例，
- * 静态展示、不参与列表的 content-visibility 按需渲染（渲染在 <ul> 外）。
- * 桌面端专属——`Platform.isMobile` 下没有物理键盘，图例没有意义（这里刻意用
- * isMobile 而非组件其余处用的 isMobileApp：图例要跟着「有没有键盘」的布局
- * 判断走，不是「是不是原生 App 壳」）。
- *
- * 键位符号（⌘/Ctrl/⇧/Shift/F2/↑↓/↵/⌫）视为键盘物理标注，不当作语言文本走
- * i18n——同一个惯例在所有主流软件的快捷键图例里都成立（VSCode/JetBrains/
- * Obsidian 自身的 Hotkeys 设置页都不翻译 Ctrl/Shift/F2）；图例每一项的动作
- * 描述（导航/打开/删除/置顶/改名）才是语言文本，走 i18n。
- */
-function ChatListKeyboardLegend() {
-  const { t } = useLanguage()
-  const modLabel = Platform.isMacOS ? '⌘' : 'Ctrl+'
-  const shiftLabel = Platform.isMacOS ? '⇧' : 'Shift+'
-  const items: { key: string; label: string }[] = [
-    {
-      key: '↑↓',
-      label: t('sidebar.chatList.legend.navigate', 'Navigate'),
-    },
-    { key: '↵', label: t('sidebar.chatList.legend.open', 'Open') },
-    {
-      key: `${modLabel}⌫`,
-      label: t('sidebar.chatList.legend.delete', 'Delete'),
-    },
-    {
-      key: `${modLabel}${shiftLabel}S`,
-      label: t('sidebar.chatList.legend.pin', 'Pin'),
-    },
-    {
-      key: `${modLabel}R`,
-      label: t('sidebar.chatList.legend.rename', 'Rename'),
-    },
-  ]
-  return (
-    <div className="yolo-chat-list-legend" aria-hidden="true">
-      {items.map((item) => (
-        <span className="yolo-chat-list-legend-item" key={item.label}>
-          <kbd className="yolo-chat-list-legend-key">{item.key}</kbd>
-          <span className="yolo-chat-list-legend-label">{item.label}</span>
-        </span>
-      ))}
-    </div>
-  )
-}
-
 // memo 是打开面板期间的性能承重墙：流式回复让父组件按帧重渲，列表项必须在
 // props 浅比较处全部拦下。契约是所有回调 props 每帧引用稳定（由 itemHandlers
 // 的 useLatestRef 层保证）、数据 props 都是原始值或帧间稳定引用（runSummary
@@ -469,6 +422,7 @@ const ChatListItem = memo(function ChatListItem({
   isMobile,
   conversationId,
   sortGroup,
+  projectName,
 }: {
   title: string
   displayTitle?: string
@@ -506,6 +460,8 @@ const ChatListItem = memo(function ChatListItem({
    * useSidebarConversationSort）。不传则不能拖。
    */
   sortGroup?: 'pinned' | 'conversations'
+  /** 搜索结果里，这条对话所在的项目 */
+  projectName?: string
 }) {
   const { t } = useLanguage()
   const moreActionsLabelId = useId()
@@ -642,6 +598,11 @@ const ChatListItem = memo(function ChatListItem({
               <ChatRuntimeBadge runtimeId={cliRuntimeId} />
             ) : null}
           </div>
+          {projectName ? (
+            <span className="yolo-chat-list-dropdown-item-project">
+              {projectName}
+            </span>
+          ) : null}
           {runSummary?.isActive ? (
             <span
               className={`yolo-chat-list-dropdown-item-status${
@@ -667,7 +628,11 @@ const ChatListItem = memo(function ChatListItem({
        * 把「这条被置顶了」说出来。运行中的行让位给状态点：两者都落在行尾的
        * 同一个位置上，瞬时态优先。样式与定位见 popover.css 的 .pin-marker。
        */}
-      {isPinned && canPin && !isEditing && !runSummary?.isActive ? (
+      {isPinned &&
+      canPin &&
+      !isEditing &&
+      !projectName &&
+      !runSummary?.isActive ? (
         <span className="yolo-chat-list-pin-marker" aria-hidden="true">
           <Pin />
         </span>
@@ -771,9 +736,13 @@ function extractConversationText(messages: SerializedChatMessage[]): string {
   return text.toLowerCase()
 }
 
-export type ChatHistoryListHandle = {
-  /** 唤出搜索框并聚焦（侧边栏顶部的搜索按钮、「打开对话历史」命令）。 */
-  focusSearch: () => void
+/** 侧边栏标题栏里的搜索（见 SidebarSearch），打开着才有 */
+export type ChatHistorySearch = {
+  query: string
+  /** 焦点在搜索框里：列表的方向键、Enter 和快捷键这时也生效 */
+  focused: boolean
+  inputRef: RefObject<HTMLInputElement>
+  close: () => void
 }
 
 /**
@@ -797,8 +766,8 @@ export function ChatHistoryList({
   projects,
   onMoveToProject,
   sortable = false,
-  onExclusiveViewChange,
-  handleRef,
+  onTaskViewChange,
+  search = null,
 }: {
   chatList: ChatConversationMetadata[]
   currentConversationId: string
@@ -831,13 +800,9 @@ export function ChatHistoryList({
    * 只有用户对话、不在搜索时可以拖。
    */
   sortable?: boolean
-  /** 列表进入 / 离开搜索结果或任务对话视图 */
-  onExclusiveViewChange?: (exclusive: boolean) => void
-  /**
-   * 命令式入口：侧边栏和 `ChatRef.openChatHistory` 需要唤出搜索。用一次性
-   * 回调 ref 而不是 `forwardRef`，因为测试把本组件当普通函数调用。
-   */
-  handleRef?: React.MutableRefObject<ChatHistoryListHandle | null>
+  /** 列表进入 / 离开任务对话视图 */
+  onTaskViewChange?: (taskView: boolean) => void
+  search?: ChatHistorySearch | null
 }) {
   const { t } = useLanguage()
   const app = useApp()
@@ -846,14 +811,12 @@ export function ChatHistoryList({
   // 在列表 DOM 之外，指针移上去不能算离开）。
   const [isPointerInside, setIsPointerInside] = useState(false)
   const [isFocusWithin, setIsFocusWithin] = useState(false)
-  const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [focusedConversationId, setFocusedConversationId] = useState<
     string | null
   >(null)
   const [scrollIntoViewConversationId, setScrollIntoViewConversationId] =
     useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
   const [activeSection, setActiveSection] = useState<ChatHistorySection>('user')
   const [taskOriginFilter, setTaskOriginFilter] =
     useState<TaskOriginFilter>('all')
@@ -874,10 +837,11 @@ export function ChatHistoryList({
   } | null>(null)
   const activeMenuId = menu?.conversationId ?? null
   const activeMenuIdRef = useLatestRef(activeMenuId)
-  const interacting = isPointerInside || isFocusWithin || activeMenuId !== null
+  const searchFocused = search?.focused ?? false
+  const interacting =
+    isPointerInside || isFocusWithin || searchFocused || activeMenuId !== null
   const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
-  const searchInputRef = useRef<HTMLInputElement>(null)
   const searchCacheRef = useRef<
     Map<string, { updatedAt: number; text: string }>
   >(new Map())
@@ -902,21 +866,18 @@ export function ChatHistoryList({
     reset: resetDeleteConfirmation,
   } = useDeleteConfirmation(deleteConversation)
 
-  // 有搜索词时搜索框必然在，收起搜索框总是连同清空搜索词一起做
-  const isSearchVisible = isSearchOpen || searchQuery !== ''
-
-  // 搜索结果和任务对话列表要占满侧边栏，侧边栏据此让出项目区
+  // 任务对话列表占满侧边栏，侧边栏据此让出项目区
   useEffect(() => {
-    onExclusiveViewChange?.(isSearchVisible || activeSection === 'task')
-  }, [activeSection, isSearchVisible, onExclusiveViewChange])
+    onTaskViewChange?.(activeSection === 'task')
+  }, [activeSection, onTaskViewChange])
 
   const normalizedQuery = useMemo(
-    () => searchQuery.trim().toLowerCase(),
-    [searchQuery],
+    () => (search?.query ?? '').trim().toLowerCase(),
+    [search?.query],
   )
 
-  const projectIds = useMemo(
-    () => new Set((projects ?? []).map((project) => project.id)),
+  const projectNames = useMemo(
+    () => new Map((projects ?? []).map(({ id, name }) => [id, name])),
     [projects],
   )
   const userChatList = useMemo(
@@ -926,9 +887,9 @@ export function ChatHistoryList({
           getChatConversationOrigin(chat) === 'user' &&
           (normalizedQuery.length > 0 ||
             !chat.projectId ||
-            !projectIds.has(chat.projectId)),
+            !projectNames.has(chat.projectId)),
       ),
-    [chatList, normalizedQuery, projectIds],
+    [chatList, normalizedQuery, projectNames],
   )
   const taskChatList = useMemo(
     () => chatList.filter((chat) => getChatConversationOrigin(chat) !== 'user'),
@@ -1062,40 +1023,12 @@ export function ChatHistoryList({
     setOrderSnapshot(null)
   }, [interacting, resetDeleteConfirmation])
 
+  const searchInputRef = search?.inputRef
   /** 列表内部操作结束后焦点的落点：有搜索框就回搜索框，否则回列表根。 */
   const focusListHome = useCallback(() => {
-    const target = searchInputRef.current ?? rootRef.current
+    const target = searchInputRef?.current ?? rootRef.current
     target?.focus({ preventScroll: true })
-  }, [])
-
-  const hideSearch = useCallback(() => {
-    setSearchQuery('')
-    setIsSearchOpen(false)
-    clearContentMatches()
-    rootRef.current?.focus({ preventScroll: true })
-  }, [clearContentMatches])
-
-  useEffect(() => {
-    if (!handleRef) return
-    handleRef.current = {
-      focusSearch: () => {
-        if (searchInputRef.current) {
-          searchInputRef.current.focus()
-          searchInputRef.current.select()
-          return
-        }
-        setIsSearchOpen(true)
-      },
-    }
-    return () => {
-      handleRef.current = null
-    }
-  }, [handleRef])
-
-  // 搜索框刚挂载时接住焦点（由 focusSearch 唤出）
-  useEffect(() => {
-    if (isSearchVisible) searchInputRef.current?.focus()
-  }, [isSearchVisible])
+  }, [searchInputRef])
 
   const openContextMenu = useCallback(
     (conversationId: string, anchor: ContextMenuAnchor) => {
@@ -1255,6 +1188,14 @@ export function ChatHistoryList({
     setOrderSnapshot((previous) => captureChatListOrder(chatList, previous))
   }, [chatList, interacting])
 
+  // 搜索框里还没打字：列表保持原样，按方向键才有高亮
+  const searchIdle = searchFocused && normalizedQuery === ''
+  useEffect(() => {
+    if (!searchIdle) return
+    setFocusedConversationId(null)
+    focusedIndexRef.current = null
+  }, [searchIdle])
+
   useEffect(() => {
     if (!interacting) return
     if (renderedChatList.length === 0) {
@@ -1271,6 +1212,8 @@ export function ChatHistoryList({
       focusedIndexRef.current = currentFocusedIndex
       return
     }
+
+    if (searchIdle) return
 
     if (!normalizedQuery) {
       // 焦点所在的会话消失了，通常是刚被删除。把焦点交给顶上来占据同一位置的
@@ -1305,6 +1248,7 @@ export function ChatHistoryList({
     normalizedQuery,
     interacting,
     renderedChatList,
+    searchIdle,
   ])
 
   useEffect(() => {
@@ -1386,8 +1330,8 @@ export function ChatHistoryList({
         cancelEdit()
         return
       }
-      if (isSearchVisible) {
-        hideSearch()
+      if (search) {
+        search.close()
         return
       }
       if (onIdleEscape) {
@@ -1417,7 +1361,9 @@ export function ChatHistoryList({
       setScrollIntoViewConversationId(nextConversationId)
     },
     onOpen: () => {
-      const conversationId = focusedConversationId ?? renderedChatList[0]?.id
+      const conversationId =
+        focusedConversationId ??
+        (searchIdle ? undefined : renderedChatList[0]?.id)
       if (!conversationId) return
       void Promise.resolve(onSelect(conversationId)).catch((error) => {
         console.error('Failed to select conversation from list', error)
@@ -1444,7 +1390,7 @@ export function ChatHistoryList({
   // React onKeyDown。popout 窗口里宿主会在捕获层消费 Ctrl/Cmd 组合键，
   // DOM 监听根本收不到；scope 跨窗口有效（issue #567，pjeby）。
   useEffect(() => {
-    if (!isFocusWithin) return
+    if (!isFocusWithin && !searchFocused) return
     const scope = new Scope(app.keymap.scope)
     registerChatListPanelKeys(scope, {
       onEscape: () => panelKeyHandlersRef.current.onEscape(),
@@ -1463,20 +1409,7 @@ export function ChatHistoryList({
       app.keymap.popScope(scope)
       setPanelScope(null)
     }
-  }, [app, isFocusWithin, panelKeyHandlersRef])
-
-  // 搜索框只拦「未注册给 scope 的键」的冒泡，避免打字漏到宿主热键。
-  // 已注册的快捷键（含 Escape）不 stopPropagation，让 keymap 能在捕获/
-  // 冒泡阶段收到。动作本身由 panel scope 执行，这里不再 dispatch，否则
-  // 主窗口会触发两次。
-  const handleSearchInputKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Escape') return
-      if (resolveChatListSearchKeyboardAction(e, Platform.isMacOS)) return
-      e.stopPropagation()
-    },
-    [],
-  )
+  }, [app, isFocusWithin, panelKeyHandlersRef, searchFocused])
 
   const groupLabels: Record<ChatHistoryTimeGroup, string> = {
     pinned: t('sidebar.chatList.groups.pinned', 'Pinned'),
@@ -1517,29 +1450,6 @@ export function ChatHistoryList({
         setIsFocusWithin(false)
       }}
     >
-      {isSearchVisible ? (
-        <div className="yolo-chat-list-search">
-          <div className="yolo-chat-list-search-field">
-            <Search size={13} className="yolo-chat-list-search-icon" />
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={searchQuery}
-              placeholder={t(
-                'sidebar.chatList.searchPlaceholder',
-                'Search conversations',
-              )}
-              aria-label={t(
-                'sidebar.chatList.searchPlaceholder',
-                'Search conversations',
-              )}
-              className="yolo-chat-list-search-input"
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={handleSearchInputKeyDown}
-            />
-          </div>
-        </div>
-      ) : null}
       {activeSection === 'task' ? (
         <div className="yolo-chat-history-task-header">
           <button
@@ -1653,6 +1563,11 @@ export function ChatHistoryList({
                         : 'conversations'
                       : undefined
                   }
+                  projectName={
+                    normalizedQuery && chat.projectId
+                      ? projectNames.get(chat.projectId)
+                      : undefined
+                  }
                 />
               )
               if (!group) return [row]
@@ -1719,9 +1634,6 @@ export function ChatHistoryList({
           </li>
         ) : null}
       </ul>
-      {isSearchVisible && !Platform.isMobile ? (
-        <ChatListKeyboardLegend />
-      ) : null}
       {activeMenuChat && menu ? (
         <ConversationMenu
           key={activeMenuChat.id}

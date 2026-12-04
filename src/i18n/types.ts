@@ -86,7 +86,6 @@ export type TranslationKeys = {
       codebuddyShortLabel: string
     }
     chatList?: {
-      searchPlaceholder?: string
       empty?: string
       noTaskConversations?: string
       taskConversations?: string
@@ -103,13 +102,6 @@ export type TranslationKeys = {
       exportShort?: string
       moreActions?: string
       confirmDelete?: string
-      legend?: {
-        navigate?: string
-        open?: string
-        delete?: string
-        pin?: string
-        rename?: string
-      }
       groups?: {
         pinned?: string
         conversations?: string
@@ -123,6 +115,7 @@ export type TranslationKeys = {
     chatSidebar?: {
       title?: string
       search?: string
+      closeSearch?: string
       open?: string
       close?: string
       collapse?: string

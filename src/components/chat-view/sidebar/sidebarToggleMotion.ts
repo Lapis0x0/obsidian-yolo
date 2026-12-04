@@ -229,3 +229,28 @@ export function playSidebarToggle(
   }
   running.set(sidebar, animations)
 }
+
+/**
+ * 搜索框里有了字 / 清空了：新对话和 Agent 那一块（actions）淡出让位或回来，
+ * 下面的列表滑到新位置。
+ */
+export function playSearchShift(
+  list: HTMLElement,
+  actions: HTMLElement,
+  searching: boolean,
+) {
+  const win = list.ownerDocument.defaultView
+  if (!win || win.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const from = actions.offsetHeight * (searching ? 1 : -1)
+  const timing = {
+    duration: MOTION_DURATION_ENTER_S * 1000,
+    easing: MOTION_EASE_OUT_CSS,
+  }
+  list.animate(
+    [
+      { transform: `translateY(${from}px)`, opacity: 0 },
+      { transform: 'none', opacity: 1 },
+    ],
+    timing,
+  )
+}

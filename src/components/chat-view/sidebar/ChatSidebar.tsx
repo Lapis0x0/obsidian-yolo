@@ -1,6 +1,12 @@
 import { ChevronDown, PanelLeft, Search, SquarePen } from 'lucide-react'
 import { Platform, Scope } from 'obsidian'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { useApp } from '../../../contexts/app-context'
 import { useLanguage } from '../../../contexts/language-context'
@@ -11,15 +17,17 @@ import type { ConversationPlacement } from '../../../hooks/useChatHistory'
 import type { ChatProject } from '../../../types/project.types'
 import { AgentPicker } from '../agent-picker/AgentPicker'
 import type { AgentRef } from '../agent-picker/agentRef'
-import { ChatHistoryList, type ChatHistoryListHandle } from '../ChatHistoryList'
+import { ChatHistoryList } from '../ChatHistoryList'
 import type { ConversationActions } from '../useConversationMenu'
 
 import { PinnedAgents } from './PinnedAgents'
 import { DROP_HISTORY_ATTRIBUTE, animateListChange } from './sidebarListMotion'
 import { SidebarProjects } from './SidebarProjects'
+import { SidebarSearch } from './SidebarSearch'
 import {
   SIDEBAR_FADE_ATTRIBUTE,
   SIDEBAR_ITEM_ATTRIBUTE,
+  playSearchShift,
 } from './sidebarToggleMotion'
 import type {
   ChatSidebarLayout,
@@ -108,9 +116,9 @@ export function ChatSidebar({
     },
     [registerSidebar],
   )
-  const historyHandleRef = useRef<ChatHistoryListHandle | null>(null)
-  // 历史列表在显示搜索结果或任务对话时占满滚动区，项目区让开
-  const [historyExclusive, setHistoryExclusive] = useState(false)
+  // 历史列表在显示任务对话时占满滚动区，项目区让开
+  const [taskView, setTaskView] = useState(false)
+  const actionsRef = useRef<HTMLDivElement>(null)
   // 对话的拖动排序挂在滚动区上，行和放下目标都在里面
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null)
   const [expandedProjectIds, setExpandedProjectIds] = useState<
@@ -150,9 +158,6 @@ export function ChatSidebar({
         conversationActions.onDeleteConversation(conversationId),
       ),
   }
-  // 窄轨上点搜索要先展开、等历史列表挂载后再唤出搜索
-  const pendingSearchRef = useRef(false)
-
   const isDrawer = layout === 'drawer'
   const isRail = layout === 'rail'
   const isHidden = isDrawer && !drawerOpen
@@ -176,28 +181,62 @@ export function ChatSidebar({
     return () => app.keymap.popScope(scope)
   }, [app, drawerOpen, isDrawer, onCloseDrawer])
 
-  useEffect(() => {
-    if (isRail || !pendingSearchRef.current) return
-    if (isDrawer && !drawerOpen) return
-    pendingSearchRef.current = false
-    historyHandleRef.current?.focusSearch()
-  })
+  // 搜索：打开后搜索框接住焦点，打了字列表才变成结果
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const searching = searchQuery.trim() !== ''
+  /** 打字之前列表滚到了哪，退出搜索时回到那里 */
+  const scrollBeforeSearchRef = useRef(0)
 
-  handleRef.current = {
-    openSearch: () => {
-      if (isRail) {
-        pendingSearchRef.current = true
-        onToggle()
-        return
-      }
-      if (isDrawer && !drawerOpen) {
-        pendingSearchRef.current = true
-        onToggle()
-        return
-      }
-      historyHandleRef.current?.focusSearch()
-    },
+  const openSearch = () => {
+    if (isRail || isHidden) onToggle()
+    setSearchOpen(true)
+    searchInputRef.current?.focus({ preventScroll: true })
+    searchInputRef.current?.select()
   }
+  const changeSearchQuery = (query: string) => {
+    if (!searching && scrollElement) {
+      scrollBeforeSearchRef.current = scrollElement.scrollTop
+    }
+    setSearchQuery(query)
+  }
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false)
+    setSearchQuery('')
+  }, [])
+  /** Esc、✕ */
+  const dismissSearch = () => {
+    closeSearch()
+    searchInputRef.current?.blur()
+  }
+
+  // 刚从窄轨展开、抽屉刚打开时，openSearch 那一刻搜索框还不在或不可聚焦
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus({ preventScroll: true })
+  }, [searchOpen])
+  useEffect(() => {
+    if (isRail || isHidden) closeSearch()
+  }, [closeSearch, isHidden, isRail])
+
+  const wasSearchingRef = useRef(searching)
+  useLayoutEffect(() => {
+    if (wasSearchingRef.current === searching) return
+    wasSearchingRef.current = searching
+    if (!scrollElement) return
+    if (!searching)
+      scrollElement.scrollTo({ top: scrollBeforeSearchRef.current })
+    if (actionsRef.current) {
+      playSearchShift(scrollElement, actionsRef.current, searching)
+    }
+  }, [scrollElement, searching])
+  // 换了搜索词，从第一条结果看起
+  useLayoutEffect(() => {
+    if (searching) scrollElement?.scrollTo({ top: 0 })
+  }, [scrollElement, searchQuery, searching])
+
+  handleRef.current = { openSearch }
 
   const closeIfDrawer = () => {
     if (isDrawer) onCloseDrawer()
@@ -205,19 +244,6 @@ export function ChatSidebar({
 
   const newChatLabel = t('chat.newChat', 'New chat')
   const searchLabel = t('sidebar.chatSidebar.search', 'Search conversations')
-
-  const searchButton = (
-    <button
-      type="button"
-      className={isRail ? 'yolo-chat-sidebar-rail-button' : 'clickable-icon'}
-      aria-label={searchLabel}
-      onClick={() => handleRef.current?.openSearch()}
-      // 两种形态里的搜索隔得远，中间还有新对话，不滑过去，各自淡入
-      {...{ [SIDEBAR_ITEM_ATTRIBUTE]: isRail ? 'rail-search' : 'search' }}
-    >
-      <Search size={16} />
-    </button>
-  )
 
   return (
     <>
@@ -236,14 +262,28 @@ export function ChatSidebar({
       >
         {/* 面板始终是常驻列那么宽，窄轨只露出它的左边一条 */}
         <div className="yolo-chat-sidebar-panel">
-          <div className="yolo-chat-sidebar-header">
+          <div
+            className={`yolo-chat-sidebar-header${
+              searchOpen ? ' is-searching' : ''
+            }`}
+          >
             <span
               className="yolo-chat-sidebar-title"
               {...{ [SIDEBAR_FADE_ATTRIBUTE]: 'title' }}
             >
               {t('sidebar.chatSidebar.title', 'YOLO')}
             </span>
-            {isRail ? null : searchButton}
+            {isRail ? null : (
+              <SidebarSearch
+                open={searchOpen}
+                query={searchQuery}
+                inputRef={searchInputRef}
+                onOpen={openSearch}
+                onClose={dismissSearch}
+                onQueryChange={changeSearchQuery}
+                onFocusChange={setSearchFocused}
+              />
+            )}
             <button
               type="button"
               className="clickable-icon"
@@ -260,7 +300,12 @@ export function ChatSidebar({
               <PanelLeft size={16} />
             </button>
           </div>
-          <div className="yolo-chat-sidebar-actions">
+          <div
+            ref={actionsRef}
+            className={`yolo-chat-sidebar-actions${
+              searching ? ' is-away' : ''
+            }`}
+          >
             <div className="yolo-chat-sidebar-new-chat">
               <button
                 type="button"
@@ -301,7 +346,16 @@ export function ChatSidebar({
             {isRail ? (
               <>
                 <hr className="yolo-chat-sidebar-rail-divider" />
-                {searchButton}
+                <button
+                  type="button"
+                  className="yolo-chat-sidebar-rail-button"
+                  aria-label={searchLabel}
+                  onClick={openSearch}
+                  // 和展开时的搜索隔得远，中间还有新对话，不滑过去，各自淡入
+                  {...{ [SIDEBAR_ITEM_ATTRIBUTE]: 'rail-search' }}
+                >
+                  <Search size={16} />
+                </button>
               </>
             ) : null}
           </div>
@@ -310,7 +364,7 @@ export function ChatSidebar({
             className="yolo-chat-sidebar-scroll yolo-scrollbar-autohide"
             {...{ [SIDEBAR_FADE_ATTRIBUTE]: 'list' }}
           >
-            {historyExclusive ? null : (
+            {searching || taskView ? null : (
               <SidebarProjects
                 projects={projects ?? []}
                 chatList={chatList}
@@ -341,7 +395,7 @@ export function ChatSidebar({
                 projects={projects}
                 onMoveToProject={animatedActions.onMoveToProject}
                 sortable
-                onExclusiveViewChange={setHistoryExclusive}
+                onTaskViewChange={setTaskView}
                 currentConversationId={currentConversationId}
                 runSummariesByConversationId={runSummariesByConversationId}
                 onSelect={(conversationId) => {
@@ -359,7 +413,16 @@ export function ChatSidebar({
                 onRetryTitle={conversationActions.onRetryTitle}
                 onExportConversation={conversationActions.onExportConversation}
                 onIdleEscape={isDrawer ? onCloseDrawer : undefined}
-                handleRef={historyHandleRef}
+                search={
+                  searchOpen
+                    ? {
+                        query: searchQuery,
+                        focused: searchFocused,
+                        inputRef: searchInputRef,
+                        close: dismissSearch,
+                      }
+                    : null
+                }
               />
             </div>
           </div>
