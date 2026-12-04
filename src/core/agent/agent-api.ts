@@ -47,6 +47,7 @@ import { resolveWorkspaceScopeForRuntimeInput } from './chat-runtime-inputs'
 import { resolveChatModeRuntime } from './chat-runtime-profiles'
 import { resolveAutoContextCompactionInput } from './compaction'
 import { DEFAULT_ASSISTANT_ID } from './default-assistant'
+import { type AgentRunKind, HEADLESS_RUN } from './run-kind'
 import type {
   AgentConversationState,
   AgentRunActivity,
@@ -124,6 +125,10 @@ export type YoloAgentRunRequest = {
    * 'vault-read'` 已经会把它设成 true。
    */
   bashReadOnly?: boolean
+  /**
+   * 调用方提供的完整系统提示词。非空时本次 run 是 `caller-prompt`：宿主跳过
+   * 整套段落组装；为空或不传时是 `headless`，由宿主组装。见 `AgentRunKind`。
+   */
   systemPromptOverride?: string
   activity?: AgentRunActivity
   abortSignal?: AbortSignal
@@ -442,6 +447,20 @@ export async function* streamResolvedAgentRunEvents({
   }
 }
 
+/**
+ * A programmatic run never renders in a chat surface: it is `caller-prompt`
+ * when the caller brings a system prompt, `headless` otherwise. A blank prompt
+ * counts as none, matching what prompt assembly has always done with it.
+ */
+function resolveAgentApiRunKind(
+  systemPrompt: string | undefined,
+): AgentRunKind {
+  const trimmed = systemPrompt?.trim()
+  return trimmed
+    ? { kind: 'caller-prompt', systemPrompt: trimmed }
+    : HEADLESS_RUN
+}
+
 export async function resolveAgentApiRunInput({
   request,
   conversationId,
@@ -590,7 +609,7 @@ export async function resolveAgentApiRunInput({
       mcpManager,
       abortSignal,
       allowedToolNames,
-      systemPromptOverride: request.systemPromptOverride,
+      runKind: resolveAgentApiRunKind(request.systemPromptOverride),
       toolPreferences: chatModeRuntime.toolPreferences,
       builtinCapabilityPreferences:
         chatModeRuntime.builtinCapabilityPreferences,

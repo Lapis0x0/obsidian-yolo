@@ -44,6 +44,7 @@ import {
   createRepeatedToolFailureGuardState,
 } from './repeated-tool-failure-guard'
 import { estimateContinuationRequestContextTokens } from './requestContextEstimate'
+import { canDelegateSubagent } from './run-kind'
 import { AgentRuntime } from './runtime'
 import { buildSubagentParentContext } from './subagent/parent-context'
 import { AgentToolGateway } from './tool-gateway'
@@ -144,10 +145,10 @@ export class NativeAgentRuntime implements AgentRuntime {
       workspaceScope: input.workspaceScope,
       allowedSkillPaths: input.allowedSkillPaths,
       apiType: input.apiType,
-      subagentParentContext: input.systemPromptOverride
-        ? undefined
-        : buildSubagentParentContext(input, this.loopConfig),
-      isSubagentChildRun: Boolean(input.systemPromptOverride),
+      subagentParentContext: canDelegateSubagent(input.runKind)
+        ? buildSubagentParentContext(input, this.loopConfig)
+        : undefined,
+      runKind: input.runKind,
       toolApprovalConversationId: input.toolApprovalConversationId,
       blockedCommandPrefixes: input.blockedCommandPrefixes,
       bypassToolApproval: input.bypassToolApproval,
@@ -287,7 +288,7 @@ export class NativeAgentRuntime implements AgentRuntime {
                   ...(input.nativeToolPolicy
                     ? { nativeToolPolicy: input.nativeToolPolicy }
                     : {}),
-                  systemPromptOverride: input.systemPromptOverride,
+                  runKind: input.runKind,
                   onAssistantMessage: (assistantMessage) => {
                     this.upsertAssistantMessage(assistantMessage)
                     this.notifySubscribers()
@@ -673,6 +674,7 @@ export class NativeAgentRuntime implements AgentRuntime {
           modePersonaModuleId: input.modePersonaModuleId,
           moduleChatModeId: input.moduleChatModeId,
           contextPolicy: input.contextPolicy,
+          runKind: input.runKind,
         })
           .then((estimatedNextContextTokens) => {
             const saved =

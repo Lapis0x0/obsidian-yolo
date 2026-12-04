@@ -7,6 +7,7 @@ jest.mock('../ai/single-turn', () => ({
   executeSingleTurn: jest.fn(),
 }))
 
+import { CHAT_RUN } from './run-kind'
 import { AgentSessionService } from './service'
 import type { AgentRuntimeRunInput } from './types'
 
@@ -81,6 +82,7 @@ const setUp = (
       conversationId: 'conv',
       loopConfig: { maxAutoIterations: 10 },
       input: {
+        runKind: CHAT_RUN,
         providerClient: {
           resolveResponseExecutionMode: () => 'incremental-streaming',
         },

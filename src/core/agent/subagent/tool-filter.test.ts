@@ -1,11 +1,8 @@
 import { getLocalFileToolServerName } from '../../mcp/localFileTools'
 import { getToolName } from '../../mcp/tool-name-utils'
+import { isToolBlockedForRunKind } from '../run-kind'
 
-import { SUBAGENT_BLOCKED_TOOL_SHORT_NAMES } from './constants'
-import {
-  filterAllowedToolsForSubagent,
-  isSubagentBlockedToolName,
-} from './tool-filter'
+import { filterAllowedToolsForSubagent } from './tool-filter'
 
 describe('subagent tool-filter', () => {
   const fsEdit = getToolName(getLocalFileToolServerName(), 'fs_edit')
@@ -17,10 +14,8 @@ describe('subagent tool-filter', () => {
   const askUser = getToolName(getLocalFileToolServerName(), 'ask_user_question')
 
   it('blocks recursive and interactive delegation tools by FQN', () => {
-    for (const shortName of SUBAGENT_BLOCKED_TOOL_SHORT_NAMES) {
-      const fqn = getToolName(getLocalFileToolServerName(), shortName)
-      expect(isSubagentBlockedToolName(fqn)).toBe(true)
-    }
+    expect(isToolBlockedForRunKind('subagent', delegate)).toBe(true)
+    expect(isToolBlockedForRunKind('subagent', askUser)).toBe(true)
   })
 
   it('filters parent allowlist without blanket fs bans', () => {
@@ -46,7 +41,7 @@ describe('subagent tool-filter', () => {
     // approval requests bubble up to the SubagentCard's inline approval
     // block.
     const jsEval = getToolName(getLocalFileToolServerName(), 'js_eval')
-    expect(isSubagentBlockedToolName(jsEval)).toBe(false)
+    expect(isToolBlockedForRunKind('subagent', jsEval)).toBe(false)
     expect(filterAllowedToolsForSubagent([fsEdit, jsEval])).toEqual([
       fsEdit,
       jsEval,

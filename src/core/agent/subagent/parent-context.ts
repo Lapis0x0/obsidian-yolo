@@ -45,8 +45,8 @@ export type SubagentParentContext = {
   vaultPathBoundary?: NativePathBoundary
   runtimeMode?: RuntimeMode
   /**
-   * The parent mode's environment section. A child runs with
-   * `systemPromptOverride`, which skips section assembly entirely, so the
+   * The parent mode's environment section. A `subagent` run supplies its own
+   * system prompt, which skips section assembly entirely, so the
    * runner appends this to the subagent's own system prompt instead — without
    * it a Max child would be handed real filesystem and shell tools and no
    * statement of where it is or which OS it is on.

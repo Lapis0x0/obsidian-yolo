@@ -34,6 +34,7 @@ jest.mock('../ai/single-turn', () => ({
 }))
 
 import { AgentLlmTurnExecutor } from './llm-turn-executor'
+import { CHAT_RUN } from './run-kind'
 
 const mockExecuteSingleTurn = jest.mocked(executeSingleTurn)
 
@@ -137,6 +138,7 @@ describe('AgentLlmTurnExecutor', () => {
       })
 
       const result = await new AgentLlmTurnExecutor({
+        runKind: CHAT_RUN,
         providerClient: new MockProvider(),
         model: TEST_MODEL,
         requestContextBuilder: {
@@ -241,6 +243,7 @@ describe('AgentLlmTurnExecutor', () => {
     const mcpManager = createMockMcpManager()
 
     const executor = new AgentLlmTurnExecutor({
+      runKind: CHAT_RUN,
       providerClient: provider,
       model: TEST_MODEL,
       requestContextBuilder,
@@ -291,6 +294,7 @@ describe('AgentLlmTurnExecutor', () => {
     })
 
     await new AgentLlmTurnExecutor({
+      runKind: CHAT_RUN,
       providerClient: new MockProvider(),
       model: TEST_MODEL,
       requestContextBuilder,
@@ -318,6 +322,7 @@ describe('AgentLlmTurnExecutor', () => {
 
     await expect(
       new AgentLlmTurnExecutor({
+        runKind: CHAT_RUN,
         providerClient: new MockProvider(),
         model: TEST_MODEL,
         requestContextBuilder,
@@ -422,6 +427,7 @@ describe('AgentLlmTurnExecutor', () => {
 
     const observedAssistantMessages: ChatAssistantMessage[] = []
     const executor = new AgentLlmTurnExecutor({
+      runKind: CHAT_RUN,
       providerClient: provider,
       model: TEST_MODEL,
       requestContextBuilder,
@@ -488,6 +494,7 @@ describe('AgentLlmTurnExecutor', () => {
 
     const observedAssistantMessages: ChatAssistantMessage[] = []
     const executor = new AgentLlmTurnExecutor({
+      runKind: CHAT_RUN,
       providerClient: provider,
       model: TEST_MODEL,
       requestContextBuilder,
@@ -567,6 +574,7 @@ describe('AgentLlmTurnExecutor', () => {
 
     const observed: ChatAssistantMessage[] = []
     const executor = new AgentLlmTurnExecutor({
+      runKind: CHAT_RUN,
       providerClient: provider,
       model: TEST_MODEL,
       requestContextBuilder: {
@@ -632,6 +640,7 @@ describe('AgentLlmTurnExecutor', () => {
 
     const observed: ChatAssistantMessage[] = []
     const executor = new AgentLlmTurnExecutor({
+      runKind: CHAT_RUN,
       providerClient: provider,
       model: TEST_MODEL,
       requestContextBuilder: {
@@ -694,6 +703,7 @@ describe('AgentLlmTurnExecutor', () => {
 
     const observedAssistantMessages: ChatAssistantMessage[] = []
     const executor = new AgentLlmTurnExecutor({
+      runKind: CHAT_RUN,
       providerClient: provider,
       model: TEST_MODEL,
       requestContextBuilder,
@@ -743,6 +753,7 @@ describe('AgentLlmTurnExecutor', () => {
 
     const observedAssistantMessages: ChatAssistantMessage[] = []
     const executor = new AgentLlmTurnExecutor({
+      runKind: CHAT_RUN,
       providerClient: provider,
       model: TEST_MODEL,
       requestContextBuilder,
@@ -812,6 +823,7 @@ describe('AgentLlmTurnExecutor', () => {
     })
 
     const executor = new AgentLlmTurnExecutor({
+      runKind: CHAT_RUN,
       providerClient: provider,
       model: TEST_MODEL,
       requestContextBuilder,
@@ -859,6 +871,7 @@ describe('AgentLlmTurnExecutor', () => {
 
     const published: ChatAssistantMessage[] = []
     await new AgentLlmTurnExecutor({
+      runKind: CHAT_RUN,
       providerClient: new MockProvider(),
       model: TEST_MODEL,
       requestContextBuilder: {
@@ -917,6 +930,7 @@ describe('AgentLlmTurnExecutor', () => {
       abortSignal?: AbortSignal,
     ) =>
       new AgentLlmTurnExecutor({
+        runKind: CHAT_RUN,
         providerClient: new MockProvider(),
         model: TEST_MODEL,
         requestContextBuilder: {

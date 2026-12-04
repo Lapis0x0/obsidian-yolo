@@ -62,8 +62,8 @@ import {
   classifyBashCommandSafety,
   isBlockedByCommandPrefix,
 } from './bash/command-classifier'
+import { type AgentRunKind, isToolBlockedForRunKind } from './run-kind'
 import type { SubagentParentContext } from './subagent/parent-context'
-import { isSubagentBlockedToolName } from './subagent/tool-filter'
 import {
   LOAD_TOOL_SCHEMAS_RESULT_TOOL,
   extractLoadedDeferredToolNames,
@@ -286,7 +286,7 @@ export class AgentToolGateway {
   private readonly allowedSkillPaths?: readonly string[]
   private readonly apiType?: LLMProviderApiType | null
   private readonly subagentParentContext?: SubagentParentContext
-  private readonly isSubagentChildRun: boolean
+  private readonly runKind: AgentRunKind['kind']
   private readonly toolApprovalConversationId?: string
   private readonly blockedCommandPrefixes: readonly string[] | null
   private readonly bypassToolApproval: boolean
@@ -323,7 +323,8 @@ export class AgentToolGateway {
       allowedSkillPaths?: string[]
       apiType?: LLMProviderApiType | null
       subagentParentContext?: SubagentParentContext
-      isSubagentChildRun?: boolean
+      /** Blocks the tools this kind of run may never call (see `run-kind.ts`). Defaults to `chat`. */
+      runKind?: AgentRunKind
       toolApprovalConversationId?: string
       blockedCommandPrefixes?: string[]
       bypassToolApproval?: boolean
@@ -346,7 +347,7 @@ export class AgentToolGateway {
     this.allowedSkillPaths = options?.allowedSkillPaths
     this.apiType = options?.apiType
     this.subagentParentContext = options?.subagentParentContext
-    this.isSubagentChildRun = options?.isSubagentChildRun ?? false
+    this.runKind = options?.runKind?.kind ?? 'chat'
     this.toolApprovalConversationId = options?.toolApprovalConversationId
     this.blockedCommandPrefixes = options?.blockedCommandPrefixes ?? null
     this.bypassToolApproval = options?.bypassToolApproval ?? false
@@ -1799,7 +1800,7 @@ export class AgentToolGateway {
   }
 
   private isToolAllowed(toolName: string): boolean {
-    if (this.isSubagentChildRun && isSubagentBlockedToolName(toolName)) {
+    if (isToolBlockedForRunKind(this.runKind, toolName)) {
       return false
     }
     if (isLoadToolSchemasToolName(toolName)) {

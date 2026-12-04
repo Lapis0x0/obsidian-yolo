@@ -61,8 +61,8 @@ export const delegateSubagentDefinition = defineTool({
   // own runtime (e.g. that subagent calling `fs_edit`) back into the
   // subagent's loop instead of the parent conversation's. It never runs
   // `delegate_subagent` itself (subagents are blocked from recursive
-  // delegation — see `subagent/constants.ts`'s
-  // `SUBAGENT_BLOCKED_TOOL_SHORT_NAMES`), and this `execute` never calls
+  // delegation — see `RUN_KIND_RULES` in `agent/run-kind.ts`), and this
+  // `execute` never calls
   // into `service.ts` or any other host singleton — only `ToolContext`
   // injections and the one dynamic import below (mirroring the original).
   execute: async (args, ctx) => {

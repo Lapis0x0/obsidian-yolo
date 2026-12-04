@@ -25,6 +25,7 @@ import type {
   ToolChatMode,
 } from '../../../core/agent/chat-mode'
 import { resolveChatModeRuntime } from '../../../core/agent/chat-runtime-profiles'
+import { CHAT_RUN } from '../../../core/agent/run-kind'
 import { getEnabledAssistantToolNames } from '../../../core/agent/tool-preferences'
 import { materializeTextEditPlan } from '../../../core/edits/textEditEngine'
 import { parseTextEditPlan } from '../../../core/edits/textEditPlan'
@@ -1076,6 +1077,7 @@ export function QuickAskPanel({
           conversationId,
           loopConfig: chatModeRuntime.loopConfig,
           input: {
+            runKind: CHAT_RUN,
             providerClient,
             model: effectiveModel,
             reasoningLevel,

@@ -1,14 +1,13 @@
-import { SUBAGENT_BLOCKED_TOOL_NAMES } from './constants'
-
-const blockedSet = new Set(SUBAGENT_BLOCKED_TOOL_NAMES)
+import { isToolBlockedForRunKind } from '../run-kind'
 
 /**
- * Intersect parent-allowed tools with the subagent runtime deny-list.
+ * Intersect parent-allowed tools with what a `subagent` run may call (see
+ * `RUN_KIND_RULES` in `run-kind.ts`: no recursive delegation, nobody to ask).
  * Parent enablement, approval mode, and workspace scope still apply downstream.
  *
- * The deny-list is static (baseline only): see `SUBAGENT_BLOCKED_TOOL_NAMES`.
- * Tools that require approval are no longer filtered here — their approval
- * requests route to the parent conversation's SubagentCard.
+ * Tools that merely require approval (`js_eval` with high-risk caps, `fs_edit`
+ * in review mode, etc.) are not filtered here — their approval requests route
+ * to the parent conversation's SubagentCard.
  */
 export function filterAllowedToolsForSubagent(
   parentAllowedToolNames: string[] | undefined,
@@ -17,12 +16,7 @@ export function filterAllowedToolsForSubagent(
     return []
   }
 
-  const filtered = parentAllowedToolNames.filter(
-    (name) => !blockedSet.has(name),
+  return parentAllowedToolNames.filter(
+    (name) => !isToolBlockedForRunKind('subagent', name),
   )
-  return filtered.length > 0 ? filtered : []
-}
-
-export function isSubagentBlockedToolName(toolName: string): boolean {
-  return blockedSet.has(toolName)
 }

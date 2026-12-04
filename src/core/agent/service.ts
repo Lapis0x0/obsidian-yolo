@@ -65,6 +65,7 @@ import { DEFAULT_BRANCH_ID } from './branch'
 import { CitationRegistry } from './citationRegistry'
 import { NativeAgentRuntime } from './native-runtime'
 import { PromptSourceWatcher } from './promptSourceWatcher'
+import { canDelegateSubagent } from './run-kind'
 import {
   type SubagentParentContext,
   buildSubagentParentContext,
@@ -1603,10 +1604,9 @@ export class AgentSessionService {
             roundId: toolMessage.id,
             chatModelId: lastRunInput.model.id,
             workspaceScope: lastRunInput.workspaceScope,
-            subagentParentContext: buildSubagentParentContext(
-              lastRunInput,
-              lastLoopConfig,
-            ),
+            subagentParentContext: canDelegateSubagent(lastRunInput.runKind)
+              ? buildSubagentParentContext(lastRunInput, lastLoopConfig)
+              : undefined,
             // This call bypasses `AgentToolGateway` (approval already
             // happened), so it can't read the gateway's live `bashReadOnly`
             // option — read the persisted snapshot instead. See

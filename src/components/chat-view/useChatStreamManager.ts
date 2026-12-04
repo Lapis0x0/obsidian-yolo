@@ -28,6 +28,7 @@ import {
   resolveAutoContextCompactionInput,
 } from '../../core/agent/compaction'
 import { estimateContinuationRequestContextTokens } from '../../core/agent/requestContextEstimate'
+import { CHAT_RUN } from '../../core/agent/run-kind'
 import { buildRuntimeModePrompt } from '../../core/agent/runtime-mode-prompt'
 import {
   type AgentConversationRunSummary,
@@ -440,6 +441,7 @@ export function useChatStreamManager({
           modePersonaModuleId: chatModeRuntime.modePersonaModuleId,
           moduleChatModeId: chatModeRuntime.moduleChatModeId,
           contextPolicy: chatModeRuntime.contextPolicy,
+          runKind: CHAT_RUN,
           // Reuse the frozen snapshot; never create one outside the real request.
           systemPromptSnapshotMode: 'reuse',
         })
@@ -482,6 +484,7 @@ export function useChatStreamManager({
             modePersonaModuleId: chatModeRuntime.modePersonaModuleId,
             moduleChatModeId: chatModeRuntime.moduleChatModeId,
             contextPolicy: chatModeRuntime.contextPolicy,
+            runKind: CHAT_RUN,
           })
       } catch (error) {
         console.warn(
@@ -703,6 +706,7 @@ export function useChatStreamManager({
         }
         const effectiveCompactionForRequest = compactionOverride ?? compaction
         const baseInput = {
+          runKind: CHAT_RUN,
           messages: chatMessages,
           assistantId: selectedAssistant?.id,
           requestContextBuilder,
@@ -1019,6 +1023,7 @@ export function useChatStreamManager({
         modePersonaModuleId: chatModeRuntime.modePersonaModuleId,
         moduleChatModeId: chatModeRuntime.moduleChatModeId,
         contextPolicy: chatModeRuntime.contextPolicy,
+        runKind: CHAT_RUN,
       }
     },
     [

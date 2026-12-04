@@ -34,6 +34,11 @@ jest.mock('../../core/skills/liteSkills', () => ({
   listLiteSkillEntries: jest.fn(async () => []),
 }))
 
+import {
+  type AgentRunKind,
+  CHAT_RUN,
+  HEADLESS_RUN,
+} from '../../core/agent/run-kind'
 import { SystemPromptSnapshotStore } from '../../core/agent/systemPromptSnapshotStore'
 import {
   readMemoryIndexes,
@@ -995,6 +1000,7 @@ describe('RequestContextBuilder generateRequestMessages', () => {
     })
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: [
         {
           role: 'user',
@@ -1059,6 +1065,7 @@ describe('RequestContextBuilder generateRequestMessages', () => {
     const builder = new RequestContextBuilder(app as never, settings)
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: [
         {
           role: 'user',
@@ -1134,6 +1141,7 @@ describe('RequestContextBuilder generateRequestMessages', () => {
     const builder = new RequestContextBuilder(app as never, settings)
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: [
         {
           role: 'user',
@@ -1271,6 +1279,7 @@ describe('RequestContextBuilder generateRequestMessages', () => {
     const builder = new RequestContextBuilder(app as never, settings)
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -1382,6 +1391,7 @@ describe('RequestContextBuilder generateRequestMessages', () => {
     const builder = new RequestContextBuilder(app as never, settings)
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -1464,6 +1474,7 @@ describe('RequestContextBuilder generateRequestMessages', () => {
     const builder = new RequestContextBuilder(app as never, settings)
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -1526,6 +1537,7 @@ describe('RequestContextBuilder generateRequestMessages', () => {
     const builder = new RequestContextBuilder(app as never, settings)
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -1599,6 +1611,7 @@ describe('RequestContextBuilder generateRequestMessages', () => {
     const builder = new RequestContextBuilder(app as never, settings)
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -1734,6 +1747,7 @@ describe('RequestContextBuilder generateRequestMessages', () => {
     }
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: historyMessages,
       hasTools: false,
@@ -1811,6 +1825,7 @@ describe('RequestContextBuilder project instructions injection', () => {
       getProject: () => project ?? null,
     })
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -2031,6 +2046,7 @@ describe('RequestContextBuilder generateRequestMessages stamped context', () => 
     const builder = new RequestContextBuilder(makeApp() as never, baseSettings)
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -2065,6 +2081,7 @@ describe('RequestContextBuilder generateRequestMessages stamped context', () => 
     const builder = new RequestContextBuilder(makeApp() as never, baseSettings)
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -2146,6 +2163,7 @@ describe('RequestContextBuilder native reply replay', () => {
         skills: {},
       } as unknown as YoloSettings,
     ).generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -2352,6 +2370,7 @@ describe('parseToolMessage document hoisting', () => {
   ) => {
     const builder = new RequestContextBuilder(mockApp as never, mockSettings)
     return builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -2628,6 +2647,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     memMock.mockResolvedValue({ global: null, assistant: null, project: null })
 
     const messages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-no-skills',
@@ -2654,6 +2674,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     })
 
     const messages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-math-format',
@@ -2692,6 +2713,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     })
 
     const messages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-workspace-scope',
@@ -2733,6 +2755,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     })
 
     const messages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-workspace-exclude-only',
@@ -2774,6 +2797,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     })
 
     const messages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-workspace-unrestricted',
@@ -2794,6 +2818,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     memMock.mockResolvedValue({ global: null, assistant: null, project: null })
 
     const withoutOnDemand = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-on-demand',
@@ -2804,6 +2829,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     expect(getSystemContent(withoutOnDemand)).not.toContain('ON-DEMAND')
 
     const withOnDemand = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-on-demand',
@@ -2822,6 +2848,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     })
 
     const messages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-tool-policy',
@@ -2850,6 +2877,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
         includeSkills: false,
       })
       const messages = await builder.generateRequestMessages({
+        runKind: CHAT_RUN,
         messages: userMessages,
         model,
         conversationId: 'conv-memory-rules',
@@ -2891,6 +2919,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
         includeSkills: false,
       })
       const messages = await builder.generateRequestMessages({
+        runKind: CHAT_RUN,
         messages: userMessages,
         model,
         conversationId: 'conv-memory-project',
@@ -2922,6 +2951,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
       includeSkills: false,
     })
     const messages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-memory-rules-global-only',
@@ -2950,6 +2980,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     memMock.mockClear()
 
     const first = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -2965,6 +2996,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     })
 
     const second = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -2977,6 +3009,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
 
     // A fresh conversation picks up the latest memory.
     const other = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-2',
@@ -3002,6 +3035,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     memMock.mockClear()
 
     const first = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3017,6 +3051,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     })
 
     const second = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3042,6 +3077,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     memMock.mockClear()
 
     const beforeCompact = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3056,6 +3092,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     })
 
     const afterMemoryWrite = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3067,6 +3104,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     )
 
     const afterCompact = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3091,6 +3129,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
       systemPromptSnapshotStore: store,
     })
     const a = await builderA.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3106,6 +3145,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
       { includeSkills: false, systemPromptSnapshotStore: store },
     )
     const b = await builderB.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3123,6 +3163,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
       systemPromptSnapshotStore: store,
     })
     const ask = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3132,6 +3173,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
     expect(getSystemContent(ask)).toContain('Ask mode prompt')
 
     const agent = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3153,6 +3195,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
       systemPromptSnapshotStore: store,
     })
     const a = await builderA.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3179,6 +3222,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
       { includeSkills: false, systemPromptSnapshotStore: store },
     )
     const b = await builderB.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3201,6 +3245,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
       project: null,
     })
     const estimate = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3215,6 +3260,7 @@ describe('RequestContextBuilder system prompt freezing', () => {
       project: null,
     })
     const real = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       messages: userMessages,
       model,
       conversationId: 'conv-1',
@@ -3315,6 +3361,7 @@ describe('RequestContextBuilder ChatContextPolicy (module chat modes)', () => {
       systemPromptSnapshotStore: opts.store,
     })
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -3495,6 +3542,7 @@ describe('RequestContextBuilder module chat mode skill scope', () => {
     })
 
     await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -3531,6 +3579,7 @@ describe('RequestContextBuilder module chat mode skill scope', () => {
     )
 
     await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -3557,6 +3606,7 @@ describe('RequestContextBuilder module chat mode skill scope', () => {
     })
 
     await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -3589,6 +3639,7 @@ describe('RequestContextBuilder module chat mode skill scope', () => {
     })
 
     const requestMessages = await builder.generateRequestMessages({
+      runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [
         {
@@ -3609,5 +3660,82 @@ describe('RequestContextBuilder module chat mode skill scope', () => {
     const content = typeof system?.content === 'string' ? system.content : ''
     expect(content).toContain('<available_skills>')
     expect(content).toContain('name: outline-skill')
+  })
+})
+
+describe('RequestContextBuilder run kind', () => {
+  const app = {
+    metadataCache: { getFileCache: jest.fn(() => null) },
+    vault: {
+      adapter: {
+        exists: jest.fn().mockResolvedValue(false),
+        read: jest.fn().mockResolvedValue(''),
+      },
+      cachedRead: jest.fn().mockResolvedValue(''),
+      getFileByPath: jest.fn(() => null),
+      getFolderByPath: jest.fn(() => null),
+      getMarkdownFiles: jest.fn(() => []),
+    },
+  }
+  const model = {
+    provider: 'openai',
+    model: 'gpt-test',
+    name: 'gpt-test',
+  } as never
+  const settings = {
+    systemPrompt: 'Global instructions',
+    currentAssistantId: undefined,
+    assistants: [],
+    chatOptions: {
+      includeCurrentFileContent: false,
+      mentionContextMode: 'light',
+    },
+    skills: {},
+  } as unknown as YoloSettings
+  const messages = [
+    {
+      role: 'user' as const,
+      id: 'u1',
+      content: null,
+      promptContent: 'hi',
+      mentionables: [],
+    },
+  ]
+
+  it.each(['caller-prompt', 'subagent'] as const)(
+    'a %s run sends only its own system prompt, skipping section assembly',
+    async (kind) => {
+      const builder = new RequestContextBuilder(app as never, settings)
+      const requestMessages = await builder.generateRequestMessages({
+        runKind: { kind, systemPrompt: '  Caller prompt  ' },
+        systemPromptSnapshotMode: 'create',
+        messages,
+        model,
+        conversationId: `conv-${kind}`,
+      })
+
+      expect(requestMessages[0]).toEqual({
+        role: 'system',
+        content: 'Caller prompt',
+      })
+    },
+  )
+
+  it('a headless run assembles the same sections as a chat run', async () => {
+    const assemble = async (runKind: AgentRunKind) => {
+      const builder = new RequestContextBuilder(app as never, settings)
+      const requestMessages = await builder.generateRequestMessages({
+        runKind,
+        systemPromptSnapshotMode: 'create',
+        messages,
+        model,
+        conversationId: `conv-${runKind.kind}`,
+      })
+      return requestMessages[0]?.content
+    }
+
+    const chat = await assemble(CHAT_RUN)
+    expect(chat).toContain('Global instructions')
+    expect(await assemble(HEADLESS_RUN)).toEqual(chat)
   })
 })

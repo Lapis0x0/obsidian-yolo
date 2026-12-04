@@ -10,6 +10,7 @@ import {
   ASSISTANT_CONTINUATION_PROMPT,
   NativeAgentRuntime,
 } from './native-runtime'
+import { CHAT_RUN } from './run-kind'
 import { shouldProceedToToolPhase } from './tool-phase'
 import type { AgentRuntimeLoopConfig, AgentRuntimeRunInput } from './types'
 
@@ -200,6 +201,7 @@ describe('NativeAgentRuntime assistant continuation', () => {
       conversationId: 'conversation-1',
       sourceUserMessageId: 'user-1',
       continueAssistantMessageId: interruptedAssistant.id,
+      runKind: CHAT_RUN,
       requestContextBuilder: { generateRequestMessages },
       mcpManager: {
         listAvailableTools: async () => [],

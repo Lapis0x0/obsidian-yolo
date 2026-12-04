@@ -6,6 +6,7 @@ import {
 import { ToolCallResponseStatus } from '../../types/tool-call.types'
 
 import { backgroundTaskCompletionBus } from './background-task/completion-bus'
+import { CHAT_RUN } from './run-kind'
 import {
   type AgentConversationState,
   AgentSessionService,
@@ -158,6 +159,7 @@ describe('AgentSessionService abort handling', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conversation-1',
         messages: [createStreamingMessages()[0]],
         abortSignal: abortController.signal,
@@ -208,6 +210,7 @@ describe('AgentSessionService abort handling', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conversation-2',
         messages: [createStreamingMessages()[0]],
         abortSignal: abortController.signal,
@@ -289,6 +292,7 @@ describe('AgentSessionService abort handling', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conversation-3',
         branchId: 'branch-b',
         sourceUserMessageId: 'user-1',
@@ -353,6 +357,7 @@ describe('AgentSessionService abort handling', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conversation-parallel',
         messages: [createStreamingMessages()[0]],
         mcpManager: { abortToolCall: mcpAbortToolCall },
@@ -922,6 +927,7 @@ const buildBaseRunInput = (
   messages: ChatMessage[],
 ): AgentRuntimeRunInput =>
   ({
+    runKind: CHAT_RUN,
     conversationId,
     messages,
   }) as unknown as AgentRuntimeRunInput
@@ -1161,6 +1167,7 @@ describe('AgentSessionService dropConversation', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conv-running-drop',
         messages: [userMessage],
         mcpManager: { abortToolCall },
@@ -1804,6 +1811,7 @@ describe('AgentSessionService continuation input', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conv-approve-cont',
         messages: [userMessage],
         requestMessages: staleRequestMessages,
@@ -1866,6 +1874,7 @@ describe('AgentSessionService continuation input', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conv-approve-bashro',
         messages: [userMessage],
         model: { id: 'model-1' },
@@ -1914,6 +1923,7 @@ describe('AgentSessionService continuation input', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conv-approve-locked',
         messages: [userMessage],
         model: { id: 'model-1' },
@@ -1958,6 +1968,7 @@ describe('AgentSessionService continuation input', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conv-answer-cont',
         messages: [userMessage],
         requestMessages: staleRequestMessages,
@@ -2212,6 +2223,7 @@ describe('AgentSessionService mid-run user message queue', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conv-branch',
         branchId: 'branch-x',
         sourceUserMessageId: 'u1',
@@ -2741,6 +2753,7 @@ describe('AgentSessionService streaming merge cost', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conversation-merge-cost',
         messages: history,
       } as never,
@@ -2792,6 +2805,7 @@ describe('AgentSessionService streaming merge cost', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conversation-merge-anchor',
         messages: [firstUserMessage],
       } as never,
@@ -2819,6 +2833,7 @@ describe('AgentSessionService streaming merge cost', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conversation-merge-anchor',
         messages: [firstUserMessage, firstAnswer, secondUserMessage],
       } as never,
@@ -2856,6 +2871,7 @@ describe('AgentSessionService streaming merge cost', () => {
         maxAutoIterations: 100,
       },
       input: {
+        runKind: CHAT_RUN,
         conversationId: 'conversation-merge-compaction',
         messages: history,
       } as never,

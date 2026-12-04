@@ -252,15 +252,16 @@ async function runChildAgent(
     reasoningLevel: parent.reasoningLevel,
     requestParams: parent.requestParams,
     abortSignal: abortController.signal,
-    systemPromptOverride: buildSubagentSystemPrompt(
-      parent.modeEnvironmentPrompt,
-    ),
+    runKind: {
+      kind: 'subagent',
+      systemPrompt: buildSubagentSystemPrompt(parent.modeEnvironmentPrompt),
+    },
     toolApprovalConversationId: parent.conversationId,
     bypassToolApproval: parent.bypassToolApproval,
     capabilityOverrides: parent.capabilityOverrides,
     vaultPathBoundary: parent.vaultPathBoundary,
     // Not `modeEnvironmentPrompt` as well: it is already folded into the
-    // override above, and the section pipeline is skipped for this run.
+    // subagent prompt above, and the section pipeline is skipped for this run.
     runtimeMode: parent.runtimeMode,
     autoContextCompaction: resolveAutoContextCompactionInput({
       settings: parent.mcpManager.getSettingsSnapshot(),

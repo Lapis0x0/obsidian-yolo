@@ -913,7 +913,7 @@ describe('AgentToolGateway', () => {
     } as unknown as McpManager
 
     const gateway = new AgentToolGateway(mcpManager, {
-      isSubagentChildRun: true,
+      runKind: { kind: 'subagent', systemPrompt: '' },
       toolApprovalConversationId: 'parent-conv',
       allowedToolNames: ['server__tool_a'],
       toolPreferences: {
@@ -953,7 +953,7 @@ describe('AgentToolGateway', () => {
     } as unknown as McpManager
 
     const gateway = new AgentToolGateway(mcpManager, {
-      isSubagentChildRun: true,
+      runKind: { kind: 'subagent', systemPrompt: '' },
       allowedToolNames: ['server__tool_a'],
       toolPreferences: {
         server__tool_a: {
@@ -1051,7 +1051,7 @@ describe('AgentToolGateway', () => {
     } as unknown as McpManager
 
     const gateway = new AgentToolGateway(mcpManager, {
-      isSubagentChildRun: true,
+      runKind: { kind: 'subagent', systemPrompt: '' },
       allowedToolNames: ['yolo_local__fs_edit'],
       builtinCapabilityPreferences: {
         file_editing: {

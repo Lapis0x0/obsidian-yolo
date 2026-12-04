@@ -8,6 +8,10 @@ import {
   buildCompactionResumeMessage,
   buildCompactionSummaryMessage,
 } from '../../core/agent/compaction'
+import {
+  type AgentRunKind,
+  getCallerSystemPrompt,
+} from '../../core/agent/run-kind'
 import type {
   SystemPromptSnapshot,
   SystemPromptSnapshotStore,
@@ -665,7 +669,8 @@ export class RequestContextBuilder {
      * declared skills. See `ChatModeRuntime.moduleChatModeId`. */
     moduleChatModeId?: string
     contextPolicy?: ChatContextPolicy
-    systemPromptOverride?: string
+    /** Which kind of run this request serves — see `AgentRunKind`. */
+    runKind: AgentRunKind
     systemPromptSnapshotMode: SystemPromptSnapshotMode
   }): Promise<RequestMessage[]> {
     const { requestMessages } = await this.assembleRequest(args)
@@ -693,7 +698,7 @@ export class RequestContextBuilder {
     modePersonaModuleId,
     moduleChatModeId,
     contextPolicy,
-    systemPromptOverride,
+    runKind,
     systemPromptSnapshotMode,
   }: {
     messages: ChatMessage[]
@@ -711,7 +716,8 @@ export class RequestContextBuilder {
      * declared skills. See `ChatModeRuntime.moduleChatModeId`. */
     moduleChatModeId?: string
     contextPolicy?: ChatContextPolicy
-    systemPromptOverride?: string
+    /** Which kind of run this request serves — see `AgentRunKind`. */
+    runKind: AgentRunKind
     systemPromptSnapshotMode: SystemPromptSnapshotMode
   }): Promise<{
     requestMessages: RequestMessage[]
@@ -791,17 +797,19 @@ export class RequestContextBuilder {
       }
     }
 
-    const override = systemPromptOverride?.trim()
-    const { systemSections, systemContent } = override
+    // A caller-prompt or subagent run brings its whole system prompt; the
+    // section pipeline below only runs when the host assembles it.
+    const callerSystemPrompt = getCallerSystemPrompt(runKind)?.trim()
+    const { systemSections, systemContent } = callerSystemPrompt
       ? {
           systemSections: [
             {
               bucket: 'system' as const,
-              id: 'system.subagent-override',
-              content: override,
+              id: 'system.caller-prompt',
+              content: callerSystemPrompt,
             },
           ],
-          systemContent: override,
+          systemContent: callerSystemPrompt,
         }
       : await this.resolveSystemPromptSnapshot({
           conversationId,
@@ -874,6 +882,7 @@ export class RequestContextBuilder {
      * declared skills. See `ChatModeRuntime.moduleChatModeId`. */
     moduleChatModeId?: string
     contextPolicy?: ChatContextPolicy
+    runKind: AgentRunKind
     requestTools?: unknown[] | undefined
     systemPromptSnapshotMode: SystemPromptSnapshotMode
   }): Promise<PromptSection[]> {

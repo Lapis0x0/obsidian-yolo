@@ -48,6 +48,7 @@ import {
 import type { ChatModeCapabilityOverrides } from '../tools/types'
 
 import type { ChatContextPolicy } from './chat-runtime-profiles'
+import type { AgentRunKind } from './run-kind'
 import { type RuntimeMode, buildRuntimeModePrompt } from './runtime-mode-prompt'
 import { selectAllowedTools } from './tool-selection'
 
@@ -99,7 +100,7 @@ type AgentLlmTurnExecutorInput = {
   session?: ProviderSessionAccessor
   /** See `LLMOptions.nativeToolPolicy`. */
   nativeToolPolicy?: NativeToolPolicy
-  systemPromptOverride?: string
+  runKind: AgentRunKind
   onAssistantMessage: (message: ChatAssistantMessage) => void
   /**
    * A run of tools the provider executed inside its own runtime, at the point
@@ -153,7 +154,7 @@ export type PrepareTurnRequestInput = Pick<
   | 'modePersonaModuleId'
   | 'moduleChatModeId'
   | 'contextPolicy'
-  | 'systemPromptOverride'
+  | 'runKind'
 > & {
   /**
    * `create` for a real turn; `reuse` for an out-of-band request (compaction)
@@ -210,7 +211,7 @@ export async function prepareTurnRequest(
       modePersonaModuleId: input.modePersonaModuleId,
       moduleChatModeId: input.moduleChatModeId,
       contextPolicy: input.contextPolicy,
-      systemPromptOverride: input.systemPromptOverride,
+      runKind: input.runKind,
       systemPromptSnapshotMode: input.systemPromptSnapshotMode,
     })
   updateLLMDebugTrace(input.debugTraceId, {

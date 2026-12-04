@@ -20,6 +20,7 @@ import type { ChatModeCapabilityOverrides } from '../tools/types'
 
 import type { ChatContextPolicy } from './chat-runtime-profiles'
 import type { AutoContextCompactionInput } from './compaction'
+import type { AgentRunKind } from './run-kind'
 import type { RuntimeMode } from './runtime-mode-prompt'
 
 export type AgentRuntimeSnapshot = {
@@ -162,8 +163,12 @@ export type AgentRuntimeRunInput = {
    * Returning null is a no-op.
    */
   drainPendingUserMessages?: () => AgentPendingUserMessageDrain | null
-  /** Isolated subagent runs: replace the normal system prompt assembly. */
-  systemPromptOverride?: string
+  /**
+   * What kind of run this is, declared by its starter. Decides whether the
+   * host assembles the system prompt or uses the caller's, and which tools the
+   * run may never call. See `AgentRunKind`.
+   */
+  runKind: AgentRunKind
   /** Conversation whose approval state should be used for tool auto-execution. */
   toolApprovalConversationId?: string
   /** Terminal command prefixes rejected before execution or approval. */

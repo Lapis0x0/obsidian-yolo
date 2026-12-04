@@ -22,6 +22,7 @@ import { McpManager } from '../mcp/mcpManager'
 import type { ChatModeCapabilityOverrides } from '../tools/types'
 
 import type { ChatContextPolicy } from './chat-runtime-profiles'
+import type { AgentRunKind } from './run-kind'
 import { type RuntimeMode, buildRuntimeModePrompt } from './runtime-mode-prompt'
 import { selectAllowedTools } from './tool-selection'
 
@@ -146,6 +147,7 @@ export const estimateContextBreakdown = async ({
   modePersonaModuleId,
   moduleChatModeId,
   contextPolicy,
+  runKind,
 }: {
   requestContextBuilder: RequestContextBuilder
   mcpManager: McpManager
@@ -165,6 +167,8 @@ export const estimateContextBreakdown = async ({
   modePersonaModuleId?: string
   moduleChatModeId?: string
   contextPolicy?: ChatContextPolicy
+  /** The run being estimated — decides assembled vs caller-supplied prompt. */
+  runKind: AgentRunKind
 }): Promise<ContextBreakdown> => {
   const availableTools = await mcpManager.listAvailableTools({
     capabilityOverrides,
@@ -197,6 +201,7 @@ export const estimateContextBreakdown = async ({
     modePersonaModuleId,
     moduleChatModeId,
     contextPolicy,
+    runKind,
     requestTools,
     // Token breakdown only: reuse a frozen snapshot if present, never create one.
     systemPromptSnapshotMode: 'reuse',

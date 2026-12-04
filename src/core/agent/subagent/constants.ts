@@ -1,6 +1,3 @@
-import { getLocalFileToolServerName } from '../../mcp/localFileTools'
-import { getToolName } from '../../mcp/tool-name-utils'
-
 /** Matches parent agent default loop cap (`DEFAULT_AGENT_MAX_AUTO_ITERATIONS`). */
 export const SUBAGENT_MAX_AUTO_ITERATIONS = 100
 
@@ -18,8 +15,8 @@ Guidelines:
 - Prefer focused research, inspection, summarization, or second-opinion work within the task boundary.`
 
 /**
- * A child's full system prompt. `systemPromptOverride` deliberately replaces
- * the whole section pipeline (see `RequestContextBuilder`), so anything the
+ * A child's full system prompt. A `subagent` run supplies its own prompt and
+ * skips the whole section pipeline (see `RequestContextBuilder`), so anything the
  * parent's mode has to state about the environment — Max's cwd, platform,
  * shell and tool discipline — has to be appended here or the child never
  * learns it. Ask and Agent
@@ -33,23 +30,3 @@ export const buildSubagentSystemPrompt = (
     ? `${SUBAGENT_DEFAULT_SYSTEM_PROMPT}\n\n${environment}`
     : SUBAGENT_DEFAULT_SYSTEM_PROMPT
 }
-
-/**
- * Baseline tools blocked for every child subagent run regardless of settings:
- * `delegate_subagent` (no recursive subagent dispatch) and `ask_user_question`
- * (no UI surface to render the prompt). These are runtime-enforced.
- *
- * Tools that merely require approval (`js_eval` with high-risk caps, `fs_edit`
- * in review mode, etc.) are NOT blocked here — their approval requests are
- * routed to the parent conversation's UI (the SubagentCard renders an inline
- * approval block).
- */
-export const SUBAGENT_BLOCKED_TOOL_SHORT_NAMES: readonly string[] = [
-  DELEGATE_SUBAGENT_TOOL_SHORT_NAME,
-  'ask_user_question',
-]
-
-export const SUBAGENT_BLOCKED_TOOL_NAMES: readonly string[] =
-  SUBAGENT_BLOCKED_TOOL_SHORT_NAMES.map((shortName) =>
-    getToolName(getLocalFileToolServerName(), shortName),
-  )
