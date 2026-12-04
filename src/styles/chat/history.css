@@ -551,9 +551,10 @@ button.yolo-chat-list-dropdown-archive-toggle:focus-visible
   gap: var(--size-4-1);
   pointer-events: none;
   /* 平时始终是 1；只在侧边栏拖动落定、整块重新显出时起作用（见下方
-     li[data-sort-state]），让按钮淡入而不是蹦出来 */
+     li[data-sort-state]），让按钮淡入而不是蹦出来。等一拍再显：行滑走了，
+     浏览器要到落定之后才更新悬停，这时按钮可能还以为指针在这一行上 */
   transition: opacity var(--yolo-chat-list-presence-duration)
-    var(--yolo-chat-list-presence-ease);
+    var(--yolo-chat-list-presence-ease) var(--yolo-anim-duration-feedback);
 
   svg {
     height: var(--icon-xs);
@@ -609,16 +610,28 @@ button.yolo-chat-list-dropdown-archive-toggle:focus-visible
 }
 
 /*
- * 侧边栏里正被拖动、正在落位的行（见 useSidebarConversationSort）：操作按钮
- * 不显形，这时也点不了它们。松手时指针捕获交还，行会立刻重新进入悬停，不藏
- * 起来的话按钮连同遮罩会在落位途中冒出来。行自己的悬停、当前对话底色照常：
- * 拖着时被拿起的那层不透明底盖住它，落位时那层淡出，它从下面露出来（见
- * sidebar.css）。
+ * 侧边栏里正被拖动、正在落位的行（见 useSidebarConversationSort）：行尾的置顶
+ * 标识和操作按钮都不显形。行尾该是哪一个，要看落定时指针在不在这一行上，途中
+ * 还没有定论——松手时行的悬停还没恢复，刚置顶的行会先冒出图钉，悬停一恢复又
+ * 换成 ⋯。落定后由悬停规则定出一个，只淡入那一个。
+ *
+ * 行自己的悬停、当前对话底色照常：拖着时被拿起的那层不透明底盖住它，落位时
+ * 那层淡出，它从下面露出来（见 sidebar.css）。
  */
 /* 用 opacity 而不是 visibility：图标自己写了 visibility: visible，会从隐藏的
    容器里重新显出来；opacity 子元素抵消不了 */
-.yolo-chat-history li[data-sort-state] .yolo-chat-list-dropdown-item-actions {
+.yolo-chat-history
+  li[data-sort-state]
+  :is(.yolo-chat-list-dropdown-item-actions, .yolo-chat-list-pin-marker) {
   opacity: 0;
+  transition-delay: 0s;
+}
+
+/* 落位是在松手那一帧接上的，图钉这一帧才出现，要直接就是看不见的 */
+.yolo-chat-history
+  li[data-sort-state='landing']
+  :is(.yolo-chat-list-dropdown-item-actions, .yolo-chat-list-pin-marker) {
+  transition: none;
 }
 
 /*
@@ -746,14 +759,6 @@ button.yolo-chat-list-dropdown-archive-toggle:focus-visible
       transparent,
       var(--yolo-chat-history-surface) 28px
     );
-  transition: opacity var(--yolo-chat-list-presence-duration)
-    var(--yolo-chat-list-presence-ease);
-}
-
-/* 正被拖动、正在落位的行底色画在下面两层伪元素上（见 sidebar.css），遮罩的
-   颜色和它对不上，会在行尾擦出一块 */
-.yolo-chat-history li[data-sort-state] .yolo-chat-list-pin-marker::before {
-  opacity: 0;
 }
 
 /* 交给操作区里的星标按钮，选择器与操作区的显形规则一一对应 */
