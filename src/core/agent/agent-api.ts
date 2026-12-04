@@ -516,10 +516,9 @@ export async function resolveAgentApiRunInput({
   )
   const requestedMode = request.mode ?? 'ask'
   const mode = requestedMode === 'agent-full' ? 'agent' : requestedMode
+  const yolo = requestedMode === 'agent-full' ? true : (request.yolo ?? false)
   const chatModeRuntime = resolveChatModeRuntime({
     mode,
-    yoloEnabled:
-      requestedMode === 'agent-full' ? true : (request.yolo ?? false),
     assistant,
     assistantEnabledToolNames,
   })
@@ -621,7 +620,8 @@ export async function resolveAgentApiRunInput({
         chatModeRuntime.builtinCapabilityPreferences,
       toolServerPreferences: chatModeRuntime.toolServerPreferences,
       runtimeMode: chatModeRuntime.runtimeMode,
-      bypassToolApproval: chatModeRuntime.bypassToolApproval,
+      // A programmatic run states its trust once, in the request.
+      isToolApprovalBypassed: () => chatModeRuntime.yoloApplies && yolo,
       modePersonaPrompt: chatModeRuntime.modePersonaPrompt,
       modePersonaModuleId: chatModeRuntime.modePersonaModuleId,
       contextPolicy: chatModeRuntime.contextPolicy,

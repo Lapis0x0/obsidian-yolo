@@ -9,7 +9,6 @@ import {
 import {
   type ChatMode,
   type ToolChatMode,
-  isToolChatMode,
   normalizePersistedChatMode,
   normalizeYoloEnabled,
 } from '../agent/chat-mode'
@@ -165,13 +164,3 @@ export const conversationPreferencesFileFields = (
 /** The trust profile `mode` reads: Max's for Max, Agent's otherwise. */
 export const trustProfileForMode = (mode: ChatMode): ToolChatMode =>
   mode === 'max' ? 'max' : 'agent'
-
-/**
- * Whether a run in `mode` executes tool calls without asking. Only the two
- * tool modes have a trust profile to bypass with; Ask has no tools that need
- * approval and a module mode brings its own approval policy.
- */
-export const bypassesToolApproval = (
-  preferences: ConversationPreferences,
-  mode: ChatMode,
-): boolean => isToolChatMode(mode) && preferences.yolo[mode]

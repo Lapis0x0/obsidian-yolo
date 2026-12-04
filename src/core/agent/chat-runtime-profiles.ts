@@ -138,7 +138,13 @@ export type ChatModeRuntime = {
   toolPreferences: Assistant['toolPreferences']
   builtinCapabilityPreferences: Assistant['builtinCapabilityPreferences']
   toolServerPreferences: Assistant['toolServerPreferences']
-  bypassToolApproval: boolean
+  /**
+   * Whether this mode honours YOLO at all: the two tool modes do; Ask has no
+   * tool that needs approval and a module mode brings its own approval
+   * policy. Whether YOLO is *on* is the conversation's trust profile, read
+   * live at each tool call (see `AgentRuntimeRunInput.isToolApprovalBypassed`).
+   */
+  yoloApplies: boolean
   runtimeMode: RuntimeMode
   /**
    * True when the shared 'bash' tool identity must run read-only for this
@@ -200,12 +206,6 @@ export type ChatModeRuntime = {
 export type ChatModeRuntimeInput = {
   mode: ChatMode
   /**
-   * Auto-approve tool calls (YOLO). Orthogonal to `mode`; only takes effect in
-   * the tool modes, Agent and Max, each of which stores its own value (see
-   * `yoloPreferenceKeyForMode`).
-   */
-  yoloEnabled?: boolean
-  /**
    * Needed only to describe Max's environment to the model (cwd comes from
    * the vault's real directory — see `resolveMaxEnvironmentPrompt`). Callers
    * that can never run Max — Quick Ask, tests of the Ask/Agent/module
@@ -233,7 +233,6 @@ const MODULE_CONTEXT_POLICY: ChatContextPolicy = Object.freeze({
 
 export function resolveChatModeRuntime({
   mode,
-  yoloEnabled = false,
   app,
   assistant,
   assistantEnabledToolNames,
@@ -290,7 +289,7 @@ export function resolveChatModeRuntime({
     toolServerPreferences: isToolMode
       ? assistant?.toolServerPreferences
       : undefined,
-    bypassToolApproval: isToolMode && yoloEnabled,
+    yoloApplies: isToolMode,
     runtimeMode: builtinMode,
     bashReadOnly: false,
     contextPolicy: BUILT_IN_CONTEXT_POLICY,
@@ -316,11 +315,12 @@ export function resolveChatModeRuntime({
  */
 export function resolveNativeToolPolicy(
   runtime: ChatModeRuntime,
+  toolApprovalBypassed: boolean,
 ): NativeToolPolicy {
   if (runtime.runtimeMode !== 'agent' && runtime.runtimeMode !== 'max') {
     return 'read-only'
   }
-  return runtime.bypassToolApproval ? 'unrestricted' : 'edit'
+  return runtime.yoloApplies && toolApprovalBypassed ? 'unrestricted' : 'edit'
 }
 
 /**
@@ -357,7 +357,7 @@ function resolveModuleChatModeRuntime(
     toolPreferences: undefined,
     builtinCapabilityPreferences: undefined,
     toolServerPreferences: undefined,
-    bypassToolApproval: false,
+    yoloApplies: false,
     runtimeMode: registered.mode.capability === 'none' ? 'ask' : 'agent',
     bashReadOnly: capabilityProfile.bashReadOnly,
     modePersonaPrompt: registered.mode.personaPrompt,

@@ -160,8 +160,11 @@ export type AgentRuntimeRunInput = {
    * with no conversation record behind them.
    */
   session?: ProviderSessionAccessor
-  /** See `LLMOptions.nativeToolPolicy`. */
-  nativeToolPolicy?: NativeToolPolicy
+  /**
+   * See `LLMOptions.nativeToolPolicy`. Read for each request, so it follows
+   * the trust profile the same way `isToolApprovalBypassed` does.
+   */
+  nativeToolPolicy?: () => NativeToolPolicy
   /** Forced compaction threshold; absent turns it off for this run. */
   autoContextCompaction?: AutoContextCompactionInput
   /**
@@ -183,10 +186,14 @@ export type AgentRuntimeRunInput = {
   /** Terminal command prefixes rejected before execution or approval. */
   blockedCommandPrefixes?: string[]
   /**
-   * When true, auto-execute all allowed tools without per-tool approval.
-   * Dangerous command prefix blocklist and global tool enable gates still apply.
+   * Whether allowed tools run without per-tool approval (YOLO). Asked at
+   * every approval decision rather than fixed when the run starts: the user
+   * can turn YOLO off while a turn, a subagent it started, or a turn woken by
+   * a background result is running, and the next tool call must ask. The
+   * dangerous command prefix blocklist and global tool gates still apply.
+   * Absent means every call is approved as usual.
    */
-  bypassToolApproval?: boolean
+  isToolApprovalBypassed?: () => boolean
   /**
    * When true, the bash tool for this entire run is the structurally
    * read-only variant: mkdir/mv/rm/rmdir are unavailable (command not found)

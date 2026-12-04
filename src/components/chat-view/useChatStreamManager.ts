@@ -38,6 +38,7 @@ import {
 import { getEnabledAssistantToolNames } from '../../core/agent/tool-preferences'
 import { selectAllowedTools } from '../../core/agent/tool-selection'
 import type { AgentRuntimeRunInput } from '../../core/agent/types'
+import { trustProfileForMode } from '../../core/conversation/conversationPreferences'
 import {
   LLMAPIKeyInvalidException,
   LLMAPIKeyNotSetException,
@@ -84,7 +85,6 @@ type UseChatStreamManagerParams = {
   cancelRuntimeRun: (conversationId: string) => void
   modelId: string
   chatMode: ChatMode
-  yoloEnabled: boolean
   currentFileOverride?: TFile | null
   currentFileViewState?: import('../../types/mentionable').CurrentFileViewState
   assistantIdOverride?: string
@@ -179,7 +179,6 @@ export function useChatStreamManager({
   cancelRuntimeRun,
   modelId,
   chatMode,
-  yoloEnabled,
   currentFileOverride,
   currentFileViewState,
   assistantIdOverride,
@@ -189,6 +188,7 @@ export function useChatStreamManager({
 }: UseChatStreamManagerParams): UseChatStreamManager {
   const app = useApp()
   const plugin = usePlugin()
+  const preferencesStore = plugin.getConversationPreferencesStore()
   const { settings, setSettings } = useSettings()
   const { getMcpManager } = useMcp()
   const chatManager = useChatManager()
@@ -371,7 +371,6 @@ export function useChatStreamManager({
       const effectiveModel = resolvedClient.model
       const chatModeRuntime = resolveChatModeRuntime({
         mode: chatMode,
-        yoloEnabled,
         app,
         assistant: selectedAssistant,
         assistantEnabledToolNames: getEnabledAssistantToolNames(
@@ -511,7 +510,6 @@ export function useChatStreamManager({
       assistantIdOverride,
       chatMode,
       resolveModuleChatMode,
-      yoloEnabled,
       conversationProject,
       currentConversationId,
       currentFileOverride,
@@ -646,7 +644,6 @@ export function useChatStreamManager({
         const effectiveModel = resolvedClient.model
         const chatModeRuntime = resolveChatModeRuntime({
           mode: chatMode,
-          yoloEnabled,
           app,
           assistant: selectedAssistant,
           assistantEnabledToolNames: getEnabledAssistantToolNames(
@@ -704,6 +701,18 @@ export function useChatStreamManager({
             settings.continuationOptions.streamFallbackRecoveryEnabled,
         }
         const effectiveCompactionForRequest = compactionOverride ?? compaction
+        // Asked at every tool call, from the conversation's trust profile as
+        // it is then — not as it was when this run started. The run may
+        // outlive this view (background results wake it), so it reads the
+        // store, not this view's snapshot.
+        const runChatMode = chatMode
+        const isToolApprovalBypassed = (): boolean => {
+          if (!chatModeRuntime.yoloApplies) return false
+          const preferences = preferencesStore.get(conversationId)
+          return preferences
+            ? preferences.yolo[trustProfileForMode(runChatMode)]
+            : false
+        }
         const baseInput = {
           runKind: CHAT_RUN,
           messages: chatMessages,
@@ -719,7 +728,7 @@ export function useChatStreamManager({
             chatModeRuntime.builtinCapabilityPreferences,
           toolServerPreferences: chatModeRuntime.toolServerPreferences,
           runtimeMode: chatModeRuntime.runtimeMode,
-          bypassToolApproval: chatModeRuntime.bypassToolApproval,
+          isToolApprovalBypassed,
           blockedCommandPrefixes: settings.mcp.builtinCapabilityOptions.terminal
             ?.blockedPrefixes ?? [...DEFAULT_BLOCKED_PREFIXES],
           // The assistant selector stays populated in settings even while a
@@ -760,7 +769,8 @@ export function useChatStreamManager({
                 }),
               }
             : {}),
-          nativeToolPolicy: resolveNativeToolPolicy(chatModeRuntime),
+          nativeToolPolicy: () =>
+            resolveNativeToolPolicy(chatModeRuntime, isToolApprovalBypassed()),
           sourceUserMessageId: assistantContinuation?.sourceUserMessageId,
           continueAssistantMessageId: assistantContinuation?.assistantMessageId,
         }
@@ -983,7 +993,6 @@ export function useChatStreamManager({
       const effectiveModel = resolvedClient.model
       const chatModeRuntime = resolveChatModeRuntime({
         mode: chatMode,
-        yoloEnabled,
         app,
         assistant: selectedAssistant,
         assistantEnabledToolNames: getEnabledAssistantToolNames(
@@ -1024,7 +1033,6 @@ export function useChatStreamManager({
       assistantIdOverride,
       chatMode,
       resolveModuleChatMode,
-      yoloEnabled,
       compaction,
       conversationProject,
       currentConversationId,

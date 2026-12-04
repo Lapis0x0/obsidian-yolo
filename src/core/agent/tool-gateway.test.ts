@@ -615,7 +615,7 @@ describe('AgentToolGateway', () => {
     } as unknown as McpManager
 
     const gateway = new AgentToolGateway(mcpManager, {
-      bypassToolApproval: true,
+      isToolApprovalBypassed: () => true,
       allowedToolNames: ['server__tool_a'],
       toolPreferences: {
         server__tool_a: {
@@ -645,6 +645,38 @@ describe('AgentToolGateway', () => {
     })
   })
 
+  it('asks for YOLO at each call, so turning it off mid-run takes effect on the next call', () => {
+    const mcpManager = {
+      // Granted only when the gateway asks for auto-execution.
+      isToolExecutionAllowed: jest.fn(
+        ({ requireAutoExecution }: { requireAutoExecution: boolean }) =>
+          requireAutoExecution,
+      ),
+      getJsSandboxSettings: jest.fn().mockReturnValue({}),
+    } as unknown as McpManager
+    let yolo = true
+    const gateway = new AgentToolGateway(mcpManager, {
+      isToolApprovalBypassed: () => yolo,
+      allowedToolNames: ['server__tool_a'],
+      toolPreferences: {
+        server__tool_a: { enabled: true, approvalMode: 'require_approval' },
+      },
+    })
+    const callTool = (id: string) =>
+      gateway.createToolMessage({
+        toolCallRequests: [
+          { id, name: 'server__tool_a', arguments: emptyArgs },
+        ],
+        conversationId: 'conv-1',
+      }).toolCalls[0]?.response.status
+
+    expect(callTool('tool-1')).toBe(ToolCallResponseStatus.Running)
+
+    yolo = false
+
+    expect(callTool('tool-2')).toBe(ToolCallResponseStatus.PendingApproval)
+  })
+
   it('still rejects blocked terminal commands when bypassToolApproval is enabled', () => {
     const mcpManager = {
       isToolExecutionAllowed: jest.fn().mockReturnValue(true),
@@ -652,7 +684,7 @@ describe('AgentToolGateway', () => {
     } as unknown as McpManager
 
     const gateway = new AgentToolGateway(mcpManager, {
-      bypassToolApproval: true,
+      isToolApprovalBypassed: () => true,
       allowedToolNames: ['yolo_local__terminal_command'],
       builtinCapabilityPreferences: {
         terminal: {
@@ -1659,7 +1691,7 @@ describe('AgentToolGateway', () => {
       } as unknown as McpManager
 
       const gateway = new AgentToolGateway(mcpManager, {
-        bypassToolApproval: true,
+        isToolApprovalBypassed: () => true,
         allowedToolNames: [
           'module-mode-learning-chat__start_course_generation',
         ],
@@ -1873,7 +1905,7 @@ describe('AgentToolGateway', () => {
           native_files: { enabled: true, approvalMode: 'full_access' },
           terminal: { enabled: true, approvalMode: 'require_approval' },
         },
-        bypassToolApproval: options.bypassToolApproval ?? false,
+        isToolApprovalBypassed: () => options.bypassToolApproval ?? false,
         capabilityOverrides:
           'capabilityOverrides' in options
             ? options.capabilityOverrides

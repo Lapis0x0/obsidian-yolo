@@ -289,7 +289,8 @@ export class AgentToolGateway {
   private readonly runKind: AgentRunKind['kind']
   private readonly toolApprovalConversationId?: string
   private readonly blockedCommandPrefixes: readonly string[] | null
-  private readonly bypassToolApproval: boolean
+  /** Asked at each decision; see `AgentRuntimeRunInput.isToolApprovalBypassed`. */
+  private readonly isToolApprovalBypassed: () => boolean
   private readonly bashReadOnly: boolean
   private readonly moduleToolApprovalPolicies?: ReadonlyMap<string, boolean>
   /**
@@ -327,7 +328,7 @@ export class AgentToolGateway {
       runKind?: AgentRunKind
       toolApprovalConversationId?: string
       blockedCommandPrefixes?: string[]
-      bypassToolApproval?: boolean
+      isToolApprovalBypassed?: () => boolean
       bashReadOnly?: boolean
       moduleToolApprovalPolicies?: ReadonlyMap<string, boolean>
       capabilityOverrides?: ChatModeCapabilityOverrides
@@ -350,7 +351,8 @@ export class AgentToolGateway {
     this.runKind = options?.runKind?.kind ?? 'chat'
     this.toolApprovalConversationId = options?.toolApprovalConversationId
     this.blockedCommandPrefixes = options?.blockedCommandPrefixes ?? null
-    this.bypassToolApproval = options?.bypassToolApproval ?? false
+    this.isToolApprovalBypassed =
+      options?.isToolApprovalBypassed ?? (() => false)
     this.bashReadOnly = options?.bashReadOnly ?? false
     this.moduleToolApprovalPolicies = options?.moduleToolApprovalPolicies
     this.capabilityOverrides = options?.capabilityOverrides
@@ -952,7 +954,7 @@ export class AgentToolGateway {
     const outsideVaultPath = request.metadata?.outsideVaultPath
     if (
       outsideVaultPath !== undefined &&
-      !this.bypassToolApproval &&
+      !this.isToolApprovalBypassed() &&
       !this.mcpManager.isExecutionAllowanceGranted(
         OUTSIDE_VAULT_ALLOWANCE_KEY,
         this.toolApprovalConversationId ?? conversationId,
@@ -1653,12 +1655,12 @@ export class AgentToolGateway {
   }
 
   /**
-   * The bash tool's effective approval tier for this run. `bypassToolApproval`
-   * (the conversation-wide YOLO switch) always wins over the per-tool
+   * The bash tool's effective approval tier for this call. YOLO (the
+   * conversation's trust profile, read now) always wins over the per-tool
    * setting, same as every other tool.
    */
   private resolveApprovalMode(toolName: string): AssistantToolApprovalMode {
-    if (this.bypassToolApproval) return 'full_access'
+    if (this.isToolApprovalBypassed()) return 'full_access'
     return getAssistantToolApprovalMode(
       {
         toolPreferences: this.toolPreferences,
@@ -1774,7 +1776,7 @@ export class AgentToolGateway {
   }
 
   private shouldUseFsEditReview(toolName: string): boolean {
-    if (this.bypassToolApproval) {
+    if (this.isToolApprovalBypassed()) {
       return false
     }
     try {

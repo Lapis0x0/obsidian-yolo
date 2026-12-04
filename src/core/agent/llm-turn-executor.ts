@@ -101,8 +101,8 @@ type AgentLlmTurnExecutorInput = {
    * record; absent for runs with nothing to persist against.
    */
   session?: ProviderSessionAccessor
-  /** See `LLMOptions.nativeToolPolicy`. */
-  nativeToolPolicy?: NativeToolPolicy
+  /** See `AgentRuntimeRunInput.nativeToolPolicy`. */
+  nativeToolPolicy?: () => NativeToolPolicy
   runKind: AgentRunKind
   onAssistantMessage: (message: ChatAssistantMessage) => void
   /**
@@ -399,7 +399,7 @@ export class AgentLlmTurnExecutor {
           geminiTools: this.input.geminiTools,
           ...(this.input.session ? { session: this.input.session } : {}),
           ...(this.input.nativeToolPolicy
-            ? { nativeToolPolicy: this.input.nativeToolPolicy }
+            ? { nativeToolPolicy: this.input.nativeToolPolicy() }
             : {}),
           debugTraceId: debugTrace?.id,
           onStreamDelta: ({

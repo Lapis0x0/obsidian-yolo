@@ -1762,6 +1762,38 @@ describe('AgentSessionService background results carry the turn on', () => {
     }
   })
 
+  it("wakes the turn under the conversation's trust as it is now, not as the turn started", async () => {
+    const service = new AgentSessionService()
+    service.startBackgroundTaskResultListener()
+    try {
+      let yolo = true
+      const runPromise = service.run({
+        conversationId: 'conv-bg-trust',
+        loopConfig: { maxAutoIterations: 100 },
+        input: {
+          ...buildBaseRunInput('conv-bg-trust', [makeUserMessage('u1', 'hi')]),
+          isToolApprovalBypassed: () => yolo,
+        },
+      })
+      runtimeInstances[0].resolveRun()
+      await runPromise
+
+      // The user turns YOLO off after the turn settled; a background result
+      // then wakes it.
+      yolo = false
+      pushSubagentResult('conv-bg-trust', 'task-bg-trust')
+
+      expect(runtimeInstances).toHaveLength(2)
+      expect(
+        runtimeInstances[1].getRunInput()?.isToolApprovalBypassed?.(),
+      ).toBe(false)
+
+      runtimeInstances[1].resolveRun()
+    } finally {
+      service.stopBackgroundTaskResultListener()
+    }
+  })
+
   it('still wakes the agent with a result that arrives after the user stopped the run', async () => {
     const service = new AgentSessionService()
     service.startBackgroundTaskResultListener()

@@ -1022,7 +1022,6 @@ export function QuickAskPanel({
         const isAgentMode = mode === 'agent'
         const chatModeRuntime = resolveChatModeRuntime({
           mode: isAgentMode ? 'agent' : 'ask',
-          yoloEnabled,
           assistant: selectedAssistant,
           assistantEnabledToolNames: getEnabledAssistantToolNames(
             selectedAssistant,

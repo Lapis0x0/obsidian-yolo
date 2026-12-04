@@ -27,7 +27,7 @@ jest.mock('./chat-runtime-profiles', () => ({
     },
     allowedToolNames: ['server__search'],
     toolPreferences: undefined,
-    bypassToolApproval: false,
+    yoloApplies: true,
   })),
 }))
 
@@ -324,7 +324,7 @@ describe('agent api helpers', () => {
         'server__search',
       ],
       toolPreferences: undefined,
-      bypassToolApproval: false,
+      yoloApplies: true,
     } as unknown as ReturnType<typeof resolveChatModeRuntime>)
 
     const result = await resolveAgentApiRunInput(
@@ -404,7 +404,7 @@ describe('agent api helpers', () => {
     const resolveRuntimeMock = jest.mocked(resolveChatModeRuntime)
     resolveRuntimeMock.mockClear()
 
-    await resolveAgentApiRunInput({
+    const result = await resolveAgentApiRunInput({
       request: {
         prompt: 'Run this',
         mode: 'agent-full',
@@ -447,11 +447,9 @@ describe('agent api helpers', () => {
     })
 
     expect(resolveRuntimeMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        mode: 'agent',
-        yoloEnabled: true,
-      }),
+      expect.objectContaining({ mode: 'agent' }),
     )
+    expect(result.input.isToolApprovalBypassed?.()).toBe(true)
   })
 
   it('converts state snapshots into text deltas and completion events', () => {

@@ -99,14 +99,13 @@ describe('resolveChatModeRuntime module chat mode branch', () => {
     )
   })
 
-  it('never bypasses tool approval, even with yoloEnabled true', () => {
+  it('never honours YOLO: a module mode brings its own approval policy', () => {
     const runtime = resolveChatModeRuntime({
       mode: 'module:learning:chat',
-      yoloEnabled: true,
       assistantEnabledToolNames: [],
       moduleChatMode: moduleChatMode(),
     })
-    expect(runtime.bypassToolApproval).toBe(false)
+    expect(runtime.yoloApplies).toBe(false)
   })
 
   it("maps capability 'none' to runtimeMode 'ask', others to 'agent'", () => {
@@ -207,7 +206,7 @@ describe('resolveChatModeRuntime', () => {
     expect(runtime.allowedToolNames).toEqual(['yolo_local__fs_read'])
     expect(runtime.toolPreferences).toBeUndefined()
     expect(runtime.toolServerPreferences).toBeUndefined()
-    expect(runtime.bypassToolApproval).toBe(false)
+    expect(runtime.yoloApplies).toBe(false)
     expect(runtime.runtimeMode).toBe('ask')
   })
 
@@ -223,36 +222,8 @@ describe('resolveChatModeRuntime', () => {
     expect(runtime.toolServerPreferences).toEqual(
       assistant.toolServerPreferences,
     )
-    expect(runtime.bypassToolApproval).toBe(false)
+    expect(runtime.yoloApplies).toBe(true)
     expect(runtime.runtimeMode).toBe('agent')
-  })
-
-  it('enables bypass only when agent mode and YOLO are combined', () => {
-    const runtime = resolveChatModeRuntime({
-      mode: 'agent',
-      yoloEnabled: true,
-      assistant,
-      assistantEnabledToolNames,
-    })
-
-    expect(runtime.allowedToolNames).toEqual(assistantEnabledToolNames)
-    expect(runtime.toolPreferences).toEqual(assistant.toolPreferences)
-    expect(runtime.toolServerPreferences).toEqual(
-      assistant.toolServerPreferences,
-    )
-    expect(runtime.bypassToolApproval).toBe(true)
-    expect(runtime.runtimeMode).toBe('agent')
-  })
-
-  it('ignores YOLO outside agent mode', () => {
-    const runtime = resolveChatModeRuntime({
-      mode: 'ask',
-      yoloEnabled: true,
-      assistant,
-      assistantEnabledToolNames,
-    })
-
-    expect(runtime.bypassToolApproval).toBe(false)
   })
 
   // Per-mode visibility comes entirely from each capability's own
@@ -398,21 +369,13 @@ describe('resolveChatModeRuntime', () => {
       expect(runtime.runtimeMode).toBe('max')
     })
 
-    it('honours its own YOLO flag', () => {
+    it('honours YOLO, as Agent does', () => {
       expect(
         resolveChatModeRuntime({
           mode: 'max',
           assistant,
           assistantEnabledToolNames,
-        }).bypassToolApproval,
-      ).toBe(false)
-      expect(
-        resolveChatModeRuntime({
-          mode: 'max',
-          yoloEnabled: true,
-          assistant,
-          assistantEnabledToolNames,
-        }).bypassToolApproval,
+        }).yoloApplies,
       ).toBe(true)
     })
 
@@ -500,10 +463,10 @@ describe('resolveChatModeRuntime', () => {
       resolveNativeToolPolicy(
         resolveChatModeRuntime({
           mode,
-          yoloEnabled,
           assistant,
           assistantEnabledToolNames,
         }),
+        yoloEnabled,
       )
 
     it('promises a provider-run toolset no more than Agent does, even in Max', () => {
@@ -515,6 +478,10 @@ describe('resolveChatModeRuntime', () => {
     it('lifts the restriction in Max under YOLO, same as Agent', () => {
       expect(policyFor('agent', true)).toBe('unrestricted')
       expect(policyFor('max', true)).toBe('unrestricted')
+    })
+
+    it('keeps Ask read-only even with YOLO on', () => {
+      expect(policyFor('ask', true)).toBe('read-only')
     })
   })
 
@@ -550,16 +517,15 @@ describe('resolveChatModeRuntime', () => {
       expect(runtime.allowedToolNames).toEqual(['yolo_local__fs_read'])
     })
 
-    it('still hides them when YOLO is on in agent mode', () => {
+    it('still hides them in agent mode, where YOLO applies', () => {
       const runtime = resolveChatModeRuntime({
         mode: 'agent',
-        yoloEnabled: true,
         assistant,
         assistantEnabledToolNames: withNativeFiles,
       })
 
       expect(runtime.allowedToolNames).toEqual(['yolo_local__fs_read'])
-      expect(runtime.bypassToolApproval).toBe(true)
+      expect(runtime.yoloApplies).toBe(true)
     })
   })
 })
@@ -592,7 +558,6 @@ describe('ASSISTANT_INERT_BUILTIN_TOOL_NAMES', () => {
         capability.chatModes.every((mode) => {
           const runtime = resolveChatModeRuntime({
             mode,
-            yoloEnabled: false,
             assistant: {
               toolPreferences: {},
               builtinCapabilityPreferences: {

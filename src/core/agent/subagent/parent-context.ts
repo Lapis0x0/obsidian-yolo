@@ -34,7 +34,8 @@ export type SubagentParentContext = {
   requestContextBuilder: RequestContextBuilder
   mcpManager: McpManager
   assistantId?: string
-  bypassToolApproval?: boolean
+  /** The parent's own trust check: a child follows YOLO as the parent does. */
+  isToolApprovalBypassed?: () => boolean
   /**
    * The parent's running mode, and everything about it a child has to run
    * under too (a subagent inherits Max's tool set *and* its trust tier). `allowedToolNames` alone is not enough — it says which tools
@@ -75,7 +76,7 @@ export function buildSubagentParentContext(
     requestContextBuilder: input.requestContextBuilder,
     mcpManager: input.mcpManager,
     assistantId: input.assistantId,
-    bypassToolApproval: input.bypassToolApproval,
+    isToolApprovalBypassed: input.isToolApprovalBypassed,
     capabilityOverrides: input.capabilityOverrides,
     vaultPathBoundary: input.vaultPathBoundary,
     runtimeMode: input.runtimeMode,

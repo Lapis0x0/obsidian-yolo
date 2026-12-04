@@ -151,7 +151,7 @@ export class NativeAgentRuntime implements AgentRuntime {
       runKind: input.runKind,
       toolApprovalConversationId: input.toolApprovalConversationId,
       blockedCommandPrefixes: input.blockedCommandPrefixes,
-      bypassToolApproval: input.bypassToolApproval,
+      isToolApprovalBypassed: input.isToolApprovalBypassed,
       bashReadOnly: input.bashReadOnly,
       moduleToolApprovalPolicies: input.moduleToolApprovalPolicies,
       capabilityOverrides: input.capabilityOverrides,
@@ -281,10 +281,6 @@ export class NativeAgentRuntime implements AgentRuntime {
                     : undefined,
                   resumeAssistantMessage: resumedMessageForTurn,
                   geminiTools: input.geminiTools,
-                  ...(input.session ? { session: input.session } : {}),
-                  ...(input.nativeToolPolicy
-                    ? { nativeToolPolicy: input.nativeToolPolicy }
-                    : {}),
                   ...(input.session ? { session: input.session } : {}),
                   ...(input.nativeToolPolicy
                     ? { nativeToolPolicy: input.nativeToolPolicy }

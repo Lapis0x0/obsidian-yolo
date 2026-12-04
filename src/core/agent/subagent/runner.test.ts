@@ -176,11 +176,12 @@ describe('subagent inherits the parent chat mode', () => {
   }
 
   it('carries the mode grant, the vault boundary and the environment through the parent context', () => {
+    const isToolApprovalBypassed = () => true
     const parent = buildSubagentParentContext(
       {
         conversationId: 'conv-1',
         allowedToolNames: ['yolo_local__terminal_command'],
-        bypassToolApproval: true,
+        isToolApprovalBypassed,
         capabilityOverrides,
         vaultPathBoundary,
         runtimeMode: 'max',
@@ -194,8 +195,9 @@ describe('subagent inherits the parent chat mode', () => {
       vaultPathBoundary,
       runtimeMode: 'max',
       modeEnvironmentPrompt: '<max_environment>…</max_environment>',
-      // The trust tier the parent is running under travels too.
-      bypassToolApproval: true,
+      // The parent's own trust check travels too, so the child follows a
+      // YOLO switch flipped after it was delegated.
+      isToolApprovalBypassed,
     })
   })
 

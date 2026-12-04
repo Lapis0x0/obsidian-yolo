@@ -1217,7 +1217,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     cancelRuntimeRun,
     modelId: conversationModelId,
     chatMode,
-    yoloEnabled,
     currentFileOverride,
     currentFileViewState: activeViewState,
     assistantIdOverride: conversationAssistantId,

@@ -257,7 +257,7 @@ async function runChildAgent(
       systemPrompt: buildSubagentSystemPrompt(parent.modeEnvironmentPrompt),
     },
     toolApprovalConversationId: parent.conversationId,
-    bypassToolApproval: parent.bypassToolApproval,
+    isToolApprovalBypassed: parent.isToolApprovalBypassed,
     capabilityOverrides: parent.capabilityOverrides,
     vaultPathBoundary: parent.vaultPathBoundary,
     // Not `modeEnvironmentPrompt` as well: it is already folded into the
