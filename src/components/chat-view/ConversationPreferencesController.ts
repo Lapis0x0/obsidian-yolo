@@ -4,16 +4,16 @@ import type {
   ChatMode,
   ToolChatMode,
 } from '../../core/agent/chat-mode'
+import {
+  readYoloPreference,
+  yoloPreferencePatch,
+} from '../../core/agent/chat-mode'
 import { isModuleChatMode, isToolChatMode } from '../../core/agent/chat-mode'
 import type { YoloSettings } from '../../settings/schema/setting.types'
 import type { ConversationOverrideSettings } from '../../types/conversation-settings.types'
 import type { ReasoningLevel } from '../../types/reasoning'
 
-import {
-  chatModeForSave,
-  readYoloPreference,
-  yoloPreferencePatch,
-} from './chat-input/ChatModeSelect'
+import { chatModeForSave } from './chat-input/ChatModeSelect'
 
 /**
  * 与 React `Dispatch<SetStateAction<T>>` 同构——命令方法既能替换原

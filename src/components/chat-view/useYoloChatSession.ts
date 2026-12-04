@@ -15,6 +15,12 @@ import { useLanguage } from '../../contexts/language-context'
 import { usePlugin } from '../../contexts/plugin-context'
 import { useSettings } from '../../contexts/settings-context'
 import type { ChatMode } from '../../core/agent/chat-mode'
+import {
+  normalizePersistedChatMode,
+  normalizeYoloEnabled,
+  readYoloPreference,
+  yoloPreferencePatch,
+} from '../../core/agent/chat-mode'
 import { isModuleChatMode } from '../../core/agent/chat-mode'
 import { DEFAULT_ASSISTANT_ID } from '../../core/agent/default-assistant'
 import type { AgentConversationRunSummary } from '../../core/agent/service'
@@ -49,11 +55,7 @@ import {
 
 import {
   chatModeForSave,
-  normalizePersistedChatMode,
-  normalizeYoloEnabled,
-  readYoloPreference,
   resolveEffectiveChatMode,
-  yoloPreferencePatch,
 } from './chat-input/ChatModeSelect'
 import { editorStateToPlainText } from './chat-input/utils/editor-state-to-plain-text'
 import type { ChatSessionController } from './ChatSessionController'

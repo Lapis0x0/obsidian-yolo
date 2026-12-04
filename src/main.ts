@@ -72,6 +72,7 @@ import type {
 import { getCliRuntimeDescriptor } from './core/cli-runtime/registry'
 import type { CliActiveRunState } from './core/cli-runtime/types'
 import { CLI_RUNTIME_IDS } from './core/cli-runtime/types'
+import { ConversationPreferencesStore } from './core/conversation/conversationPreferencesStore'
 import { DistributionFeedClient } from './core/distribution/distributionFeedClient'
 import { localeStore } from './core/i18n/localeStore'
 import {
@@ -419,6 +420,8 @@ export default class YoloPlugin extends Plugin {
   private cliRuntimeCapabilityError: unknown = null
   private cliRunSummaryUnsubscribe: (() => void) | null = null
   private agentService: AgentSessionService | null = null
+  private conversationPreferencesStore: ConversationPreferencesStore | null =
+    null
   private agentServiceReady: Promise<AgentSessionService> | null = null
   private agentApiService: AgentRunApi | null = null
   private agentNotificationCoordinator: AgentNotificationCoordinator | null =
@@ -1339,7 +1342,12 @@ export default class YoloPlugin extends Plugin {
             throw new Error('[YOLO] Plugin unloaded during agent warmup')
           }
           const { persistConversationMessages } =
-            createAgentConversationPersistence(this.app, () => this.settings)
+            createAgentConversationPersistence(this.app, () => this.settings, {
+              getNewConversationFields: (conversationId) =>
+                this.getConversationPreferencesStore().fileFields(
+                  conversationId,
+                ),
+            })
           const service = new AgentSessionService({
             getSettings: () => this.settings,
             persistConversationMessages,
@@ -1367,6 +1375,16 @@ export default class YoloPlugin extends Plugin {
       })()
     }
     return this.agentServiceReady
+  }
+
+  /** The owner of every conversation's preferences (see the class). */
+  getConversationPreferencesStore(): ConversationPreferencesStore {
+    return (this.conversationPreferencesStore ??=
+      new ConversationPreferencesStore({
+        getSettings: () => this.settings,
+        setSettings: (settings) => this.setSettings(settings),
+        getChatManager: () => new ChatManager(this.app, this.settings),
+      }))
   }
 
   getAgentService(): AgentSessionService {

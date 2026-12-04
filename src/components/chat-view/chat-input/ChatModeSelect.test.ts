@@ -1,6 +1,13 @@
 import { Platform } from 'obsidian'
 
 import {
+  isChatMode,
+  normalizePersistedChatMode,
+  readYoloPreference,
+  yoloPreferenceKeyForMode,
+  yoloPreferencePatch,
+} from '../../../core/agent/chat-mode'
+import {
   CHAT_MODES,
   availableBuiltinChatModes,
   isModuleChatMode,
@@ -13,17 +20,12 @@ import {
   CODEX_CHAT_MODES,
   type ModuleChatModeOption,
   chatModeForSave,
-  isChatMode,
   isYoloModeActive,
   narrowToMentionChatMode,
-  normalizePersistedChatMode,
-  readYoloPreference,
   resolveEffectiveChatMode,
   resolveVisibleModuleModeOptions,
   resolveYoloByMode,
   shouldShowYoloToggle,
-  yoloPreferenceKeyForMode,
-  yoloPreferencePatch,
 } from './ChatModeSelect'
 
 /**

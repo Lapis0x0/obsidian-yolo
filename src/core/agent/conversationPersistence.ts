@@ -3,6 +3,7 @@ import { App } from 'obsidian'
 import { DEFAULT_UNTITLED_CONVERSATION_TITLE } from '../../constants'
 import { ChatManager } from '../../database/json/chat/ChatManager'
 import { compactConversationMessagesForStorage } from '../../database/json/chat/promptSnapshotStore'
+import type { ChatConversation } from '../../database/json/chat/types'
 import type { YoloSettings } from '../../settings/schema/setting.types'
 import type {
   ChatConversationCompactionState,
@@ -83,6 +84,15 @@ const serializeChatMessage = (message: ChatMessage): SerializedChatMessage => {
 export const createAgentConversationPersistence = (
   app: App,
   getSettings: () => YoloSettings,
+  options: {
+    /**
+     * Fields a conversation's file starts with besides its messages — its
+     * preferences, which live in memory until the file exists.
+     */
+    getNewConversationFields?: (
+      conversationId: string,
+    ) => Partial<ChatConversation> | undefined
+  } = {},
 ) => {
   return {
     persistConversationMessages: async ({
@@ -120,6 +130,7 @@ export const createAgentConversationPersistence = (
           )
         }
         return ChatManager.newChat({
+          ...options.getNewConversationFields?.(conversationId),
           id: conversationId,
           title: DEFAULT_UNTITLED_CONVERSATION_TITLE,
           messages: compactedMessages,

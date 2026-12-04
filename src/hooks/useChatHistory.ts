@@ -472,6 +472,7 @@ export function useChatHistory(): UseChatHistory {
       try {
         await chatManager.deleteChat(id)
         plugin.getAgentService().dropConversation(id)
+        plugin.getConversationPreferencesStore().drop(id)
       } finally {
         emitChatHistoryUpdated()
         await fetchChatList()

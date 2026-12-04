@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 
 import type { ChatMode } from '../../core/agent/chat-mode'
+import { yoloPreferencePatch } from '../../core/agent/chat-mode'
 import { isModuleChatMode } from '../../core/agent/chat-mode'
 import type {
   AgentConversationRunSummary,
@@ -36,7 +37,6 @@ import { groupAssistantAndToolMessages } from '../../utils/chat/message-groups'
 import type { RequestContextBuilder } from '../../utils/chat/requestContextBuilder'
 import { stampUserMessageTimeContext } from '../../utils/prompt/timeContext'
 
-import { yoloPreferencePatch } from './chat-input/ChatModeSelect'
 import {
   buildAssistantErrorContinuation,
   buildRetrySubmissionMessages,

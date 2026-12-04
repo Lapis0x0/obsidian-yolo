@@ -12,6 +12,10 @@ import {
 } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 
+import {
+  readYoloPreference,
+  yoloPreferencePatch,
+} from '../../core/agent/chat-mode'
 import type {
   BuiltinChatMode,
   ChatMode,
@@ -30,11 +34,7 @@ import type { YoloSettings } from '../../settings/schema/setting.types'
 import type { ReasoningLevel } from '../../types/reasoning'
 import { AcknowledgementModal } from '../modals/AcknowledgementModal'
 
-import {
-  readYoloPreference,
-  resolveYoloByMode,
-  yoloPreferencePatch,
-} from './chat-input/ChatModeSelect'
+import { resolveYoloByMode } from './chat-input/ChatModeSelect'
 import {
   beginChatRuntimeNavigation,
   registerCliConversationProfileId,

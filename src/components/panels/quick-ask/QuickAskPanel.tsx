@@ -20,6 +20,7 @@ import { useLanguage } from '../../../contexts/language-context'
 import { useMcp } from '../../../contexts/mcp-context'
 import { useSettings } from '../../../contexts/settings-context'
 import { resolveAssistantTimeContextEnabled } from '../../../core/agent/assistant-capabilities'
+import { yoloPreferencePatch } from '../../../core/agent/chat-mode'
 import type {
   ChatModeSelectOptionValue,
   ToolChatMode,
@@ -82,10 +83,7 @@ import { readTFileContent } from '../../../utils/obsidian'
 import { stampUserMessageTimeContext } from '../../../utils/prompt/timeContext'
 import { AssistantRenderStreamProvider } from '../../chat-view/assistant-render-stream-context'
 import AssistantToolMessageGroupItem from '../../chat-view/AssistantToolMessageGroupItem'
-import {
-  ChatModeSelect,
-  yoloPreferencePatch,
-} from '../../chat-view/chat-input/ChatModeSelect'
+import { ChatModeSelect } from '../../chat-view/chat-input/ChatModeSelect'
 import type { ChatUserInputRef } from '../../chat-view/chat-input/ChatUserInput'
 import MessageInputCore, {
   type MessageInputCoreRef,
