@@ -2082,6 +2082,11 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
   // 主页整页在输入框上方滚动，选择器留在顶部栏）
   const isWideProjectHome =
     conversationProject !== null && activeSurfaceEmpty && !isSidebarPlacement
+  // 宽屏的项目主页整页滚动，滚动的是对话容器自己。容器不随对话重新挂载，换到
+  // 另一个项目主页时从头开始
+  useLayoutEffect(() => {
+    if (isWideProjectHome && containerElement) containerElement.scrollTop = 0
+  }, [activeHistoryConversationId, containerElement, isWideProjectHome])
   useContentEnterFade(
     containerElement,
     {
@@ -2376,6 +2381,10 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
           ref={handleContainerRef}
           className={`${containerClassName}${
             activeSurfaceEmpty ? ' yolo-chat-container--empty-state' : ''
+          }${
+            isWideProjectHome
+              ? ' yolo-chat-container--project-home yolo-scrollbar-autohide'
+              : ''
           }`}
           style={containerStyle}
         >
@@ -2507,13 +2516,7 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
             </SubagentDetailRequestContext.Provider>
           )}
           {projectHomeBody && isWideProjectHome ? (
-            // 按对话挂载：换到另一个项目主页时滚动位置从头开始
-            <div
-              key={activeHistoryConversationId}
-              className="yolo-project-home-below"
-            >
-              {projectHomeBody}
-            </div>
+            <div className="yolo-project-home-below">{projectHomeBody}</div>
           ) : null}
         </div>
       </div>

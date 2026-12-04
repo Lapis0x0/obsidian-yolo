@@ -526,25 +526,59 @@ button.yolo-chat-sidebar-project-empty:hover {
   box-sizing: border-box;
 }
 
-/* 宽屏：输入框下方的区域放主体，取代空状态原本的下方留白 */
-.yolo-chat-container--centered.yolo-chat-container--empty-state:has(
-    > .yolo-project-home-below
-  )::after {
+/* 宽屏：页头、输入框、主体（取代空状态原本的下方留白）是同一页，一起滚动 */
+.yolo-chat-container--project-home {
+  /* 吸顶的东西停在原生标题栏下沿。标题栏浮在容器上沿，容器用等高的内边距让
+   * 出它（见 topbar.css），但容器自己从视图内边距之下开始，于是多让了那一段；
+   * 吸顶的位置从内边距以内算起，往回收这么多 */
+  --yolo-project-home-sticky-top: calc(-1 * var(--size-4-3));
+
+  overflow: hidden auto;
+  /* 滚动条占宽时两边都留出来：内容始终居中，有没有滚动条都不移位 */
+  scrollbar-gutter: stable both-edges;
+  /* 被标题栏盖住的那一段，自动滚动和滚到焦点都不算可见 */
+  scroll-padding-top: calc(var(--header-height) - var(--size-4-3));
+}
+
+/* 没有原生标题栏时自绘的那条不跟着滚走 */
+.yolo-chat-container--project-home > .yolo-chat-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--background-primary);
+}
+
+.yolo-chat-container--project-home:has(> .yolo-chat-topbar) {
+  --yolo-project-home-sticky-top: 48px;
+
+  scroll-padding-top: 48px;
+}
+
+/* 页头在会话面板里，比输入框多出面板外扩、减去浮层内边距的一截，扣掉才和
+ * 输入框、主体同宽 */
+.yolo-chat-container--centered.yolo-chat-container--empty-state.yolo-chat-container--project-home
+  .yolo-chat-empty-state.yolo-chat-empty-state--custom {
+  width: min(
+    var(--yolo-chat-content-max-width),
+    calc(100% - var(--size-4-6) - var(--size-4-2))
+  );
+}
+
+.yolo-chat-container--centered.yolo-chat-container--empty-state.yolo-chat-container--project-home::after {
   content: none;
 }
 
-.yolo-chat-container--centered.yolo-chat-container--empty-state:has(
-    > .yolo-project-home-below
-  )
+/* 页头贴着这一块的底边。高度按容器算，不随列表长短变，输入框的位置因此固定 */
+.yolo-chat-container--centered.yolo-chat-container--empty-state.yolo-chat-container--project-home
   > .yolo-chat-conversation-surface {
-  flex: 2 1 0;
+  flex: 0 0 auto;
+  height: 25%;
+  min-height: 140px;
 }
 
 .yolo-project-home-below {
   /* 和会话面板一起淡入，见 useContentEnterFade.ts */
-  flex: 5 1 0;
-  min-height: 0;
-  overflow-y: auto;
+  flex: 0 0 auto;
 }
 
 .yolo-project-home-below > .yolo-project-home-body {
