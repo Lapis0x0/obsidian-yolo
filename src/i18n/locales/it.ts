@@ -351,6 +351,13 @@ export const it: DeepPartial<TranslationKeys> = {
           impact:
             'Disattivandolo, le schede della lavagna con formule restano nella vista nota, più lenta.',
         },
+        visualEngine: {
+          name: 'Motore delle visualizzazioni',
+          description:
+            "Mostra i grafici, le simulazioni e gli schizzi interattivi che l'assistente disegna nella chat.",
+          impact:
+            'Disattivandolo, queste visualizzazioni risultano non disponibili nella chat.',
+        },
         statuses: {
           missing: 'In attesa di installazione',
           downloading: 'Download in corso',
@@ -1808,6 +1815,14 @@ export const it: DeepPartial<TranslationKeys> = {
       title: 'Navigatore messaggi',
       itemAriaLabel: 'Vai al messaggio {index}: {label}',
       emptyMessage: 'Messaggio vuoto',
+    },
+    visual: {
+      waiting: 'La visualizzazione appare quando la risposta è completa',
+      incomplete: 'Questa visualizzazione non è stata completata',
+      loading: 'Preparazione della visualizzazione…',
+      failed: 'Impossibile mostrare la visualizzazione',
+      frameTitle: 'Visualizzazione interattiva',
+      viewSource: 'Mostra sorgente',
     },
     mermaidControls: {
       open: 'Apri visualizzatore diagramma',

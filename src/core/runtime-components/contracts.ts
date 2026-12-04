@@ -7,6 +7,7 @@ export type RuntimeComponentId =
   | 'embedding-engine'
   | 'claude-agent-sdk'
   | 'mathjax-engine'
+  | 'visual-engine'
 
 export type TokenizerComponentApi = Readonly<{
   count(text: string): number
@@ -545,6 +546,44 @@ export type MathEngineComponentApi = Readonly<{
   dispose(): void
 }>
 
+/**
+ * How a `yolo-visual` sandbox is themed: the host's color scheme and the CSS
+ * custom properties carrying its palette and type (the kit's `--color-*`
+ * inputs, `--font-sans`, `--font-text-md-size`).
+ */
+export type VisualSandboxTheme = Readonly<{
+  scheme: 'light' | 'dark'
+  variables: Readonly<Record<string, string>>
+}>
+
+/** What a `yolo-visual` frame posts to the window that hosts it. */
+export type VisualFrameMessage = Readonly<{
+  source: 'yolo-visual'
+  type: 'height'
+  height: number
+}>
+
+/** What a host posts into a `yolo-visual` frame. */
+export type VisualHostMessage = Readonly<{
+  source: 'yolo-visual-host'
+  type: 'theme'
+  theme: VisualSandboxTheme
+}>
+
+/**
+ * The sandbox a model-written `yolo-visual` fragment runs in: the stylesheet,
+ * the tooltip and tab runtime, and D3 when the fragment's script uses it.
+ */
+export type VisualEngineComponentApi = Readonly<{
+  /**
+   * The complete document for one fragment's frame, to be loaded as the
+   * `srcdoc` of an `<iframe sandbox="allow-scripts">`. It reports its content
+   * height as `VisualFrameMessage`s and applies `VisualHostMessage` theme
+   * updates.
+   */
+  buildDocument(fragment: string, theme: VisualSandboxTheme): string
+}>
+
 export type RuntimeComponentApiMap = {
   tokenizer: TokenizerComponentApi
   'pdf-engine': PdfEngineComponentApi
@@ -557,6 +596,7 @@ export type RuntimeComponentApiMap = {
    */
   'claude-agent-sdk': ClaudeSdkModule
   'mathjax-engine': MathEngineComponentApi
+  'visual-engine': VisualEngineComponentApi
 }
 
 export type RuntimeComponentDefinition<

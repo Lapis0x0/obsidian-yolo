@@ -592,6 +592,8 @@ function runtimeComponentIcon(componentId: string): string {
       return 'bot'
     case 'mathjax-engine':
       return 'sigma'
+    case 'visual-engine':
+      return 'chart-line'
     default:
       return 'component'
   }

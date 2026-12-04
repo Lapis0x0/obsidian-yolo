@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 2,
+  "id": "visual-engine",
+  "platforms": ["desktop", "mobile"],
+  "nameKey": "settings.modules.runtimeComponents.visualEngine.name",
+  "descriptionKey": "settings.modules.runtimeComponents.visualEngine.description",
+  "impactKey": "settings.modules.runtimeComponents.visualEngine.impact",
+  "entry": "dist/entry.js"
+}

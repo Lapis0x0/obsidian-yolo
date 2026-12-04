@@ -84,6 +84,7 @@ const RUNTIME_COMPONENT_IDS = new Set([
   'embedding-engine',
   'claude-agent-sdk',
   'mathjax-engine',
+  'visual-engine',
 ])
 
 export async function validateRuntimeComponentArtifacts(root) {

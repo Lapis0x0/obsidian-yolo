@@ -43,6 +43,7 @@
 @import './chat/new-tab-action.css';
 @import './chat/cli-chat-surface.css';
 @import './chat/runtime-badge.css';
+@import './chat/visual.css';
 
 @import './panels/continuation.css';
 @import './panels/quick-ask.css';

@@ -4,6 +4,7 @@ import type { AssistantRenderStreamValue } from '../../core/agent/assistantRende
 import { getNodeWindow } from '../../utils/dom/window-context'
 
 import { useAssistantRenderStreamAccess } from './assistant-render-stream-context'
+import { mayContainVisualBlock } from './visual/visualBlocks'
 
 /**
  * 命令式文本源：token 到达只改写目标值并通知播放器，不进入 React。
@@ -15,12 +16,15 @@ export type StreamingContentSource = {
 }
 
 /**
- * `<think>` / `<yolo_block>` 会把一条消息切成多个块，块结构本身就是 React 结构，
- * 无法用命令式文本源驱动。只要正文里出现过标签，这条消息就退回逐次渲染的慢路径。
- * 普通聊天回复不含标签，走的是完全不进 React 的快路径。
+ * `<think>` / `<yolo_block>` 标签和 `yolo-visual` 代码块会把一条消息切成多个块，
+ * 块结构本身就是 React 结构，无法用命令式文本源驱动。只要正文里出现过它们，
+ * 这条消息就退回逐次渲染的慢路径。普通聊天回复两者都不含，走的是完全不进
+ * React 的快路径。
  */
 export const hasParsableTagMarkers = (content: string): boolean =>
-  content.includes('<think>') || content.includes('<yolo_block')
+  content.includes('<think>') ||
+  content.includes('<yolo_block') ||
+  mayContainVisualBlock(content)
 
 /**
  * 与 `parseTagContents` 对块内容做的首尾换行修剪保持一致，这样快路径与慢路径

@@ -5,6 +5,7 @@ export type RuntimeComponentId =
   | 'embedding-engine'
   | 'claude-agent-sdk'
   | 'mathjax-engine'
+  | 'visual-engine'
 
 export type RuntimeComponentDefinition<TApi = unknown> = Readonly<{
   id: RuntimeComponentId

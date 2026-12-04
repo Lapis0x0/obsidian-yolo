@@ -3919,3 +3919,90 @@ describe('RequestContextBuilder run kind', () => {
     expect(await assemble(HEADLESS_RUN)).toEqual(chat)
   })
 })
+
+describe('RequestContextBuilder interactive visuals', () => {
+  const app = {
+    metadataCache: { getFileCache: jest.fn(() => null) },
+    vault: {
+      adapter: {
+        exists: jest.fn().mockResolvedValue(false),
+        read: jest.fn().mockResolvedValue(''),
+      },
+      cachedRead: jest.fn().mockResolvedValue(''),
+      getFileByPath: jest.fn(() => null),
+      getFolderByPath: jest.fn(() => null),
+      getMarkdownFiles: jest.fn(() => []),
+    },
+  }
+  const model = { provider: 'openai', model: 'm', name: 'm' } as never
+  const baseSettings = {
+    systemPrompt: '',
+    currentAssistantId: undefined,
+    assistants: [],
+    chatOptions: {
+      includeCurrentFileContent: false,
+      mentionContextMode: 'light',
+    },
+    skills: {},
+  } as unknown as YoloSettings
+  const visualizeSkill = {
+    name: 'visualize',
+    description: 'Authoring guide for `yolo-visual` blocks.',
+    mode: 'lazy',
+    path: 'builtin://skills/visualize.md',
+    isReadOnly: true,
+  }
+
+  beforeEach(() => {
+    mockListLiteSkillEntries.mockReset()
+    mockListLiteSkillEntries.mockResolvedValue([visualizeSkill] as never)
+  })
+
+  const systemPrompt = async (
+    runKind: AgentRunKind,
+    settings: YoloSettings = baseSettings,
+  ) => {
+    const builder = new RequestContextBuilder(
+      app as never,
+      settings,
+      assistantFor(settings),
+    )
+    const messages = await builder.generateRequestMessages({
+      runKind,
+      systemPromptSnapshotMode: 'create',
+      messages: [
+        {
+          role: 'user',
+          id: 'u1',
+          content: null,
+          promptContent: 'hi',
+          mentionables: [],
+        },
+      ],
+      model,
+      conversationId: `conv-${runKind.kind}`,
+    })
+    const content = messages[0]?.content
+    return typeof content === 'string' ? content : ''
+  }
+
+  it('tells a chat run about visuals and lists the visualize skill', async () => {
+    const content = await systemPrompt(CHAT_RUN)
+    expect(content).toContain('<interactive_visuals>')
+    expect(content).toContain('name: visualize')
+  })
+
+  it('keeps visuals and the visualize skill out of a headless run', async () => {
+    const content = await systemPrompt(HEADLESS_RUN)
+    expect(content).not.toContain('<interactive_visuals>')
+    expect(content).not.toContain('name: visualize')
+  })
+
+  it('stops telling the model about visuals once the skill is turned off', async () => {
+    const content = await systemPrompt(CHAT_RUN, {
+      ...baseSettings,
+      skills: { disabledSkillIds: ['visualize'] },
+    } as YoloSettings)
+    expect(content).not.toContain('<interactive_visuals>')
+  })
+})

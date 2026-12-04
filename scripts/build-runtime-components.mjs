@@ -22,6 +22,7 @@ const allowedIds = new Set([
   'embedding-engine',
   'claude-agent-sdk',
   'mathjax-engine',
+  'visual-engine',
 ])
 const nodeBuiltins = new Set([
   ...builtinModules,
@@ -373,7 +374,49 @@ function componentPlugins(componentId, workerMetafiles) {
       workerScriptPlugin(componentId, 'mathjax', workerMetafiles, []),
     )
   }
+  if (componentId === 'visual-engine') {
+    plugins.push(visualEngineTextPlugin())
+  }
   return plugins
+}
+
+/**
+ * The visual sandbox is assembled as one HTML string, so its stylesheets,
+ * runtime and libraries enter entry.js as text rather than as bundled code.
+ */
+function visualEngineTextPlugin() {
+  const kit = 'runtime-components/visual-engine/src/kit'
+  const sources = {
+    'kit-css': `${kit}/visualize.css`,
+    'host-css': `${kit}/host.css`,
+    'kit-runtime': `${kit}/runtime.js`,
+    d3: 'node_modules/d3/dist/d3.min.js',
+    'floating-ui-core':
+      'node_modules/@floating-ui/core/dist/floating-ui.core.umd.min.js',
+    'floating-ui-dom':
+      'node_modules/@floating-ui/dom/dist/floating-ui.dom.umd.min.js',
+  }
+  return {
+    name: 'visual-engine-text',
+    setup(build) {
+      build.onResolve({ filter: /^virtual:visual-engine\// }, (args) => {
+        const name = args.path.slice('virtual:visual-engine/'.length)
+        if (!Object.hasOwn(sources, name)) {
+          throw new Error(`Unknown visual-engine source: ${args.path}`)
+        }
+        return { path: name, namespace: 'visual-engine-text' }
+      })
+      build.onLoad(
+        { filter: /.*/, namespace: 'visual-engine-text' },
+        async (args) => ({
+          contents: `export default ${JSON.stringify(
+            await readFile(path.resolve(sources[args.path]), 'utf8'),
+          )}`,
+          loader: 'js',
+        }),
+      )
+    },
+  }
 }
 
 /**

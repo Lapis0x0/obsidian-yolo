@@ -168,6 +168,8 @@ export default tseslint.config(
       'npm-debug.log*',
       'package.json',
       'pnpm-debug.log*',
+      // Adapted third-party sandbox code (see its NOTICE.md), inlined as text.
+      'runtime-components/visual-engine/src/kit',
       'vendor',
       'version-bump.mjs',
       'versions.json',

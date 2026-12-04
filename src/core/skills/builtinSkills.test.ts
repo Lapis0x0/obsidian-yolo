@@ -71,6 +71,7 @@ describe('builtin skills', () => {
       'skill-creator',
       'snippet-creator',
       'obsidian-cli',
+      'visualize',
     ])
 
     for (const skill of skills) {

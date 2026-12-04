@@ -17,7 +17,7 @@ function sha256(bytes) {
 
 /**
  * Builds a minimal but complete runtime-components tree under `root`: the
- * 4 asset-less components plus `embedding-engine` with one declared asset,
+ * 6 asset-less components plus `embedding-engine` with one declared asset,
  * mirroring exactly what `npm run runtime:build` produces (registry.json,
  * each component.config.json, each dist/entry.js, and the asset's local
  * source file at the same path `runtimeComponentAssetSources.mjs` maps
@@ -32,6 +32,7 @@ async function writeRuntimeComponentFixture(root) {
     'bash-engine': 'b',
     'claude-agent-sdk': 'c',
     'mathjax-engine': 'm',
+    'visual-engine': 'v',
   }
   const assetBytes = Buffer.from('fixture wasm bytes')
   const components = []

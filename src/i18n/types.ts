@@ -265,6 +265,7 @@ export type TranslationKeys = {
         embeddingEngine: { name: string; description: string; impact: string }
         claudeAgentSdk: { name: string; description: string; impact: string }
         mathjaxEngine: { name: string; description: string; impact: string }
+        visualEngine: { name: string; description: string; impact: string }
         statuses: {
           missing: string
           downloading: string
@@ -1682,6 +1683,14 @@ export type TranslationKeys = {
       title?: string
       itemAriaLabel?: string
       emptyMessage?: string
+    }
+    visual?: {
+      waiting?: string
+      incomplete?: string
+      loading?: string
+      failed?: string
+      frameTitle?: string
+      viewSource?: string
     }
     mermaidControls?: {
       open?: string

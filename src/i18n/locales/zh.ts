@@ -291,6 +291,11 @@ export const zh: TranslationKeys = {
           description: '为白板排版公式，让含公式的卡片和其他卡片一样直接绘制。',
           impact: '关闭后白板上含公式的卡片仍用较慢的笔记视图显示。',
         },
+        visualEngine: {
+          name: '可视化引擎',
+          description: '渲染助手在对话中画出的可交互图表、模拟和草图。',
+          impact: '关闭后这些可视化在对话中显示为不可用。',
+        },
         statuses: {
           missing: '等待安装',
           downloading: '正在下载',
@@ -1853,6 +1858,14 @@ export const zh: TranslationKeys = {
       title: '消息导航',
       itemAriaLabel: '跳转到第 {index} 条消息：{label}',
       emptyMessage: '空消息',
+    },
+    visual: {
+      waiting: '回答完成后显示可视化',
+      incomplete: '这个可视化没有写完',
+      loading: '正在准备可视化…',
+      failed: '可视化无法显示',
+      frameTitle: '交互可视化',
+      viewSource: '查看源码',
     },
     mermaidControls: {
       open: '展开图表',

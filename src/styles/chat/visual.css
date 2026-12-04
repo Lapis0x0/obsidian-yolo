@@ -1,0 +1,50 @@
+/* Interactive visuals (`yolo-visual` blocks) in assistant messages. The frame's
+   content is styled by the visual-engine runtime component; these rules only
+   place the frame and the status shown before or instead of it. */
+
+.yolo-visual-card {
+  margin: 8px 0;
+  /* Read by readVisualTheme as the frame's base text size. */
+  font-size: var(--yolo-font-reading);
+}
+
+.yolo-visual-frame {
+  display: block;
+  width: 100%;
+  /* Until the frame reports its content height. */
+  height: 160px;
+  border: 0;
+  background: transparent;
+}
+
+.yolo-visual-status {
+  padding: 10px 12px;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+  font-size: var(--yolo-font-ui);
+  line-height: var(--yolo-leading-ui-multiline);
+}
+
+.yolo-visual-status-detail {
+  margin-top: 4px;
+  font-size: var(--yolo-font-meta);
+  overflow-wrap: anywhere;
+}
+
+.yolo-visual-source {
+  margin-top: 6px;
+}
+
+.yolo-visual-source > summary {
+  font-size: var(--yolo-font-meta);
+  cursor: pointer;
+}
+
+.yolo-visual-source pre {
+  max-height: 320px;
+  margin: 6px 0 0;
+  overflow: auto;
+  font-size: var(--yolo-font-meta);
+  line-height: var(--yolo-leading-code);
+}

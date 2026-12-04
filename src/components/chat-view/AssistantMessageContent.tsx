@@ -20,6 +20,8 @@ import {
   type StreamingContentSource,
   useAssistantStreamedContent,
 } from './useAssistantRenderStream'
+import { splitVisualBlocks } from './visual/visualBlocks'
+import VisualCard from './visual/VisualCard'
 
 function hasRenderableAssistantContent(blocks: ParsedTagContent[]): boolean {
   return blocks.some((block) => {
@@ -219,13 +221,27 @@ const AssistantTextRenderer = React.memo(function AssistantTextRenderer({
 
         return block.type === 'string' ? (
           <div key={blockKey}>
-            <TransitioningMarkdown
-              content={block.content}
-              contentSource={contentSource}
-              scale="base"
-              generationState={generationState}
-              citationSources={sources}
-            />
+            {/* Always an array, so the Markdown player keeps its identity when
+                a visual block first appears mid-stream. */}
+            {splitVisualBlocks(block.content).map((segment, segmentIndex) =>
+              segment.type === 'markdown' ? (
+                <TransitioningMarkdown
+                  key={`markdown-${segmentIndex}`}
+                  content={segment.content}
+                  contentSource={contentSource}
+                  scale="base"
+                  generationState={generationState}
+                  citationSources={sources}
+                />
+              ) : (
+                <VisualCard
+                  key={`visual-${segmentIndex}`}
+                  source={segment.source}
+                  closed={segment.closed}
+                  isGenerating={generationState === 'streaming'}
+                />
+              ),
+            )}
           </div>
         ) : block.type === 'think' ? (
           <AssistantMessageReasoning

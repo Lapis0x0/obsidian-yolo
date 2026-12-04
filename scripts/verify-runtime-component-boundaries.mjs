@@ -14,6 +14,10 @@ const forbidden = [
   'node_modules/onnxruntime-common/',
   'node_modules/@anthropic-ai/claude-agent-sdk/',
   'inline-pdfjs-worker',
+  // The full D3 bundle (`d3-force` alone is a host dependency) and the visual
+  // sandbox's inlined text sources live only in visual-engine.
+  'node_modules/d3/',
+  'visual-engine-text:',
 ]
 for (const dependency of forbidden) {
   const match = inputs.find((input) => input.includes(dependency))
@@ -48,6 +52,10 @@ const expectedClosures = {
   'claude-agent-sdk': {
     metafile: 'runtime-components/claude-agent-sdk/dist/meta.json',
     dependencies: ['node_modules/@anthropic-ai/claude-agent-sdk/'],
+  },
+  'visual-engine': {
+    metafile: 'runtime-components/visual-engine/dist/meta.json',
+    dependencies: ['visual-engine-text:d3'],
   },
 }
 for (const [

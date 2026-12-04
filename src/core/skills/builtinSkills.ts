@@ -4,6 +4,7 @@ import obsidianCliSource from './builtin/obsidian-cli/SKILL.md'
 import obsidianOutputFormatSource from './builtin/obsidian-output-format/SKILL.md'
 import skillCreatorSource from './builtin/skill-creator/SKILL.md'
 import snippetCreatorSource from './builtin/snippet-creator/SKILL.md'
+import visualizeSource from './builtin/visualize/SKILL.md'
 import { parseFrontmatter } from './skillValidation'
 import { getSkillsPathAwareTemplate } from './templates'
 
@@ -26,6 +27,7 @@ const BUILTIN_SKILL_SOURCES: string[] = [
   skillCreatorSource,
   snippetCreatorSource,
   obsidianCliSource,
+  visualizeSource,
 ]
 
 const readStringField = (

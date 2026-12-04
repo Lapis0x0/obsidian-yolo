@@ -1,0 +1,59 @@
+/*
+ * YOLO's own rules for the visual sandbox, applied after visualize.css so they
+ * win on equal specificity.
+ */
+
+/* The host sizes the frame to the content; the document itself never scrolls.
+   Without this a transient scrollbar narrows the page, text rewraps, the height
+   changes, and the scrollbar can keep reappearing. */
+html {
+  overflow: hidden;
+}
+
+/* visualize.css paints the root with the page background; the chat surface the
+   frame sits on may use another one, so let it show through. */
+:root {
+  background-color: transparent !important;
+}
+
+/* visualize.css gives body an absolute line height, which smaller text (such
+   as a button with `font: inherit`) would inherit unchanged; a ratio scales.
+   flow-root keeps children's margins inside body, whose box is what the frame
+   reports as its height. */
+html > body {
+  display: flow-root;
+  line-height: 1.5;
+}
+
+/* Native controls follow the theme through color-scheme and accent-color.
+   Buttons get just enough to sit with Obsidian's own: only properties a
+   fragment restyling its buttons would set anyway, so its styles still win. */
+button {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 12px;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 11%, var(--background));
+}
+
+button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 15%, var(--background));
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}

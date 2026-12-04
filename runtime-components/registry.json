@@ -90,6 +90,19 @@
       "entry": "runtime-components/tokenizer/dist/entry.js",
       "byteSize": 993929,
       "sha256": "0ef42c40887139054a5caa16ccd4805ec4ead6f62367e1244b04985c8dd1bcaf"
+    },
+    {
+      "id": "visual-engine",
+      "platforms": [
+        "desktop",
+        "mobile"
+      ],
+      "nameKey": "settings.modules.runtimeComponents.visualEngine.name",
+      "descriptionKey": "settings.modules.runtimeComponents.visualEngine.description",
+      "impactKey": "settings.modules.runtimeComponents.visualEngine.impact",
+      "entry": "runtime-components/visual-engine/dist/entry.js",
+      "byteSize": 335102,
+      "sha256": "d043131d746622d023ed9731f53dcab378fbe836490e77611f2c3e6a7ad37f06"
     }
   ]
 }

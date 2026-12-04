@@ -8,6 +8,7 @@ import {
   canDelegateSubagent,
   getCallerSystemPrompt,
   isToolBlockedForRunKind,
+  offersInlineVisuals,
 } from './run-kind'
 
 const localTool = (shortName: string) =>
@@ -50,6 +51,13 @@ describe('run kind', () => {
       ).toBe(blocked)
     },
   )
+
+  it('offers inline visuals only to chat runs', () => {
+    expect(offersInlineVisuals(CHAT_RUN)).toBe(true)
+    expect(offersInlineVisuals(HEADLESS_RUN)).toBe(false)
+    expect(offersInlineVisuals(callerPrompt)).toBe(false)
+    expect(offersInlineVisuals(subagent)).toBe(false)
+  })
 
   it('never blocks ordinary tools', () => {
     for (const kind of [

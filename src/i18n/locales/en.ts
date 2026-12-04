@@ -328,6 +328,13 @@ export const en: TranslationKeys = {
           impact:
             'Turning this off keeps whiteboard cards with math in the slower note view.',
         },
+        visualEngine: {
+          name: 'Visual engine',
+          description:
+            'Renders the interactive charts, simulations and sketches the assistant draws in chat.',
+          impact:
+            'Turning this off shows those visuals as unavailable in chat.',
+        },
         statuses: {
           missing: 'Waiting to install',
           downloading: 'Downloading',
@@ -1952,6 +1959,14 @@ export const en: TranslationKeys = {
       title: 'Message navigator',
       itemAriaLabel: 'Jump to message {index}: {label}',
       emptyMessage: 'Empty message',
+    },
+    visual: {
+      waiting: 'The visual appears when the reply is complete',
+      incomplete: 'This visual was not finished',
+      loading: 'Preparing the visual…',
+      failed: 'The visual could not be shown',
+      frameTitle: 'Interactive visual',
+      viewSource: 'View source',
     },
     mermaidControls: {
       open: 'Open diagram viewer',

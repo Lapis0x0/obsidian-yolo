@@ -10,12 +10,18 @@ import {
 } from '../../core/agent/compaction'
 import {
   type AgentRunKind,
+  CHAT_RUN,
   getCallerSystemPrompt,
+  offersInlineVisuals,
 } from '../../core/agent/run-kind'
 import type {
   SystemPromptSnapshot,
   SystemPromptSnapshotStore,
 } from '../../core/agent/systemPromptSnapshotStore'
+import {
+  INTERACTIVE_VISUALS_PROMPT,
+  VISUALIZE_SKILL_NAME,
+} from '../../core/agent/visual-prompt'
 import { toModelToolName } from '../../core/mcp/localFileTools'
 import {
   type MemoryDirPaths,
@@ -826,6 +832,7 @@ export class RequestContextBuilder {
           modePersonaModuleId,
           moduleChatModeId,
           contextPolicy,
+          runKind,
           mode: systemPromptSnapshotMode,
         })
     const systemMessage: RequestMessage = {
@@ -1980,6 +1987,7 @@ ${entries}
     modePersonaModuleId,
     moduleChatModeId,
     contextPolicy,
+    runKind,
     mode,
   }: {
     conversationId: string
@@ -1995,6 +2003,7 @@ ${entries}
      * declared skills. See `ChatModeRuntime.moduleChatModeId`. */
     moduleChatModeId?: string
     contextPolicy?: ChatContextPolicy
+    runKind: AgentRunKind
     mode: SystemPromptSnapshotMode
   }): Promise<SystemPromptSnapshot> {
     const build = async (): Promise<SystemPromptSnapshot> => {
@@ -2008,6 +2017,7 @@ ${entries}
         contextPolicy,
         moduleChatModeId,
         modeEnvironmentPrompt,
+        runKind,
       )
       const systemContent = systemSections
         .map((section) =>
@@ -2033,6 +2043,7 @@ ${entries}
       contextPolicy,
       moduleChatModeId,
       modeEnvironmentPrompt,
+      runKind,
     )
     return store.getOrCreate(conversationId, fingerprint, build, {
       reuseOnly: mode === 'reuse',
@@ -2057,6 +2068,7 @@ ${entries}
     contextPolicy?: ChatContextPolicy,
     moduleChatModeId?: string,
     modeEnvironmentPrompt?: string,
+    runKind?: AgentRunKind,
   ): string {
     // A module chat mode (`useAssistant === false`) has no active assistant,
     // so the `assistant` field of this fingerprint already changes when a
@@ -2093,6 +2105,8 @@ ${entries}
     }
 
     return stableStringify({
+      // A chat run and a headless one assemble different sections (visuals).
+      runKind: runKind?.kind ?? '',
       hasTools,
       hasOnDemandTools,
       deferredToolCatalogText: deferredToolCatalogText ?? '',
@@ -2168,6 +2182,7 @@ ${entries}
     contextPolicy?: ChatContextPolicy,
     moduleChatModeId?: string,
     modeEnvironmentPrompt?: string,
+    runKind: AgentRunKind = CHAT_RUN,
   ): Promise<SystemPromptSections> {
     const sections: SystemPromptSections = []
     const useAssistant = contextPolicy?.useAssistant ?? true
@@ -2188,6 +2203,7 @@ ${entries}
         modePersonaPrompt,
         modePersonaModuleId,
         moduleChatModeId,
+        runKind,
       )
     sections.push(...customInstructionSubsections)
 
@@ -2310,6 +2326,7 @@ ${entries}
     modePersonaPrompt?: string,
     modePersonaModuleId?: string,
     moduleChatModeId?: string,
+    runKind: AgentRunKind = CHAT_RUN,
   ): Promise<SystemPromptSections> {
     const sections: SystemPromptSections = []
     const currentAssistant = this.getActiveAssistant(useAssistant)
@@ -2420,6 +2437,7 @@ ${memoryLocationRule}
     })
 
     const disabledSkillNames = this.settings.skills?.disabledSkillIds ?? []
+    const offersVisuals = offersInlineVisuals(runKind)
     const skillScope: LiteSkillScope | undefined = moduleChatModeId
       ? { moduleChatModeId }
       : undefined
@@ -2431,13 +2449,16 @@ ${memoryLocationRule}
         settings: this.settings,
         scope: skillScope,
       })
-    ).filter((skill) =>
-      isSkillEnabledForAssistant({
-        assistant: currentAssistant,
-        skillName: skill.name,
-        disabledSkillNames,
-        defaultLoadMode: skill.mode,
-      }),
+    ).filter(
+      (skill) =>
+        // The visualize guide is only for runs whose reply can show a visual.
+        (offersVisuals || skill.name !== VISUALIZE_SKILL_NAME) &&
+        isSkillEnabledForAssistant({
+          assistant: currentAssistant,
+          skillName: skill.name,
+          disabledSkillNames,
+          defaultLoadMode: skill.mode,
+        }),
     )
 
     if (enabledSkillEntries.length > 0) {
@@ -2462,6 +2483,18 @@ ${enabledSkillEntries
 - Skills in <always_on_skills> or <user_selected_skills> are already loaded.
 </skills_usage_rules>`,
       })
+      // Turning the visualize skill off turns the capability off: without it
+      // the model is never told visuals exist. Rendering does not depend on
+      // this, so visuals already in a conversation still show.
+      if (
+        enabledSkillEntries.some((skill) => skill.name === VISUALIZE_SKILL_NAME)
+      ) {
+        sections.push({
+          bucket: 'system',
+          id: 'system.interactive-visuals',
+          content: INTERACTIVE_VISUALS_PROMPT,
+        })
+      }
     }
 
     const alwaysSkills = enabledSkillEntries.filter((skill) => {
