@@ -37,6 +37,7 @@ import {
 } from './chat-input/ChatModeSelect'
 import {
   beginChatRuntimeNavigation,
+  registerCliConversationProfileId,
   resolveChatRuntimeId,
 } from './cliChatIntegration'
 import {
@@ -79,6 +80,17 @@ export type CliRuntimeSwitchLateState = {
     action: (isCurrent: () => boolean) => void | Promise<void>,
   ) => Promise<boolean>
   activeHistoryConversationId: string
+}
+
+/**
+ * Which conversation a switch to a CLI runtime lands on: by default the
+ * scope's selected one for that runtime, or a brand-new one when
+ * `newConversation` is set. `profileId` is the Hermes profile it runs under;
+ * undefined means the default profile.
+ */
+export type CliConversationTarget = {
+  newConversation?: boolean
+  profileId?: string
 }
 
 export type UseChatRuntimePreferencesParams = {
@@ -540,7 +552,7 @@ export function useChatRuntimePreferences({
   }, [])
 
   const handleRuntimeChange = useCallback(
-    (runtimeId: ChatRuntimeId) => {
+    (runtimeId: ChatRuntimeId, target: CliConversationTarget = {}) => {
       if (runtimeId === activeRuntimeId) return
       if (runtimeId !== 'yolo' && (!cliRuntimeScope || !cliRuntimeAvailable)) {
         return
@@ -570,8 +582,16 @@ export function useChatRuntimePreferences({
           cliLate.activeHistoryConversationId,
           preferencesController.getSnapshot().conversationOverrides,
         )
-        const controller = cliRuntimeScope.selectConversationRuntime(runtimeId)
+        // The controller the switch lands on becomes the view's current one
+        // directly. Picking a throwaway first and replacing it right after
+        // would let the effects keyed on the current controller start work on
+        // one whose runtime is disposed before that work runs.
+        const { newConversation = false, profileId } = target
+        const controller = newConversation
+          ? cliRuntimeScope.createConversationRuntime(runtimeId, profileId)
+          : cliRuntimeScope.selectConversationRuntime(runtimeId, profileId)
         if (!controller.getSnapshot().sessionRef) {
+          if (profileId) registerCliConversationProfileId(controller, profileId)
           controller.stageConfiguration(
             resolveCliRuntimePreference(
               cliLate.cliPreferenceSettingsRef.current,
@@ -579,13 +599,8 @@ export function useChatRuntimePreferences({
               cliLate.cliModelCatalog.get(runtimeId) ?? [],
             ),
           )
-          // A genuinely fresh controller (no bound session yet) always
-          // starts at the default profile — switching runtimes carries no
-          // profile memory. A cache-hit resumed controller (session already
-          // bound) keeps whatever `hermesProfileId` already reflects; it was
-          // set correctly when that controller was created/hydrated.
-          if (runtimeId === 'hermes') cliLate.setHermesProfileId(undefined)
         }
+        if (runtimeId === 'hermes') cliLate.setHermesProfileId(profileId)
         const nextCliConversationId = uuidv4()
         cliLate.setCliConversationController(controller)
         cliLate.setCliConversationId(nextCliConversationId)

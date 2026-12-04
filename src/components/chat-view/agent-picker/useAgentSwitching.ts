@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import type { ChatRuntimeId } from '../../../core/cli-runtime'
+import type { CliConversationTarget } from '../useChatRuntimePreferences'
 
 import {
   type AgentRef,
@@ -15,9 +16,16 @@ type PendingAgentAction = { ref: AgentRef; newChat: boolean }
  * 选择器、侧边栏的新对话菜单和钉住的 Agent 都走这里。
  *
  * 同一运行时内直接生效：YOLO Agent 原地切换（`selectAssistant`），Hermes
- * profile 切换本身就会开新对话。跨运行时分两步：先切运行时，等
- * `activeRuntimeId` 真的变过来，再在新运行时里选具体的 Agent / 开新对话。
- * 运行时切换内部有异步的 CLI 会话交接，没法在同一个调用里接着做第二步。
+ * profile 切换本身就会开新对话。
+ *
+ * 跨运行时切到 CLI Agent 一步到位：把「开新对话」和 Hermes profile 一并交给
+ * 运行时切换，让它直接落在最终要用的对话上。不能先切过去再开新对话——中间那个
+ * 对话会当一轮当前对话，围绕当前对话的 effect 已经对它发起了异步操作，紧接着
+ * 它就被换掉、运行时被释放，那些操作全都落空报错。
+ *
+ * 跨运行时切到 YOLO Agent 仍分两步：先切运行时，等 `activeRuntimeId` 真的变
+ * 过来，再选具体的 Agent / 开新对话。运行时切换内部有异步的 CLI 会话交接，没法
+ * 在同一个调用里接着做第二步；YOLO 这边没有运行时对象，中间态不会留下落空的操作。
  *
  * 待办的第二步放在 ref 里、执行前先清空：第二步（开新对话）本身会触发重渲染，
  * 而 effect 依赖的回调每次渲染都是新的。如果待办是 state，清空与重渲染的先后
@@ -38,7 +46,10 @@ export function useAgentSwitching({
   hermesProfileId: string | undefined
   /** 本机 CLI 运行时可用；不可用时切到 CLI Agent 的请求直接忽略 */
   canUseCliRuntime: boolean
-  handleRuntimeChange: (runtimeId: ChatRuntimeId) => void
+  handleRuntimeChange: (
+    runtimeId: ChatRuntimeId,
+    target?: CliConversationTarget,
+  ) => void
   handleNewChat: () => void
   selectAssistant: (assistantId: string) => void
   switchHermesProfile: (profileId: string | undefined) => void
@@ -86,9 +97,18 @@ export function useAgentSwitching({
         applyWithinRuntime(action)
         return
       }
-      if (runtimeId !== 'yolo' && !canUseCliRuntime) return
-      pendingRef.current = action
-      handleRuntimeChange(runtimeId)
+      if (action.ref.kind === 'assistant') {
+        pendingRef.current = action
+        handleRuntimeChange(runtimeId)
+        return
+      }
+      if (!canUseCliRuntime) return
+      pendingRef.current = null
+      handleRuntimeChange(runtimeId, {
+        newConversation: action.newChat,
+        profileId:
+          action.ref.kind === 'hermes' ? action.ref.profileId : undefined,
+      })
     },
     [
       activeRuntimeId,

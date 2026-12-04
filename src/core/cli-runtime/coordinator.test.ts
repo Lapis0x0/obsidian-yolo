@@ -394,6 +394,18 @@ describe('CLI runtime coordinator', () => {
     })
   })
 
+  it('reuses the selected controller only under the requested profile', async () => {
+    const { coordinator } = await createCoordinator()
+    const scope = coordinator.createScope()
+    const work = scope.createConversationRuntime('hermes', 'work')
+
+    expect(scope.selectConversationRuntime('hermes', 'work')).toBe(work)
+
+    const defaultProfile = scope.selectConversationRuntime('hermes')
+    expect(defaultProfile).not.toBe(work)
+    expect(scope.selectConversationRuntime('hermes')).toBe(defaultProfile)
+  })
+
   it('gives concurrent views shared plugin-lifetime services and isolated selections', async () => {
     const { coordinator, harness } = await createCoordinator()
     const first = coordinator.createScope()
