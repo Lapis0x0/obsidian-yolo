@@ -16,7 +16,6 @@ import { useSettings } from '../../contexts/settings-context'
 import type { AgentConversationRunSummary } from '../../core/agent/service'
 import {
   type ChatRuntimeId,
-  type CliChatMode,
   type CliConversationController,
   type CliRuntimeId,
   type CliRuntimeScope,
@@ -163,8 +162,6 @@ export type UseYoloChatSessionParams = {
   runtimeNavigationGenerationRef: MutableRefObject<number>
   chatMountedRef: MutableRefObject<boolean>
   prePlanCliModeByConversationRef: PrePlanCliModeMemory
-  setCliChatMode: Dispatch<SetStateAction<CliChatMode>>
-  setCliYoloEnabled: Dispatch<SetStateAction<boolean>>
   setCliConversationController: Dispatch<
     SetStateAction<CliConversationController | null>
   >
@@ -236,8 +233,6 @@ export function useYoloChatSession({
   runtimeNavigationGenerationRef,
   chatMountedRef,
   prePlanCliModeByConversationRef,
-  setCliChatMode,
-  setCliYoloEnabled,
   setCliConversationController,
   setCliConversationId,
   hermesProfileId,
@@ -581,8 +576,6 @@ export function useYoloChatSession({
           cliRuntimeForPrefs,
           preferences,
         )
-        setCliChatMode(loadedCliMode.mode)
-        setCliYoloEnabled(loadedCliMode.yoloEnabled)
         prunePrePlanCliMode(
           prePlanCliModeByConversationRef,
           conversationId,
@@ -677,8 +670,6 @@ export function useYoloChatSession({
       setCompactionState,
       setPendingCompactionAnchorMessageId,
       lastCliRuntimeIdRef,
-      setCliChatMode,
-      setCliYoloEnabled,
       prePlanCliModeByConversationRef,
       setMessageModelMap,
       activeBranchByUserMessageIdRef,
@@ -759,8 +750,6 @@ export function useYoloChatSession({
                 ? ref.profileId
                 : undefined,
           )
-          setCliChatMode(modePreference.mode)
-          setCliYoloEnabled(modePreference.yoloEnabled)
           prunePrePlanCliMode(
             prePlanCliModeByConversationRef,
             conversationId,
@@ -825,8 +814,6 @@ export function useYoloChatSession({
       setCliConversationId,
       setHermesProfileId,
       preferencesStore,
-      setCliChatMode,
-      setCliYoloEnabled,
       prePlanCliModeByConversationRef,
     ],
   )

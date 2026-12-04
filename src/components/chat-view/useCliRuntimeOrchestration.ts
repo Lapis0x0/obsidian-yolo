@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -57,7 +58,6 @@ import {
   shouldHydrateSeededCliSession,
 } from './cliChatIntegration'
 import {
-  type CliModePreference,
   type PrePlanCliModeMemory,
   normalizeCliModeForRuntime,
   prunePrePlanCliMode,
@@ -90,7 +90,6 @@ export type UseCliRuntimeOrchestrationParams = {
   // 运行时切换相关状态：暂时由 Chat.tsx 透传，待后续 useChatRuntimeSwitch 收拢
   activeRuntimeId: ChatRuntimeId
   initialActiveRuntimeId: ChatRuntimeId
-  initialCliModePreference: CliModePreference
   activeRuntimeIdRef: MutableRefObject<ChatRuntimeId>
   setRequestedRuntimeId: Dispatch<SetStateAction<ChatRuntimeId>>
   lastCliRuntimeIdRef: MutableRefObject<CliRuntimeId>
@@ -135,7 +134,6 @@ export function useCliRuntimeOrchestration({
   createOrTouchCliConversation,
   activeRuntimeId,
   initialActiveRuntimeId,
-  initialCliModePreference,
   activeRuntimeIdRef,
   setRequestedRuntimeId,
   lastCliRuntimeIdRef,
@@ -184,17 +182,6 @@ export function useCliRuntimeOrchestration({
     [cliRuntimeScope, getConversationById],
   )
 
-  const [cliChatMode, setCliChatMode] = useState<CliChatMode>(
-    () => initialCliModePreference.mode,
-  )
-  const [cliYoloEnabled, setCliYoloEnabled] = useState<boolean>(
-    () => initialCliModePreference.yoloEnabled,
-  )
-  const cliPermissionProfileRef = useLatestRef({
-    mode: cliChatMode,
-    yoloEnabled: cliChatMode === 'plan' ? false : cliYoloEnabled,
-  })
-
   const [cliConversationController, setCliConversationController] =
     useState<CliConversationController | null>(() => {
       const controller =
@@ -224,6 +211,38 @@ export function useCliRuntimeOrchestration({
     () =>
       seededCliConversationId ?? (cliConversationController ? uuidv4() : null),
   )
+
+  // The CLI mode and trust shown: the shown conversation's choice for the
+  // CLI runtime in play, else the runtime's default. On the native surface
+  // that is the native conversation and the last CLI runtime used.
+  const cliPreferenceConversationId =
+    activeRuntimeId === 'yolo'
+      ? currentConversationId
+      : (cliConversationId ?? currentConversationId)
+  const cliModeRuntimeId: CliRuntimeId =
+    activeRuntimeId === 'yolo' ? lastCliRuntimeIdRef.current : activeRuntimeId
+  const subscribeCliPreferences = useCallback(
+    (listener: () => void) =>
+      preferencesStore.subscribe(cliPreferenceConversationId, listener),
+    [cliPreferenceConversationId, preferencesStore],
+  )
+  const cliConversationPreferences = useSyncExternalStore(
+    subscribeCliPreferences,
+    () => preferencesStore.get(cliPreferenceConversationId),
+  )
+  const { mode: cliChatMode, yoloEnabled: cliYoloEnabled } = useMemo(
+    () =>
+      resolveCliModePreference(
+        settings,
+        cliModeRuntimeId,
+        cliConversationPreferences,
+      ),
+    [cliConversationPreferences, cliModeRuntimeId, settings],
+  )
+  const cliPermissionProfileRef = useLatestRef({
+    mode: cliChatMode,
+    yoloEnabled: cliYoloEnabled,
+  })
   // Which Hermes profile the current conversation is (or will be, once a
   // session binds) tied to. `undefined` means the default profile — the
   // whole feature is designed so a single-profile user never has this
@@ -601,15 +620,9 @@ export function useCliRuntimeOrchestration({
         ),
       )
       const nextCliConversationId = uuidv4()
-      const modePreference = resolveCliModePreference(
-        cliPreferenceSettingsRef.current,
-        runtimeId,
-        preferencesStore.create(nextCliConversationId),
-      )
+      preferencesStore.create(nextCliConversationId)
       setCliConversationController(controller)
       setCliConversationId(nextCliConversationId)
-      setCliChatMode(modePreference.mode)
-      setCliYoloEnabled(modePreference.yoloEnabled)
       return controller
     },
     [cliModelCatalog, cliRuntimeScope, preferencesStore],
@@ -780,22 +793,25 @@ export function useCliRuntimeOrchestration({
         runtimeId,
         mode,
       )
-      setCliChatMode(mode)
-      setCliYoloEnabled(yoloEnabled)
-      // The store saves it with the conversation and makes it the default.
-      void preferencesStore
-        .open(preferenceConversationId)
-        .then(() =>
-          preferencesStore.setCliMode(
-            preferenceConversationId,
-            runtimeId,
-            mode,
-            yoloEnabled,
-          ),
+      // The shown mode follows from the store, which also saves it with the
+      // conversation and makes it the default.
+      const applyToStore = () =>
+        preferencesStore.setCliMode(
+          preferenceConversationId,
+          runtimeId,
+          mode,
+          yoloEnabled,
         )
-        .catch((error: unknown) => {
-          console.error('Failed to save the CLI mode preference', error)
-        })
+      if (preferencesStore.get(preferenceConversationId)) {
+        applyToStore()
+      } else {
+        void preferencesStore
+          .open(preferenceConversationId)
+          .then(applyToStore)
+          .catch((error: unknown) => {
+            console.error('Failed to save the CLI mode preference', error)
+          })
+      }
     },
     [
       activeHistoryConversationId,
@@ -1246,9 +1262,7 @@ export function useCliRuntimeOrchestration({
     syncCliConversationTitle,
 
     cliChatMode,
-    setCliChatMode,
     cliYoloEnabled,
-    setCliYoloEnabled,
 
     cliConversationController,
     setCliConversationController,

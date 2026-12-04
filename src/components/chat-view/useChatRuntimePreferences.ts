@@ -15,7 +15,6 @@ import { usePlugin } from '../../contexts/plugin-context'
 import type { ChatMode, ToolChatMode } from '../../core/agent/chat-mode'
 import {
   type ChatRuntimeId,
-  type CliChatMode,
   type CliConversationController,
   type CliRuntimeId,
   type CliRuntimeModel,
@@ -30,9 +29,7 @@ import {
   resolveChatRuntimeId,
 } from './cliChatIntegration'
 import {
-  type CliModePreference,
   type PrePlanCliModeEntry,
-  resolveCliModePreference,
   resolveCliRuntimePreference,
 } from './cliRuntimePreferences'
 import { ConversationPreferencesController } from './ConversationPreferencesController'
@@ -58,8 +55,6 @@ export type CliRuntimeSwitchLateState = {
     SetStateAction<CliConversationController | null>
   >
   setCliConversationId: Dispatch<SetStateAction<string | null>>
-  setCliChatMode: Dispatch<SetStateAction<CliChatMode>>
-  setCliYoloEnabled: Dispatch<SetStateAction<boolean>>
   setHermesProfileId: Dispatch<SetStateAction<string | undefined>>
   transitionCliSession: (
     action: (isCurrent: () => boolean) => void | Promise<void>,
@@ -89,8 +84,6 @@ export type UseChatRuntimePreferencesParams = {
 
   // 运行时切换初始值：仅首次渲染读取
   seededActiveRuntimeId: ChatRuntimeId | undefined
-  /** The CLI conversation a rebuilt view resumes, whose CLI mode it shows. */
-  seededCliConversationId: string | null | undefined
   hasInitialConversationId: boolean
 
   // 会话身份——由 Chat.tsx 持有，本 hook 调用时已可用
@@ -116,7 +109,6 @@ export function useChatRuntimePreferences({
   cliRuntimeAvailable,
   chatMountedRef,
   seededActiveRuntimeId,
-  seededCliConversationId,
   hasInitialConversationId,
   currentConversationId,
 }: UseChatRuntimePreferencesParams) {
@@ -148,15 +140,6 @@ export function useChatRuntimePreferences({
     initialActiveRuntimeId === 'yolo'
       ? preferredCliRuntimeId
       : initialActiveRuntimeId,
-  )
-  const initialCliModePreference: CliModePreference = resolveCliModePreference(
-    settings,
-    initialActiveRuntimeId === 'yolo'
-      ? preferredCliRuntimeId
-      : initialActiveRuntimeId,
-    seededCliConversationId
-      ? preferencesStore.get(seededCliConversationId)
-      : null,
   )
   const prePlanCliModeByConversationRef = useRef(
     new Map<string, PrePlanCliModeEntry>(),
@@ -344,22 +327,13 @@ export function useChatRuntimePreferences({
         }
         if (runtimeId === 'hermes') cliLate.setHermesProfileId(profileId)
         const nextCliConversationId = uuidv4()
-        const nextCliPreferences = preferencesStore.create(
-          nextCliConversationId,
-        )
+        preferencesStore.create(nextCliConversationId)
         cliLate.setCliConversationController(controller)
         cliLate.setCliConversationId(nextCliConversationId)
         lastCliRuntimeIdRef.current = runtimeId
         activeRuntimeIdRef.current = runtimeId
         setRequestedRuntimeId(runtimeId)
         persistChatRuntimePreference(runtimeId)
-        const modePreference = resolveCliModePreference(
-          cliLate.cliPreferenceSettingsRef.current,
-          runtimeId,
-          nextCliPreferences,
-        )
-        cliLate.setCliChatMode(modePreference.mode)
-        cliLate.setCliYoloEnabled(modePreference.yoloEnabled)
       }
 
       if (activeRuntimeId === 'yolo') {
@@ -403,7 +377,6 @@ export function useChatRuntimePreferences({
     setRequestedRuntimeId,
     lastCliRuntimeIdRef,
     initialActiveRuntimeId,
-    initialCliModePreference,
     cliModeRequestGenerationRef,
     prePlanCliModeByConversationRef,
     runtimeNavigationGenerationRef,
