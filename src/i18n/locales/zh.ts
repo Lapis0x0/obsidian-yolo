@@ -397,6 +397,8 @@ export const zh: TranslationKeys = {
       title: '聊天偏好',
       chatFontScale: '聊天界面缩放',
       chatFontScaleDesc: '调整聊天界面的整体缩放比例（默认 100%）。',
+      showResponseInfo: '显示回复统计',
+      showResponseInfoDesc: '在每条回复下方显示 token 用量、生成速度和耗时。',
     },
     assistants: {
       editAssistant: '编辑助手',

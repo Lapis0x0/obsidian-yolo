@@ -444,6 +444,9 @@ export const en: TranslationKeys = {
       chatFontScale: 'Chat UI scale',
       chatFontScaleDesc:
         'Adjust the overall scale of the chat interface (default 100%).',
+      showResponseInfo: 'Show reply stats',
+      showResponseInfoDesc:
+        'Show token usage, generation speed, and duration under each reply.',
     },
     assistants: {
       editAssistant: 'Edit assistant',

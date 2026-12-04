@@ -13,6 +13,7 @@ import {
 import { useApp } from '../../contexts/app-context'
 import { useLanguage } from '../../contexts/language-context'
 import { usePlugin } from '../../contexts/plugin-context'
+import { useSettings } from '../../contexts/settings-context'
 import type { AgentConversationRunSummary } from '../../core/agent/service'
 import {
   type ChatRuntimeActions,
@@ -47,7 +48,10 @@ import AssistantMessageReasoning from './AssistantMessageReasoning'
 import { CliRuntimeControls } from './chat-input/CliRuntimeControls'
 import { editorStateToPlainText } from './chat-input/utils/editor-state-to-plain-text'
 import { ChatRuntimeActionsProvider } from './chat-runtime-actions-context'
-import { getChatSurfacePreset } from './chat-surface-presets'
+import {
+  getChatSurfacePreset,
+  withChatPreferences,
+} from './chat-surface-presets'
 import type { ChatSurfacePreset } from './chat-surface-presets'
 import type { ChatConversationPaneProps } from './ChatConversationPane'
 import { CliSubagentProvider } from './cli-subagent-context'
@@ -748,7 +752,13 @@ export function CliChatSurface({
     snapshot.messages,
   ])
 
-  const surfacePreset = getChatSurfacePreset('cli')
+  const showResponseInfo =
+    useSettings().settings.chatOptions.showResponseInfo ?? false
+  const surfacePreset = useMemo(
+    () =>
+      withChatPreferences(getChatSurfacePreset('cli'), { showResponseInfo }),
+    [showResponseInfo],
+  )
   const timelineRendererContract =
     useMemo<ConversationTimelineRendererContract>(
       () => ({
@@ -930,6 +940,7 @@ export function CliChatSurface({
         snapshot.messages,
         snapshot.runtimeId,
         snapshot.turnConfigurationByUserMessageId,
+        surfacePreset,
         t,
       ],
     )
@@ -952,7 +963,7 @@ export function CliChatSurface({
       const turnVersion = turn
         ? `${turn.isEnd}:${turn.runState}:${turn.messages.length}`
         : ''
-      return `${baseVersion}:${cliSubagentRenderVersion}:${quoteVersion}:${turnVersion}`
+      return `${baseVersion}:${cliSubagentRenderVersion}:${quoteVersion}:${turnVersion}:${surfacePreset.assistantActions.showInlineInfo}`
     },
     [
       assistantQuotes,
@@ -960,6 +971,7 @@ export function CliChatSurface({
       focusedUserMessageId,
       sliceTurns,
       snapshot.runState,
+      surfacePreset,
     ],
   )
 

@@ -677,7 +677,7 @@
 .yolo-assistant-message-actions {
   display: flex;
   align-items: center;
-  justify-content: end;
+  justify-content: start;
   gap: var(--size-4-1);
   flex: 0 0 auto;
 }
@@ -688,7 +688,7 @@
 
 .yolo-assistant-message-more-group {
   display: grid;
-  grid-template-columns: 0fr auto;
+  grid-template-columns: auto 0fr;
   align-items: center;
   gap: var(--size-4-1);
   flex-shrink: 0;
@@ -701,15 +701,15 @@
 
 .yolo-assistant-message-actions.is-more-open
   .yolo-assistant-message-more-group {
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto 1fr;
 }
 
 .yolo-assistant-message-inline-actions {
   min-width: 0;
   overflow: hidden;
   opacity: 0;
-  transform: translateX(6px);
-  transform-origin: right center;
+  transform: translateX(-6px);
+  transform-origin: left center;
   pointer-events: none;
   transition:
     opacity var(--yolo-anim-duration-feedback) ease,
@@ -733,7 +733,7 @@
 .yolo-assistant-message-inline-actions-inner
   > .yolo-assistant-message-action-btn {
   opacity: 0;
-  transform: translateX(5px) scale(0.96);
+  transform: translateX(-5px) scale(0.96);
   transition:
     opacity var(--yolo-anim-duration-exit) ease,
     transform var(--yolo-anim-duration-enter) var(--yolo-anim-ease-out);
@@ -792,29 +792,44 @@
   gap: var(--size-4-1);
   padding: 2px var(--size-2-2) 0;
   box-sizing: border-box;
-  opacity: 0;
-  pointer-events: none;
   z-index: 1;
-  transform: translateY(-2px);
-  transition:
-    opacity var(--yolo-anim-duration-exit) ease,
-    transform var(--yolo-anim-duration-exit) var(--yolo-anim-ease-out);
-}
-
-.yolo-user-message-card:hover ~ .yolo-user-message-actions,
-.yolo-user-message-actions:hover,
-.yolo-chat-messages-user:focus-within .yolo-user-message-actions {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
 }
 
 .yolo-user-message-action-btn {
   flex-shrink: 0;
 }
 
-@media (max-width: 768px) {
-  .yolo-user-message-actions {
+/*
+ * A message's actions show only while the pointer is over that message: the
+ * user's card, or the whole assistant reply. They also stay while a control
+ * among them is expanded (the reply's more-actions row) and while keyboard
+ * focus is on one of them, so Tab never lands on an invisible button; focus a
+ * mouse click leaves behind does not match :focus-visible. Touch screens have
+ * no hover, so there the actions always show.
+ */
+.yolo-message-hover-actions {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition:
+    opacity var(--yolo-anim-duration-exit) ease,
+    transform var(--yolo-anim-duration-exit) var(--yolo-anim-ease-out);
+}
+
+.yolo-user-message-card:hover ~ .yolo-message-hover-actions,
+.yolo-assistant-tool-message-group:hover
+  > .yolo-assistant-message-footer
+  > .yolo-message-hover-actions,
+.yolo-message-hover-actions:hover,
+.yolo-message-hover-actions:has([aria-expanded='true']),
+.yolo-message-hover-actions:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+@media (hover: none) {
+  .yolo-message-hover-actions {
     opacity: 1;
     pointer-events: auto;
     transform: none;
@@ -1443,6 +1458,8 @@ button.yolo-assistant-error-card-continue:focus-visible {
 .yolo-llm-inline-info-content {
   display: inline-flex;
   align-items: center;
+  /* Sits at the footer's right edge; the reply actions own the left. */
+  justify-content: flex-end;
   gap: var(--size-4-2);
   min-width: 0;
   flex: 1 1 auto;

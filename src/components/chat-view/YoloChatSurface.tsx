@@ -14,6 +14,7 @@ import {
 } from 'react'
 
 import { useLanguage } from '../../contexts/language-context'
+import { useSettings } from '../../contexts/settings-context'
 import type { ChatMode } from '../../core/agent/chat-mode'
 import type { AgentConversationRunSummary } from '../../core/agent/service'
 import type {
@@ -62,7 +63,10 @@ import { stampUserMessageTimeContext } from '../../utils/prompt/timeContext'
 import type { ChatUserInputRef } from './chat-input/ChatUserInput'
 import { editorStateToPlainText } from './chat-input/utils/editor-state-to-plain-text'
 import { ChatRuntimeActionsProvider } from './chat-runtime-actions-context'
-import { getChatSurfacePreset } from './chat-surface-presets'
+import {
+  getChatSurfacePreset,
+  withChatPreferences,
+} from './chat-surface-presets'
 import type { ChatConversationPaneProps } from './ChatConversationPane'
 import {
   buildAssistantErrorContinuation,
@@ -347,7 +351,13 @@ export function YoloChatSurface({
   handleContinueResponse,
 }: YoloChatSurfaceProps) {
   const { t } = useLanguage()
-  const chatSurfacePreset = getChatSurfacePreset('chat')
+  const showResponseInfo =
+    useSettings().settings.chatOptions.showResponseInfo ?? false
+  const chatSurfacePreset = useMemo(
+    () =>
+      withChatPreferences(getChatSurfacePreset('chat'), { showResponseInfo }),
+    [showResponseInfo],
+  )
 
   const groupedChatMessages = chatTimelineReadModel.groupedChatMessages
   const groupedChatMessagesRef = useLatestRef(groupedChatMessages)

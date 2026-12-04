@@ -123,7 +123,7 @@ function UserMessageActions({
   }
 
   return (
-    <div className="yolo-user-message-actions">
+    <div className="yolo-user-message-actions yolo-message-hover-actions">
       <UserActionButton
         label={copyLabel}
         onClick={copied ? () => undefined : handleCopy}

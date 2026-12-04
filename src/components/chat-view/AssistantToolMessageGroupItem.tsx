@@ -1666,9 +1666,6 @@ function AssistantToolMessageGroupItem({
         !isRunActive &&
         !suppressFooter && (
           <div className="yolo-assistant-message-footer">
-            {showInlineInfo && (
-              <LLMResponseInlineInfo messages={turnDisplayedMessages} />
-            )}
             <AssistantToolMessageGroupActions
               messages={displayedMessages}
               showRetry={showRetryAction}
@@ -1710,6 +1707,9 @@ function AssistantToolMessageGroupItem({
               isEditing={isEditingGroup}
               isDisabled={isRunActive}
             />
+            {showInlineInfo && (
+              <LLMResponseInlineInfo messages={turnDisplayedMessages} />
+            )}
           </div>
         )}
     </div>

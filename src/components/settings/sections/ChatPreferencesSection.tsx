@@ -1,6 +1,7 @@
 import { useLanguage } from '../../../contexts/language-context'
 import { useSettings } from '../../../contexts/settings-context'
 import { ObsidianSetting } from '../../common/ObsidianSetting'
+import { ObsidianToggle } from '../../common/ObsidianToggle'
 
 import { FontScaleSlider } from './FontScaleSlider'
 
@@ -34,21 +35,38 @@ export function ChatPreferencesSection({
   }
 
   const settingsContent = (
-    <ObsidianSetting
-      name={t('settings.chatPreferences.chatFontScale')}
-      desc={t('settings.chatPreferences.chatFontScaleDesc')}
-      className="yolo-settings-card"
-    >
-      <FontScaleSlider
-        value={settings.chatOptions.chatFontScale ?? 1}
-        onChange={(value) => {
-          updateChatOptions(
-            { chatFontScale: value === 1 ? undefined : value },
-            'chatFontScale',
-          )
-        }}
-      />
-    </ObsidianSetting>
+    <>
+      <ObsidianSetting
+        name={t('settings.chatPreferences.chatFontScale')}
+        desc={t('settings.chatPreferences.chatFontScaleDesc')}
+        className="yolo-settings-card"
+      >
+        <FontScaleSlider
+          value={settings.chatOptions.chatFontScale ?? 1}
+          onChange={(value) => {
+            updateChatOptions(
+              { chatFontScale: value === 1 ? undefined : value },
+              'chatFontScale',
+            )
+          }}
+        />
+      </ObsidianSetting>
+      <ObsidianSetting
+        name={t('settings.chatPreferences.showResponseInfo')}
+        desc={t('settings.chatPreferences.showResponseInfoDesc')}
+        className="yolo-settings-card"
+      >
+        <ObsidianToggle
+          value={settings.chatOptions.showResponseInfo ?? false}
+          onChange={(value) => {
+            updateChatOptions(
+              { showResponseInfo: value || undefined },
+              'showResponseInfo',
+            )
+          }}
+        />
+      </ObsidianSetting>
+    </>
   )
 
   if (embedded) return settingsContent

@@ -467,6 +467,9 @@ export const it: DeepPartial<TranslationKeys> = {
       chatFontScale: 'Scala interfaccia chat',
       chatFontScaleDesc:
         "Regola la scala complessiva dell'interfaccia chat (predefinito 100%).",
+      showResponseInfo: 'Mostra statistiche della risposta',
+      showResponseInfoDesc:
+        'Mostra uso dei token, velocità di generazione e durata sotto ogni risposta.',
     },
     assistants: {
       editAssistant: 'Modifica assistente',

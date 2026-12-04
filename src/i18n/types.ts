@@ -282,6 +282,8 @@ export type TranslationKeys = {
       title: string
       chatFontScale?: string
       chatFontScaleDesc?: string
+      showResponseInfo?: string
+      showResponseInfoDesc?: string
     }
     assistants: {
       editAssistant?: string

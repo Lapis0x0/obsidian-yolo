@@ -42,6 +42,13 @@ jest.mock('../../contexts/plugin-context', () => ({
   usePlugin: () => ({ manifest: { id: 'yolo' } }),
 }))
 
+let mockShowResponseInfo: boolean | undefined
+jest.mock('../../contexts/settings-context', () => ({
+  useSettings: () => ({
+    settings: { chatOptions: { showResponseInfo: mockShowResponseInfo } },
+  }),
+}))
+
 jest.mock('./UserMessageCard', () => ({
   __esModule: true,
   default: ({
@@ -376,6 +383,7 @@ describe('CliChatSurface', () => {
   })
 
   it('exposes the supported CLI assistant actions and inline metrics', () => {
+    mockShowResponseInfo = true
     const snapshot = makeSnapshot({
       messages: [makeUser('user-1', 'Prompt'), assistant, tool],
     })
@@ -396,6 +404,19 @@ describe('CliChatSurface', () => {
     expect(html).not.toContain('Delete')
     expect(html).not.toContain('Branch')
     expect(html).toContain('Quote')
+    mockShowResponseInfo = undefined
+  })
+
+  it('hides the reply stats unless the user turned them on', () => {
+    mockShowResponseInfo = undefined
+    const html = renderSurface(
+      makeSnapshot({
+        messages: [makeUser('user-1', 'Prompt'), assistant, tool],
+      }),
+    )
+
+    expect(html).toContain('Copy message')
+    expect(html).not.toContain('Inline info')
   })
 
   it('assembles the CLI user-message preset without host-only controls', () => {
