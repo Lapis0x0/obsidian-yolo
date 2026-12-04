@@ -280,7 +280,6 @@ export class NativeAgentRuntime implements AgentRuntime {
                       ]
                     : undefined,
                   resumeAssistantMessage: resumedMessageForTurn,
-                  geminiTools: input.geminiTools,
                   ...(input.session ? { session: input.session } : {}),
                   ...(input.nativeToolPolicy
                     ? { nativeToolPolicy: input.nativeToolPolicy }

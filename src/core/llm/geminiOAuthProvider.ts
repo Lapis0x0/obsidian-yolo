@@ -130,7 +130,7 @@ export class GeminiOAuthProvider extends BaseLLMProvider<LLMProvider> {
     request: LLMRequestNonStreaming,
     options?: LLMOptions,
   ): Promise<LLMResponseNonStreaming> {
-    const payload = await this.buildWrappedPayload(model, request, options)
+    const payload = await this.buildWrappedPayload(model, request)
     const fetchRequest: GeminiFetchRequest = {
       url: `${CODE_ASSIST_ENDPOINT}/v1internal:generateContent`,
       headers: payload.headers,
@@ -175,7 +175,7 @@ export class GeminiOAuthProvider extends BaseLLMProvider<LLMProvider> {
     request: LLMRequestStreaming,
     options?: LLMOptions,
   ): Promise<AsyncIterable<LLMResponseStreaming>> {
-    const payload = await this.buildWrappedPayload(model, request, options)
+    const payload = await this.buildWrappedPayload(model, request)
     const fetchRequest: GeminiFetchRequest = {
       url: `${CODE_ASSIST_ENDPOINT}/v1internal:streamGenerateContent?alt=sse`,
       headers: payload.headers,
@@ -219,7 +219,6 @@ export class GeminiOAuthProvider extends BaseLLMProvider<LLMProvider> {
   private async buildWrappedPayload(
     model: ChatModel,
     request: LLMRequestNonStreaming | LLMRequestStreaming,
-    options?: LLMOptions,
   ): Promise<{
     headers: Headers
     body: string
@@ -299,7 +298,7 @@ export class GeminiOAuthProvider extends BaseLLMProvider<LLMProvider> {
       }
     }
 
-    const prepared = GeminiProvider.prepareTools(request, model, options)
+    const prepared = GeminiProvider.prepareTools(request, model)
     const requestPayloadBase = {
       contents: GeminiProvider.buildRequestContents(request.messages),
       ...(Object.keys(config).length > 0 ? { generationConfig: config } : {}),

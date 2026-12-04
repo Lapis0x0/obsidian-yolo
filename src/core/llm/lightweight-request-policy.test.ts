@@ -3,7 +3,6 @@ import { ChatModel } from '../../types/chat-model.types'
 import {
   applyLightweightRequestPolicy,
   stripHeavyProviderFeatures,
-  stripHostedToolOptions,
 } from './lightweight-request-policy'
 
 const baseModel: ChatModel = {
@@ -92,32 +91,15 @@ describe('lightweight request policy', () => {
     expect(stripped.customParameters).toEqual([])
   })
 
-  it('clears call-level hosted tool options', () => {
-    expect(
-      stripHostedToolOptions({
-        signal: new AbortController().signal,
-        debugTraceId: 'trace-1',
-        geminiTools: { useWebSearch: true, useUrlContext: true },
-      }),
-    ).toMatchObject({
-      debugTraceId: 'trace-1',
-      geminiTools: undefined,
-    })
-  })
-
-  it('applies model and call-level lightweight policy together', () => {
-    const result = applyLightweightRequestPolicy({
-      model: {
-        ...baseModel,
-        reasoningType: 'openai',
-        builtinToolProvider: 'gpt',
-        builtinTools: { gpt: { webSearch: { enabled: true } } },
-      },
-      options: { geminiTools: { useWebSearch: true } },
+  it('applies the lightweight policy to the model', () => {
+    const model = applyLightweightRequestPolicy({
+      ...baseModel,
+      reasoningType: 'openai',
+      builtinToolProvider: 'gpt',
+      builtinTools: { gpt: { webSearch: { enabled: true } } },
     })
 
-    expect(result.model.reasoningType).toBe('openai')
-    expect(result.model.builtinToolProvider).toBe('none')
-    expect(result.options.geminiTools).toBeUndefined()
+    expect(model.reasoningType).toBe('openai')
+    expect(model.builtinToolProvider).toBe('none')
   })
 })

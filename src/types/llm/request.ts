@@ -114,10 +114,6 @@ export type RequestMessage =
 export type LLMOptions = {
   signal?: AbortSignal
   debugTraceId?: string
-  geminiTools?: {
-    useWebSearch?: boolean
-    useUrlContext?: boolean
-  }
   /**
    * Read/write access to the conversation's native provider session, for the
    * providers that own one. Absent for every stateless provider, and absent

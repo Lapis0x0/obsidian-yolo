@@ -5,7 +5,6 @@ import {
   LLMOptions,
   LLMRequestNonStreaming,
   LLMRequestStreaming,
-  RequestTool,
 } from '../../types/llm/request'
 import {
   LLMResponseNonStreaming,
@@ -50,47 +49,6 @@ type OpenAICompatibleExtras = {
   extra_body?: Record<string, unknown>
   plugins?: Record<string, unknown>[]
 }
-
-const GOOGLE_SEARCH_FUNCTION_TOOL: RequestTool = {
-  type: 'function',
-  function: {
-    name: 'googleSearch',
-    description: 'Search the web using Google Search',
-    parameters: {
-      type: 'object',
-      properties: {
-        query: {
-          type: 'string',
-          description: 'The search query',
-        },
-      },
-    },
-  },
-}
-
-const URL_CONTEXT_FUNCTION_TOOL: RequestTool = {
-  type: 'function',
-  function: {
-    name: 'urlContext',
-    description: 'Get context from a URL',
-    parameters: {
-      type: 'object',
-      properties: {
-        url: {
-          type: 'string',
-          description: 'The URL to get context from',
-        },
-      },
-    },
-  },
-}
-
-const hasFunctionToolNamed = (
-  tools: RequestTool[] | undefined,
-  name: string,
-): boolean =>
-  Array.isArray(tools) &&
-  tools.some((t) => t.type === 'function' && t.function?.name === name)
 
 type OpenAICompatibleRequest = LLMRequestNonStreaming &
   Record<string, unknown> &
@@ -191,7 +149,6 @@ export class OpenAICompatibleProvider extends BaseLLMProvider<LLMProvider> {
       messages: formatMessages(request.messages),
     }
 
-    this.applyConversationGeminiTools(formattedRequest, model, options)
     this.applyBuiltinProviderTools(formattedRequest, model)
 
     applyOpenAICompatibleCapabilities({
@@ -246,7 +203,6 @@ export class OpenAICompatibleProvider extends BaseLLMProvider<LLMProvider> {
       messages: formatMessages(request.messages),
     }
 
-    this.applyConversationGeminiTools(formattedRequest, model, options)
     this.applyBuiltinProviderTools(formattedRequest, model)
 
     applyOpenAICompatibleCapabilities({
@@ -318,44 +274,6 @@ export class OpenAICompatibleProvider extends BaseLLMProvider<LLMProvider> {
         }),
     })
     return extractEmbeddingVector(embedding)
-  }
-
-  /**
-   * Conversation-level Gemini tool overrides (`options.geminiTools` set by the
-   * chat input bar). Only triggers when the model is configured for the
-   * Gemini built-in tool family. Synthesizes `googleSearch` / `urlContext`
-   * function tools that Vertex-style OpenAI-compatible gateways understand.
-   */
-  private applyConversationGeminiTools(
-    formattedRequest:
-      | OpenAICompatibleRequest
-      | OpenAICompatibleStreamingRequest,
-    model: ChatModel,
-    options: LLMOptions | undefined,
-  ) {
-    const geminiToolsSettings = options?.geminiTools
-    if (model.builtinToolProvider !== 'gemini' || !geminiToolsSettings) {
-      return
-    }
-    const openaiTools: RequestTool[] = []
-    if (
-      geminiToolsSettings.useWebSearch &&
-      !hasFunctionToolNamed(formattedRequest.tools, 'googleSearch')
-    ) {
-      openaiTools.push(GOOGLE_SEARCH_FUNCTION_TOOL)
-    }
-    if (
-      geminiToolsSettings.useUrlContext &&
-      !hasFunctionToolNamed(formattedRequest.tools, 'urlContext')
-    ) {
-      openaiTools.push(URL_CONTEXT_FUNCTION_TOOL)
-    }
-    if (openaiTools.length > 0) {
-      formattedRequest.tools = [
-        ...(formattedRequest.tools ?? []),
-        ...openaiTools,
-      ]
-    }
   }
 
   /**

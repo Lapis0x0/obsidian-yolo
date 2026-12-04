@@ -1,5 +1,4 @@
 import { ChatModel } from '../../types/chat-model.types'
-import { LLMOptions } from '../../types/llm/request'
 
 /**
  * Custom-parameter keys that are safe to keep on lightweight single-turn calls
@@ -54,25 +53,6 @@ export function stripHeavyProviderFeatures(model: ChatModel): ChatModel {
   }
 }
 
-export function stripHostedToolOptions(options: LLMOptions): LLMOptions {
-  return {
-    ...options,
-    geminiTools: undefined,
-  }
-}
-
-export function applyLightweightRequestPolicy({
-  model,
-  options,
-}: {
-  model: ChatModel
-  options: LLMOptions
-}): {
-  model: ChatModel
-  options: LLMOptions
-} {
-  return {
-    model: stripHeavyProviderFeatures(model),
-    options: stripHostedToolOptions(options),
-  }
+export function applyLightweightRequestPolicy(model: ChatModel): ChatModel {
+  return stripHeavyProviderFeatures(model)
 }

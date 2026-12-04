@@ -91,10 +91,6 @@ type AgentLlmTurnExecutorInput = {
   /** See `AgentRuntimeRunInput.project`. */
   project?: ChatProject | null
   transientRequestMessages?: RequestMessage[]
-  geminiTools?: {
-    useWebSearch?: boolean
-    useUrlContext?: boolean
-  }
   /**
    * Session handle for providers that run their own native session (see
    * `LLMOptions.session`). Supplied by the caller that owns the conversation
@@ -396,7 +392,6 @@ export class AgentLlmTurnExecutor {
             this.input.requestParams?.primaryRequestTimeoutMs,
           streamFallbackRecoveryEnabled:
             this.input.requestParams?.streamFallbackRecoveryEnabled,
-          geminiTools: this.input.geminiTools,
           ...(this.input.session ? { session: this.input.session } : {}),
           ...(this.input.nativeToolPolicy
             ? { nativeToolPolicy: this.input.nativeToolPolicy() }

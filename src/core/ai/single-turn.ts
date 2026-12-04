@@ -83,10 +83,6 @@ type SingleTurnExecutionInput = {
   deliveryMode?: ResponseDeliveryMode
   primaryRequestTimeoutMs?: number
   streamFallbackRecoveryEnabled?: boolean
-  geminiTools?: {
-    useWebSearch?: boolean
-    useUrlContext?: boolean
-  }
   debugTraceId?: string
   /**
    * Conversation-scoped session handle for providers that run their own
@@ -260,7 +256,6 @@ export async function executeSingleTurn({
   deliveryMode = 'incremental',
   primaryRequestTimeoutMs = DEFAULT_PRIMARY_REQUEST_TIMEOUT_MS,
   streamFallbackRecoveryEnabled = true,
-  geminiTools,
   debugTraceId,
   session,
   nativeToolPolicy,
@@ -271,22 +266,17 @@ export async function executeSingleTurn({
   const resolvedToolChoice: RequestToolChoice | undefined =
     tool_choice ?? (tools ? 'auto' : undefined)
   const isLightweight = purpose === 'lightweight'
-  const baseProviderOptions = { geminiTools }
-  const effectivePolicy = isLightweight
-    ? applyLightweightRequestPolicy({
-        model,
-        options: baseProviderOptions,
-      })
-    : { model, options: baseProviderOptions }
+  const policyModel = isLightweight
+    ? applyLightweightRequestPolicy(model)
+    : model
   const effectiveModel =
     reasoningPolicy === 'omit'
-      ? { ...effectivePolicy.model, reasoningType: undefined }
-      : effectivePolicy.model
+      ? { ...policyModel, reasoningType: undefined }
+      : policyModel
   const effectiveRequest =
     reasoningPolicy === 'omit'
       ? { ...request, reasoningLevel: undefined }
       : request
-  const effectiveProviderOptions = effectivePolicy.options
   const executionMode =
     providerClient.resolveResponseExecutionMode(deliveryMode)
   const withDebugTrace = <T>(run: () => Promise<T>): Promise<T> =>
@@ -343,7 +333,6 @@ export async function executeSingleTurn({
           {
             signal: requestController.signal,
             debugTraceId,
-            geminiTools: effectiveProviderOptions.geminiTools,
             ...(session ? { session } : {}),
             ...(nativeToolPolicy ? { nativeToolPolicy } : {}),
           },
@@ -453,7 +442,6 @@ export async function executeSingleTurn({
         {
           signal: streamController.signal,
           debugTraceId,
-          geminiTools: effectiveProviderOptions.geminiTools,
           ...(session ? { session } : {}),
           ...(nativeToolPolicy ? { nativeToolPolicy } : {}),
         },

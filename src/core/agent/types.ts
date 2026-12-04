@@ -150,10 +150,6 @@ export type AgentRuntimeRunInput = {
    * show another conversation by then.
    */
   project?: ChatProject | null
-  geminiTools?: {
-    useWebSearch?: boolean
-    useUrlContext?: boolean
-  }
   /**
    * Session handle for a provider that keeps a native session of its own (see
    * `LLMOptions.session`). Absent for every stateless provider and for runs

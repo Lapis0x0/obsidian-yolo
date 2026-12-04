@@ -207,7 +207,6 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
   private buildRestBody(
     request: LLMRequestNonStreaming | LLMRequestStreaming,
     model: ChatModel,
-    options?: LLMOptions,
   ): string {
     const systemMessages = request.messages.filter((m) => m.role === 'system')
     const systemInstructionText =
@@ -246,7 +245,7 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
       }
     }
 
-    const prepared = GeminiProvider.prepareTools(request, model, options)
+    const prepared = GeminiProvider.prepareTools(request, model)
 
     const restBody: Record<string, unknown> = {
       contents: GeminiProvider.buildRequestContents(request.messages),
@@ -281,7 +280,7 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
       const fetchRequest: GeminiFetchRequest = {
         url: this.buildUrl(request.model, 'generateContent'),
         headers: this.buildHeaders(),
-        body: this.buildRestBody(request, model, options),
+        body: this.buildRestBody(request, model),
       }
 
       return await runWithRequestTransport({
@@ -352,7 +351,7 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
       const fetchRequest: GeminiFetchRequest = {
         url: this.buildUrl(request.model, 'streamGenerateContent', 'alt=sse'),
         headers: this.buildHeaders(),
-        body: this.buildRestBody(request, model, options),
+        body: this.buildRestBody(request, model),
       }
 
       return await runWithRequestTransportForStream({
@@ -1120,23 +1119,17 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
   static prepareTools(
     request: LLMRequestNonStreaming | LLMRequestStreaming,
     model: ChatModel,
-    options?: LLMOptions,
   ): { tools: GeminiTool[]; toolConfig?: GeminiToolConfig } | undefined {
     const tools: GeminiTool[] = []
 
-    // Activation sources (OR-combined, dedup so each tool lands at most once):
-    //   1. Conversation override (chat input bar) → `options.geminiTools.*`
-    //   2. Model-level toggle (model settings)    → `builtinTools.gemini.*`
+    // Activated by the model-level toggle (model settings) →
+    // `builtinTools.gemini.*`.
     const modelLevelGemini =
       model.builtinToolProvider === 'gemini'
         ? model.builtinTools?.gemini
         : undefined
-    const useWebSearch =
-      (options?.geminiTools?.useWebSearch ?? false) ||
-      modelLevelGemini?.webSearch?.enabled === true
-    const useUrlContext =
-      (options?.geminiTools?.useUrlContext ?? false) ||
-      modelLevelGemini?.urlContext?.enabled === true
+    const useWebSearch = modelLevelGemini?.webSearch?.enabled === true
+    const useUrlContext = modelLevelGemini?.urlContext?.enabled === true
     if (useWebSearch) {
       tools.push({ googleSearch: {} })
     }

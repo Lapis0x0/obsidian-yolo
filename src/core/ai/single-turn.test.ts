@@ -127,7 +127,6 @@ describe('executeSingleTurn', () => {
       },
       deliveryMode: 'buffered',
       purpose: 'lightweight',
-      geminiTools: { useWebSearch: true, useUrlContext: true },
     })
 
     expect(provider.generateResponseMock).toHaveBeenCalledWith(
@@ -140,9 +139,7 @@ describe('executeSingleTurn', () => {
       expect.objectContaining({
         reasoningLevel: 'off',
       }),
-      expect.objectContaining({
-        geminiTools: undefined,
-      }),
+      expect.anything(),
     )
   })
 

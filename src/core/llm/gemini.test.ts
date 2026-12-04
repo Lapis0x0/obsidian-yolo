@@ -584,10 +584,26 @@ describe('GeminiProvider.prepareTools', () => {
     expect(prepared!.toolConfig).toBeUndefined()
   })
 
+  const withGeminiTools = (tools: {
+    webSearch?: boolean
+    urlContext?: boolean
+  }): ChatModel =>
+    ({
+      ...baseModel,
+      builtinToolProvider: 'gemini',
+      builtinTools: {
+        gemini: {
+          webSearch: { enabled: tools.webSearch === true },
+          urlContext: { enabled: tools.urlContext === true },
+        },
+      },
+    }) as unknown as ChatModel
+
   it('sets toolConfig whenever a Gemini built-in tool is enabled', () => {
-    const prepared = GeminiProvider.prepareTools(buildRequest(), baseModel, {
-      geminiTools: { useWebSearch: true },
-    })
+    const prepared = GeminiProvider.prepareTools(
+      buildRequest(),
+      withGeminiTools({ webSearch: true }),
+    )
 
     expect(prepared).toBeDefined()
     expect(prepared!.tools).toEqual([{ googleSearch: {} }])
@@ -599,8 +615,7 @@ describe('GeminiProvider.prepareTools', () => {
   it('adds includeServerSideToolInvocations when built-in and function tools coexist', () => {
     const prepared = GeminiProvider.prepareTools(
       buildRequest({ tools: [fnTool('alpha')] }),
-      baseModel,
-      { geminiTools: { useWebSearch: true, useUrlContext: true } },
+      withGeminiTools({ webSearch: true, urlContext: true }),
     )
 
     expect(prepared).toBeDefined()
