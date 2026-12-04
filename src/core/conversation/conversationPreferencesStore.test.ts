@@ -145,7 +145,8 @@ describe('ConversationPreferencesStore', () => {
         stored: makeConversation('stored', {
           title: 'Kept',
           projectId: 'project-1',
-          overrides: { temperature: 0.2, chatMode: 'agent' },
+          // A field written by versions before the sampling overrides were removed.
+          overrides: { temperature: 0.2, chatMode: 'agent' } as never,
         }),
       },
     })
