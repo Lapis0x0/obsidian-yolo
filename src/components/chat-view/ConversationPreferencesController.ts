@@ -134,10 +134,15 @@ export class ConversationPreferencesController {
     }
   }
 
-  /** Follows the conversation the view now shows. */
+  /**
+   * Follows the conversation the view now shows. Called while the view
+   * renders, so it updates the snapshot React is about to read without
+   * notifying anyone — a notification here would be a state update in the
+   * middle of a render.
+   */
   setActiveConversationId(conversationId: string): void {
     if (conversationId === this.conversationId) return
-    this.bind(conversationId)
+    this.bind(conversationId, { notify: false })
   }
 
   /** Re-derives the snapshot after settings or module availability changed. */
@@ -205,7 +210,10 @@ export class ConversationPreferencesController {
 
   // === Internals ===
 
-  private bind(conversationId: string): void {
+  private bind(
+    conversationId: string,
+    { notify }: { notify: boolean } = { notify: true },
+  ): void {
     this.unsubscribeStore()
     this.unsubscribeStore = () => undefined
     this.conversationId = conversationId
@@ -214,7 +222,11 @@ export class ConversationPreferencesController {
         this.publish(),
       )
     }
-    this.publish()
+    if (notify) {
+      this.publish()
+    } else {
+      this.snapshot = this.computeSnapshot()
+    }
     if (!this.deps.store.get(conversationId)) {
       void this.deps.store.open(conversationId).catch((error: unknown) => {
         console.error('[YOLO] Failed to open conversation preferences', {
