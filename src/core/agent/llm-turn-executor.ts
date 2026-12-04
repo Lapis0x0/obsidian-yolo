@@ -17,6 +17,7 @@ import type {
   RequestTool,
 } from '../../types/llm/request'
 import type { ProviderExecutedToolCall } from '../../types/llm/response'
+import type { ChatProject } from '../../types/project.types'
 import type { ProviderSessionAccessor } from '../../types/provider-session.types'
 import { LLMProvider, LLMProviderApiType } from '../../types/provider.types'
 import {
@@ -87,6 +88,8 @@ type AgentLlmTurnExecutorInput = {
   modePersonaModuleId?: string
   moduleChatModeId?: string
   contextPolicy?: ChatContextPolicy
+  /** See `AgentRuntimeRunInput.project`. */
+  project?: ChatProject | null
   transientRequestMessages?: RequestMessage[]
   geminiTools?: {
     useWebSearch?: boolean
@@ -154,6 +157,7 @@ export type PrepareTurnRequestInput = Pick<
   | 'modePersonaModuleId'
   | 'moduleChatModeId'
   | 'contextPolicy'
+  | 'project'
   | 'runKind'
 > & {
   /**
@@ -211,6 +215,7 @@ export async function prepareTurnRequest(
       modePersonaModuleId: input.modePersonaModuleId,
       moduleChatModeId: input.moduleChatModeId,
       contextPolicy: input.contextPolicy,
+      project: input.project,
       runKind: input.runKind,
       systemPromptSnapshotMode: input.systemPromptSnapshotMode,
     })

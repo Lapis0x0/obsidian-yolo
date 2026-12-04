@@ -533,8 +533,8 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
       resolveAssistantOrDefault(settings.assistants, conversationAssistantId),
     [conversationAssistantId, settings.assistants],
   )
-  // 当前对话所属的项目。由 useConversationProject 在下方求出后写入；请求上下文
-  // 在发请求时经 getter 读取，对话进出项目不必重建 builder。
+  // 当前对话所属的项目。由 useConversationProject 在下方求出后写入，供 CLI
+  // 运行时在发送时读取。Agent 运行不读它：项目随运行输入在开跑时固定。
   const conversationProjectRef = useRef<ChatProject | null>(null)
   const getConversationProject = useCallback(
     () => conversationProjectRef.current,
@@ -542,7 +542,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
   )
   const requestContextBuilder = useMemo(() => {
     return new RequestContextBuilder(app, settings, conversationAssistant, {
-      getProject: () => conversationProjectRef.current,
       systemPromptSnapshotStore: agentService.getSystemPromptSnapshotStore(),
       getPromptSourceRevision: () =>
         agentService.getPromptSourceWatcher().getRevision(),

@@ -7,6 +7,7 @@ import {
 } from '../../types/chat'
 import { ChatModel } from '../../types/chat-model.types'
 import type { NativeToolPolicy } from '../../types/llm/request'
+import type { ChatProject } from '../../types/project.types'
 import type { ProviderSessionAccessor } from '../../types/provider-session.types'
 import { LLMProvider, LLMProviderApiType } from '../../types/provider.types'
 import { ReasoningLevel } from '../../types/reasoning'
@@ -141,6 +142,14 @@ export type AgentRuntimeRunInput = {
    * behavior.
    */
   contextPolicy?: ChatContextPolicy
+  /**
+   * The project the conversation belongs to, fixed when the turn starts —
+   * the same value `workspaceScope` was derived from, so the system prompt
+   * and the tool gates always describe one project. It travels with the run
+   * (continuations included) instead of being read from the view, which may
+   * show another conversation by then.
+   */
+  project?: ChatProject | null
   geminiTools?: {
     useWebSearch?: boolean
     useUrlContext?: boolean

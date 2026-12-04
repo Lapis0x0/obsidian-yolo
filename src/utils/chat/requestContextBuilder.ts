@@ -239,15 +239,6 @@ type RequestContextBuilderOptions = {
   resolveModuleFileTextRenderer?: (
     extension: string,
   ) => YoloModuleFileTextRendererV1 | null
-  /**
-   * The project the conversation belongs to. Inside a project the project's
-   * workspace scope replaces the assistant's (no intersection), and the
-   * scope's `AGENTS.md` / `CLAUDE.md` are always loaded. Null/omitted means
-   * "not in a project": everything follows the assistant as before.
-   * Read at request time — conversations move in and out of projects
-   * without the builder being recreated.
-   */
-  getProject?: () => ChatProject | null
 }
 
 /**
@@ -600,7 +591,6 @@ export class RequestContextBuilder {
    * up without assistant instructions, memory, or skill preferences.
    */
   private readonly assistant: Assistant
-  private readonly getProject: () => ChatProject | null
   private systemPromptSnapshotStore?: SystemPromptSnapshotStore
   private getPromptSourceRevision?: () => number
   private promptSourcePathsCallback?: (paths: Set<string>) => void
@@ -621,25 +611,22 @@ export class RequestContextBuilder {
     this.getPromptSourceRevision = options?.getPromptSourceRevision
     this.promptSourcePathsCallback = options?.promptSourcePathsCallback
     this.resolveModuleFileTextRenderer = options?.resolveModuleFileTextRenderer
-    this.getProject = options?.getProject ?? (() => null)
   }
 
   /**
    * Workspace scope and project-instruction switch for this request. Both
    * read the same answer so the scope rule, the instruction files and the
-   * watched paths can never disagree. A project applies only where the
-   * assistant does (`useAssistant`): module chat modes bring their own
-   * context and take neither.
+   * watched paths can never disagree. `project` is the request's active
+   * project (see `resolveSystemPromptSnapshot`).
    */
   private resolveScopeContext(
     assistant: Assistant | null,
-    useAssistant: boolean,
+    project: ChatProject | null,
   ): {
     workspaceScope: AssistantWorkspaceScope | undefined
     projectInstructionsEnabled: boolean
   } {
-    const project = this.getProject()
-    if (useAssistant && project) {
+    if (project) {
       return {
         workspaceScope: project.workspaceScope,
         projectInstructionsEnabled: true,
@@ -678,6 +665,15 @@ export class RequestContextBuilder {
      * declared skills. See `ChatModeRuntime.moduleChatModeId`. */
     moduleChatModeId?: string
     contextPolicy?: ChatContextPolicy
+    /**
+     * The project the conversation belongs to, as the caller's run sees it: a
+     * real run passes the project fixed at its start (`AgentRuntimeRunInput`),
+     * an estimate for the open conversation passes that conversation's. Inside
+     * a project its workspace scope replaces the assistant's and its
+     * `AGENTS.md` / `CLAUDE.md` are always loaded; null/omitted means "not in
+     * a project".
+     */
+    project?: ChatProject | null
     /** Which kind of run this request serves — see `AgentRunKind`. */
     runKind: AgentRunKind
     systemPromptSnapshotMode: SystemPromptSnapshotMode
@@ -707,6 +703,7 @@ export class RequestContextBuilder {
     modePersonaModuleId,
     moduleChatModeId,
     contextPolicy,
+    project,
     runKind,
     systemPromptSnapshotMode,
   }: {
@@ -725,6 +722,7 @@ export class RequestContextBuilder {
      * declared skills. See `ChatModeRuntime.moduleChatModeId`. */
     moduleChatModeId?: string
     contextPolicy?: ChatContextPolicy
+    project?: ChatProject | null
     /** Which kind of run this request serves — see `AgentRunKind`. */
     runKind: AgentRunKind
     systemPromptSnapshotMode: SystemPromptSnapshotMode
@@ -832,6 +830,7 @@ export class RequestContextBuilder {
           modePersonaModuleId,
           moduleChatModeId,
           contextPolicy,
+          project: project ?? null,
           runKind,
           mode: systemPromptSnapshotMode,
         })
@@ -892,6 +891,8 @@ export class RequestContextBuilder {
      * declared skills. See `ChatModeRuntime.moduleChatModeId`. */
     moduleChatModeId?: string
     contextPolicy?: ChatContextPolicy
+    /** See `generateRequestMessages`. */
+    project?: ChatProject | null
     runKind: AgentRunKind
     requestTools?: unknown[] | undefined
     systemPromptSnapshotMode: SystemPromptSnapshotMode
@@ -1987,6 +1988,7 @@ ${entries}
     modePersonaModuleId,
     moduleChatModeId,
     contextPolicy,
+    project,
     runKind,
     mode,
   }: {
@@ -2003,9 +2005,13 @@ ${entries}
      * declared skills. See `ChatModeRuntime.moduleChatModeId`. */
     moduleChatModeId?: string
     contextPolicy?: ChatContextPolicy
+    project: ChatProject | null
     runKind: AgentRunKind
     mode: SystemPromptSnapshotMode
   }): Promise<SystemPromptSnapshot> {
+    // A project applies only where the assistant does: module chat modes
+    // bring their own context and take neither its scope nor its memory.
+    const activeProject = (contextPolicy?.useAssistant ?? true) ? project : null
     const build = async (): Promise<SystemPromptSnapshot> => {
       const systemSections = await this.buildSystemPromptSections(
         hasTools,
@@ -2018,6 +2024,7 @@ ${entries}
         moduleChatModeId,
         modeEnvironmentPrompt,
         runKind,
+        activeProject,
       )
       const systemContent = systemSections
         .map((section) =>
@@ -2044,6 +2051,7 @@ ${entries}
       moduleChatModeId,
       modeEnvironmentPrompt,
       runKind,
+      activeProject,
     )
     return store.getOrCreate(conversationId, fingerprint, build, {
       reuseOnly: mode === 'reuse',
@@ -2069,6 +2077,7 @@ ${entries}
     moduleChatModeId?: string,
     modeEnvironmentPrompt?: string,
     runKind?: AgentRunKind,
+    project: ChatProject | null = null,
   ): string {
     // A module chat mode (`useAssistant === false`) has no active assistant,
     // so the `assistant` field of this fingerprint already changes when a
@@ -2087,7 +2096,7 @@ ${entries}
     const memoryPaths = resolveMemoryIndexPaths({
       settings: this.settings,
       assistantId: this.assistant.id,
-      projectId: useAssistant ? this.getProject()?.id : undefined,
+      projectId: project?.id,
     })
 
     if (this.promptSourcePathsCallback) {
@@ -2095,7 +2104,7 @@ ${entries}
       if (memoryPaths.global) watchedPaths.add(memoryPaths.global)
       if (memoryPaths.assistant) watchedPaths.add(memoryPaths.assistant)
       if (memoryPaths.project) watchedPaths.add(memoryPaths.project)
-      const scopeContext = this.resolveScopeContext(assistant, useAssistant)
+      const scopeContext = this.resolveScopeContext(assistant, project)
       resolveProjectInstructionFilePaths(
         this.app,
         scopeContext.projectInstructionsEnabled,
@@ -2157,12 +2166,9 @@ ${entries}
         : null,
       // Moving a conversation into / out of a project, or editing the
       // project's scope, changes the scope rule and instruction files.
-      project: (() => {
-        const project = useAssistant ? this.getProject() : null
-        return project
-          ? { id: project.id, workspaceScope: project.workspaceScope }
-          : null
-      })(),
+      project: project
+        ? { id: project.id, workspaceScope: project.workspaceScope }
+        : null,
     })
   }
 
@@ -2183,6 +2189,7 @@ ${entries}
     moduleChatModeId?: string,
     modeEnvironmentPrompt?: string,
     runKind: AgentRunKind = CHAT_RUN,
+    project: ChatProject | null = null,
   ): Promise<SystemPromptSections> {
     const sections: SystemPromptSections = []
     const useAssistant = contextPolicy?.useAssistant ?? true
@@ -2204,6 +2211,7 @@ ${entries}
         modePersonaModuleId,
         moduleChatModeId,
         runKind,
+        project,
       )
     sections.push(...customInstructionSubsections)
 
@@ -2251,10 +2259,7 @@ ${entries}
       })
     }
 
-    const scopeContext = this.resolveScopeContext(
-      currentAssistant,
-      useAssistant,
-    )
+    const scopeContext = this.resolveScopeContext(currentAssistant, project)
     const workspaceScopeContent = this.buildWorkspaceScopeSection(
       scopeContext.workspaceScope,
     )
@@ -2327,6 +2332,7 @@ ${entries}
     modePersonaModuleId?: string,
     moduleChatModeId?: string,
     runKind: AgentRunKind = CHAT_RUN,
+    project: ChatProject | null = null,
   ): Promise<SystemPromptSections> {
     const sections: SystemPromptSections = []
     const currentAssistant = this.getActiveAssistant(useAssistant)
@@ -2371,7 +2377,7 @@ ${modePersonaPrompt.trim()}
     // ordinary file tools. The XML shape is part of the provider cache
     // prefix — keep it stable. Project memory exists only inside a project,
     // which (like the project's scope) applies only when the assistant does.
-    const projectId = useAssistant ? this.getProject()?.id : undefined
+    const projectId = project?.id
     const memoryDirPaths = resolveMemoryDirPaths({
       settings: this.settings,
       assistantId: currentAssistant?.id,

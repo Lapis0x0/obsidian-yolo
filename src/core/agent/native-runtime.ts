@@ -270,6 +270,7 @@ export class NativeAgentRuntime implements AgentRuntime {
                   modePersonaModuleId: input.modePersonaModuleId,
                   moduleChatModeId: input.moduleChatModeId,
                   contextPolicy: input.contextPolicy,
+                  project: input.project,
                   transientRequestMessages: resumedMessageForTurn
                     ? [
                         {
@@ -674,6 +675,7 @@ export class NativeAgentRuntime implements AgentRuntime {
           modePersonaModuleId: input.modePersonaModuleId,
           moduleChatModeId: input.moduleChatModeId,
           contextPolicy: input.contextPolicy,
+          project: input.project,
           runKind: input.runKind,
         })
           .then((estimatedNextContextTokens) => {

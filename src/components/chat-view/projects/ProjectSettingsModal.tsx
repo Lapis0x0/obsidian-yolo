@@ -413,7 +413,6 @@ function ProjectForm({
                 type="button"
                 className={`yolo-project-icon-option${item === icon ? ' is-selected' : ''}`}
                 aria-pressed={item === icon}
-                aria-label={item}
                 onClick={() => {
                   setIcon(item)
                   setIconPickerOpen(false)

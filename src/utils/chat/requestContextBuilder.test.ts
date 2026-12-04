@@ -1943,11 +1943,9 @@ describe('RequestContextBuilder project instructions injection', () => {
       app as never,
       settings,
       assistantFor(settings),
-      {
-        getProject: () => project ?? null,
-      },
     )
     const requestMessages = await builder.generateRequestMessages({
+      project,
       runKind: CHAT_RUN,
       systemPromptSnapshotMode: 'create',
       messages: [

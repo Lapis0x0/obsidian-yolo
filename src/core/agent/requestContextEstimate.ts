@@ -7,6 +7,7 @@ import type {
   ChatMessage,
 } from '../../types/chat'
 import type { ChatModel } from '../../types/chat-model.types'
+import type { ChatProject } from '../../types/project.types'
 import type { LLMProviderApiType } from '../../types/provider.types'
 import { RequestContextBuilder } from '../../utils/chat/requestContextBuilder'
 import { estimateJsonTokens } from '../../utils/llm/contextTokenEstimate'
@@ -36,6 +37,7 @@ export const estimateContinuationRequestContextTokens = async ({
   modePersonaModuleId,
   moduleChatModeId,
   contextPolicy,
+  project,
   runKind,
 }: {
   requestContextBuilder: RequestContextBuilder
@@ -56,6 +58,7 @@ export const estimateContinuationRequestContextTokens = async ({
   modePersonaModuleId?: string
   moduleChatModeId?: string
   contextPolicy?: ChatContextPolicy
+  project?: ChatProject | null
   /** The run being estimated — decides assembled vs caller-supplied prompt. */
   runKind: AgentRunKind
 }): Promise<number> => {
@@ -92,6 +95,7 @@ export const estimateContinuationRequestContextTokens = async ({
     modePersonaModuleId,
     moduleChatModeId,
     contextPolicy,
+    project,
     runKind,
     // Token estimate only: never create/freeze the snapshot ahead of the real request.
     systemPromptSnapshotMode: 'reuse',

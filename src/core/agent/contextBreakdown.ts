@@ -7,6 +7,7 @@ import type {
   ChatMessage,
 } from '../../types/chat'
 import type { ChatModel } from '../../types/chat-model.types'
+import type { ChatProject } from '../../types/project.types'
 import type { LLMProviderApiType } from '../../types/provider.types'
 import type {
   PromptSection,
@@ -147,6 +148,7 @@ export const estimateContextBreakdown = async ({
   modePersonaModuleId,
   moduleChatModeId,
   contextPolicy,
+  project,
   runKind,
 }: {
   requestContextBuilder: RequestContextBuilder
@@ -167,6 +169,7 @@ export const estimateContextBreakdown = async ({
   modePersonaModuleId?: string
   moduleChatModeId?: string
   contextPolicy?: ChatContextPolicy
+  project?: ChatProject | null
   /** The run being estimated — decides assembled vs caller-supplied prompt. */
   runKind: AgentRunKind
 }): Promise<ContextBreakdown> => {
@@ -201,6 +204,7 @@ export const estimateContextBreakdown = async ({
     modePersonaModuleId,
     moduleChatModeId,
     contextPolicy,
+    project,
     runKind,
     requestTools,
     // Token breakdown only: reuse a frozen snapshot if present, never create one.

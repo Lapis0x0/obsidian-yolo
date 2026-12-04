@@ -441,6 +441,7 @@ export function useChatStreamManager({
           modePersonaModuleId: chatModeRuntime.modePersonaModuleId,
           moduleChatModeId: chatModeRuntime.moduleChatModeId,
           contextPolicy: chatModeRuntime.contextPolicy,
+          project: conversationProject,
           runKind: CHAT_RUN,
           // Reuse the frozen snapshot; never create one outside the real request.
           systemPromptSnapshotMode: 'reuse',
@@ -484,6 +485,7 @@ export function useChatStreamManager({
             modePersonaModuleId: chatModeRuntime.modePersonaModuleId,
             moduleChatModeId: chatModeRuntime.moduleChatModeId,
             contextPolicy: chatModeRuntime.contextPolicy,
+            project: conversationProject,
             runKind: CHAT_RUN,
           })
       } catch (error) {
@@ -513,6 +515,7 @@ export function useChatStreamManager({
       chatMode,
       resolveModuleChatMode,
       yoloEnabled,
+      conversationProject,
       currentConversationId,
       currentFileOverride,
       currentFileViewState,
@@ -744,6 +747,7 @@ export function useChatStreamManager({
           modePersonaModuleId: chatModeRuntime.modePersonaModuleId,
           moduleChatModeId: chatModeRuntime.moduleChatModeId,
           contextPolicy: chatModeRuntime.contextPolicy,
+          project: conversationProject,
           requestParams,
           contextualInjections,
           geminiTools: {
@@ -1023,6 +1027,7 @@ export function useChatStreamManager({
         modePersonaModuleId: chatModeRuntime.modePersonaModuleId,
         moduleChatModeId: chatModeRuntime.moduleChatModeId,
         contextPolicy: chatModeRuntime.contextPolicy,
+        project: conversationProject,
         runKind: CHAT_RUN,
       }
     },
@@ -1033,6 +1038,7 @@ export function useChatStreamManager({
       resolveModuleChatMode,
       yoloEnabled,
       compaction,
+      conversationProject,
       currentConversationId,
       currentFileOverride,
       currentFileViewState,
