@@ -530,9 +530,11 @@ export function useChatHistory(): UseChatHistory {
       if (title.length === 0) {
         throw new Error('Chat title cannot be empty')
       }
-      const updatedConversation = await chatManager.updateChat(id, {
-        title,
-      })
+      const updatedConversation = await chatManager.updateChat(
+        id,
+        { title },
+        { touchUpdatedAt: false },
+      )
       if (!updatedConversation) {
         throw new Error('Conversation not found')
       }
@@ -561,17 +563,16 @@ export function useChatHistory(): UseChatHistory {
                 isPinned,
                 pinnedAt,
                 sortKey,
-                updatedAt: now,
               }
             : chat,
         ),
       )
       try {
-        await chatManager.updateChat(conversation.id, {
-          isPinned,
-          pinnedAt,
-          sortKey,
-        })
+        await chatManager.updateChat(
+          conversation.id,
+          { isPinned, pinnedAt, sortKey },
+          { touchUpdatedAt: false },
+        )
       } finally {
         emitChatHistoryUpdated()
         await fetchChatList()
