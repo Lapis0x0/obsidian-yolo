@@ -18,6 +18,7 @@ import {
   AssistantToolMessageGroup,
   ChatAssistantMessage,
 } from '../../types/chat'
+import { isInstanceOf } from '../../utils/dom/window-context'
 
 import {
   LLMDebugIconButton,
@@ -274,7 +275,7 @@ export default function AssistantToolMessageGroupActions({
     const handlePointerDown = (event: PointerEvent) => {
       if (
         containerRef.current &&
-        event.target instanceof Node &&
+        isInstanceOf(event.target, Node) &&
         !containerRef.current.contains(event.target)
       ) {
         setIsMoreOpen(false)

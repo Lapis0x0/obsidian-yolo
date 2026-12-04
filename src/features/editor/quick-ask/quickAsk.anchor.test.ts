@@ -17,8 +17,8 @@ function fakeView(): EditorView {
 }
 
 describe('createCmAnchor', () => {
-  // The anchor narrows DOM nodes with `instanceof HTMLElement`; this suite
-  // runs without a DOM, and its stand-in view is never an element.
+  // The anchor narrows DOM nodes to `HTMLElement`; this suite runs without a
+  // DOM, and its stand-in view is never an element.
   beforeAll(() => {
     ;(globalThis as { HTMLElement?: unknown }).HTMLElement = class {}
   })

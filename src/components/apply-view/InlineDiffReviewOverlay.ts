@@ -30,7 +30,11 @@ import {
 } from '../../features/editor/diff-review/review-model'
 import type YoloPlugin from '../../main'
 import type { ApplyViewState } from '../../types/apply-view.types'
-import { getNodeDocument, getNodeWindow } from '../../utils/dom/window-context'
+import {
+  getNodeDocument,
+  getNodeWindow,
+  isInstanceOf,
+} from '../../utils/dom/window-context'
 
 import type { ApplyViewActions } from './types'
 
@@ -138,7 +142,7 @@ function getWidgetTextOffset(root: HTMLElement, event: MouseEvent): number {
   if (!caret || !root.contains(caret.startContainer)) return 0
 
   const line = (
-    caret.startContainer instanceof Element
+    isInstanceOf(caret.startContainer, Element)
       ? caret.startContainer.closest('.yolo-inline-review-line')
       : caret.startContainer.parentElement?.closest('.yolo-inline-review-line')
   ) as HTMLElement | null | undefined
@@ -435,7 +439,7 @@ export class InlineDiffReviewOverlay {
 
     this.onEditorPointerOver = (event) => {
       const target = event.target
-      if (!(target instanceof Element)) return
+      if (!isInstanceOf(target, Element)) return
       const reviewElement = target.closest('[data-yolo-review-id]')
       const id = Number(reviewElement?.getAttribute('data-yolo-review-id'))
       if (Number.isInteger(id)) this.handleHoverActive(id)

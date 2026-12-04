@@ -17,6 +17,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { useLanguage } from '../../contexts/language-context'
 import type { MentionableAssistantQuote } from '../../types/mentionable'
 import { getMaxAssistantQuoteNumber } from '../../utils/chat/selection-mentionables'
+import { isInstanceOf } from '../../utils/dom/window-context'
 
 type AssistantQuotePayload = Pick<
   MentionableAssistantQuote,
@@ -468,8 +469,7 @@ export default function AssistantSelectionQuoteButton({
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target
-      const NodeCtor = win.Node
-      if (!(target instanceof NodeCtor)) return
+      if (!isInstanceOf(target, Node)) return
       if (!contentRef.current?.contains(target)) {
         if (!buttonRef.current?.contains(target)) hideSelectionAction()
         return
@@ -521,8 +521,7 @@ export default function AssistantSelectionQuoteButton({
 
     const handleSelectStart = (event: Event) => {
       const target = event.target
-      const NodeCtor = win.Node
-      if (target instanceof NodeCtor && contentRef.current?.contains(target)) {
+      if (isInstanceOf(target, Node) && contentRef.current?.contains(target)) {
         beginSelection()
       }
     }
@@ -743,8 +742,7 @@ export default function AssistantSelectionQuoteButton({
     (event: ReactFocusEvent<HTMLTextAreaElement>) => {
       const nextTarget = event.relatedTarget
       const editor = editorContainerRef.current
-      const NodeCtor = editor?.ownerDocument.defaultView?.Node ?? Node
-      if (nextTarget instanceof NodeCtor && editor?.contains(nextTarget)) {
+      if (isInstanceOf(nextTarget, Node) && editor?.contains(nextTarget)) {
         return
       }
       dismissEditor()
@@ -757,9 +755,8 @@ export default function AssistantSelectionQuoteButton({
     const doc = containerRef.current?.ownerDocument ?? document
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target
-      const NodeCtor = doc.defaultView?.Node ?? Node
       if (
-        target instanceof NodeCtor &&
+        isInstanceOf(target, Node) &&
         editorContainerRef.current?.contains(target)
       ) {
         return

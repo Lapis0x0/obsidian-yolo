@@ -34,6 +34,7 @@ import {
   MentionableImage,
   MentionableWebSelection,
 } from './types/mentionable'
+import { isInstanceOf } from './utils/dom/window-context'
 import { YOLO_ICON_ID } from './yoloIcon'
 
 export class ChatView extends ItemView {
@@ -999,10 +1000,9 @@ export class ChatView extends ItemView {
                   conversationId,
                   projectId,
                 ),
-              position:
-                event instanceof MouseEvent
-                  ? { x: event.clientX, y: event.clientY }
-                  : { x: fallback.left + 16, y: fallback.top + 48 },
+              position: isInstanceOf(event, MouseEvent)
+                ? { x: event.clientX, y: event.clientY }
+                : { x: fallback.left + 16, y: fallback.top + 48 },
               doc,
               removeLabel: this.plugin.t(
                 'chat.projects.removeFromProject',

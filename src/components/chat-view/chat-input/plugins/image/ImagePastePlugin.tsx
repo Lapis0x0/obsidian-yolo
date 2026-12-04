@@ -15,7 +15,7 @@ export default function ImagePastePlugin({
   useEffect(() => {
     const handlePaste = (event: PasteCommandType) => {
       const clipboardData =
-        event instanceof ClipboardEvent ? event.clipboardData : null
+        'clipboardData' in event ? event.clipboardData : null
       if (!clipboardData) return false
 
       const images = Array.from(clipboardData.files).filter((file) =>

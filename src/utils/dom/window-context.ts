@@ -15,3 +15,24 @@ export function getNodeWindow(node?: Node | null): Window & typeof globalThis {
 export function getNodeBody(node?: Node | null): HTMLElement {
   return getNodeDocument(node).body
 }
+
+/**
+ * `value instanceof type` for DOM nodes and UI events, whichever window they
+ * belong to. A popout has its own `HTMLElement`, `MouseEvent`, …, while plugin
+ * code only ever names the main window's, so the native check is false for
+ * everything in a popout. ESLint forbids the native form (`eslint.config.mjs`).
+ *
+ * Takes an event's `target` as it is: null, windows and anything else that is
+ * not a node or a UI event are simply not an instance.
+ */
+export function isInstanceOf<T>(
+  value: unknown,
+  type: { new (...args: never[]): T },
+): value is T {
+  const candidate = value as {
+    instanceOf?: (type: unknown) => boolean
+  } | null
+  return (
+    typeof candidate?.instanceOf === 'function' && candidate.instanceOf(type)
+  )
+}

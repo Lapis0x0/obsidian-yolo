@@ -297,6 +297,7 @@ import type {
 import { MentionableFile, MentionableFolder } from './types/mentionable'
 import { isUntitledConversationTitle } from './utils/chat/conversationTitle'
 import { captureReactDocumentListeners } from './utils/dom/react-document-listeners'
+import { isInstanceOf } from './utils/dom/window-context'
 import { stableStringify } from './utils/json/stableStringify'
 import { applyKnownMaxContextTokensToChatModels } from './utils/llm/model-capability-registry'
 import { getMentionableBlockData } from './utils/obsidian'
@@ -1449,7 +1450,7 @@ export default class YoloPlugin extends Plugin {
     this.registerDomEvent(statusBarItem, 'click', (event) => {
       if (
         this.backgroundStatusPanel &&
-        event.target instanceof Node &&
+        isInstanceOf(event.target, Node) &&
         this.backgroundStatusPanel.contains(event.target)
       ) {
         return
@@ -1461,7 +1462,7 @@ export default class YoloPlugin extends Plugin {
       if (
         !this.isBackgroundStatusPanelOpen() ||
         !this.backgroundStatusBarItem ||
-        !(event.target instanceof Node)
+        !isInstanceOf(event.target, Node)
       ) {
         return
       }

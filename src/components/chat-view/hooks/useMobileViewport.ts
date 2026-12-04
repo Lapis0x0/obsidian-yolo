@@ -1,6 +1,8 @@
 import { Platform } from 'obsidian'
 import { useLayoutEffect, useState } from 'react'
 
+import { isInstanceOf } from '../../../utils/dom/window-context'
+
 const MOBILE_KEYBOARD_MIN_INSET_PX = 80
 const MOBILE_CHAT_MIN_VIEWPORT_HEIGHT = 160
 
@@ -121,7 +123,7 @@ export function useMobileChatViewContentClass(
     if (!Platform.isMobile) return
 
     const viewContent = containerElement?.closest('.view-content')
-    if (!(viewContent instanceof HTMLElement)) return
+    if (!isInstanceOf(viewContent, HTMLElement)) return
 
     viewContent.classList.add('yolo-chat-view-content')
     return () => {
@@ -136,7 +138,7 @@ export function useMobileChatViewContentClass(
     if (!Platform.isMobile) return
 
     const viewContent = containerElement?.closest('.view-content')
-    if (!(viewContent instanceof HTMLElement)) return
+    if (!isInstanceOf(viewContent, HTMLElement)) return
 
     viewContent.classList.toggle(
       'yolo-chat-view-content--keyboard-managed',

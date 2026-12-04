@@ -17,6 +17,8 @@
  *   sel.unmount()         // safe to call more than once (idempotent)
  */
 
+import { isInstanceOf } from '../../utils/dom/window-context'
+
 export type SelectedRegion = {
   /** The PDF.js canvas element for the page that was under mouse-down */
   canvas: HTMLCanvasElement
@@ -263,7 +265,7 @@ export class RegionSelector {
       const elements = document.elementsFromPoint(clientX, clientY)
       for (const el of elements) {
         if (
-          el instanceof HTMLCanvasElement &&
+          isInstanceOf(el, HTMLCanvasElement) &&
           el.closest('.page[data-page-number]')
         ) {
           return el

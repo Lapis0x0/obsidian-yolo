@@ -3,6 +3,7 @@ import { Notice, WorkspaceLeaf, setIcon } from 'obsidian'
 import { ChatView } from '../../ChatView'
 import { CHAT_VIEW_TYPE } from '../../constants'
 import type YoloPlugin from '../../main'
+import { isInstanceOf } from '../../utils/dom/window-context'
 import { YOLO_ICON_ID } from '../../yoloIcon'
 
 const EMPTY_VIEW_TYPE = 'empty'
@@ -81,12 +82,12 @@ export class NewTabEmptyStateEnhancer {
       const actionList = leaf.view.containerEl.querySelector(
         '.empty-state-action-list',
       )
-      if (!(actionList instanceof HTMLElement)) {
+      if (!isInstanceOf(actionList, HTMLElement)) {
         continue
       }
 
       const existingAction = actionList.querySelector(`[${ACTION_MARKER_ATTR}]`)
-      if (existingAction instanceof HTMLElement) {
+      if (isInstanceOf(existingAction, HTMLElement)) {
         this.updateActionPresentation(existingAction)
         continue
       }
@@ -102,15 +103,13 @@ export class NewTabEmptyStateEnhancer {
     leaf: WorkspaceLeaf,
   ): HTMLElement {
     const template = actionList.querySelector('.empty-state-action')
-    const action =
-      template instanceof HTMLElement
-        ? (template.cloneNode(false) as HTMLElement)
-        : document.createElement('div')
+    const action = isInstanceOf(template, HTMLElement)
+      ? (template.cloneNode(false) as HTMLElement)
+      : document.createElement('div')
 
-    action.className =
-      template instanceof HTMLElement
-        ? template.className
-        : 'empty-state-action'
+    action.className = isInstanceOf(template, HTMLElement)
+      ? template.className
+      : 'empty-state-action'
     // Obsidian 在捕获阶段拦截 .tappable 事件做 action 派发，会让我们自己的
     // click 监听完全收不到事件。这里去掉 tappable，仅保留视觉 class。
     action.classList.remove('tappable')

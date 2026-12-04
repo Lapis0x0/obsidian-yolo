@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef } from 'react'
 
 import type { Mentionable } from '../../../types/mentionable'
+import { isInstanceOf } from '../../../utils/dom/window-context'
 
 import {
   PDF_ANNOTATION_UI_SELECTOR,
@@ -197,7 +198,7 @@ export function useChatHighlightSession({
   useEffect(() => {
     const handle = (event: Event) => {
       const target = event.target
-      if (!(target instanceof Element)) return
+      if (!isInstanceOf(target, Element)) return
       const container = containerRef.current
       if (container && container.contains(target)) return
       // The PDF annotation bubble/editor lives inside the PDF page, so it

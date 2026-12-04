@@ -10,7 +10,7 @@
 
 import type { EditorView } from '@codemirror/view'
 
-import { getNodeWindow } from '../../../utils/dom/window-context'
+import { getNodeWindow, isInstanceOf } from '../../../utils/dom/window-context'
 
 /**
  * Minimal rect shape used throughout the anchor API.
@@ -79,13 +79,13 @@ export function createCmAnchor(
     const viewDom = view.dom
     const workspaceRoot =
       viewDom.closest('.workspace') ?? viewDom.closest('.app-container')
-    if (workspaceRoot instanceof HTMLElement) return workspaceRoot
+    if (isInstanceOf(workspaceRoot, HTMLElement)) return workspaceRoot
 
     const leafContent = viewDom.closest('.workspace-leaf-content')
-    if (leafContent instanceof HTMLElement) return leafContent
+    if (isInstanceOf(leafContent, HTMLElement)) return leafContent
 
     const workspaceLeaf = viewDom.closest('.workspace-leaf')
-    if (workspaceLeaf instanceof HTMLElement) return workspaceLeaf
+    if (isInstanceOf(workspaceLeaf, HTMLElement)) return workspaceLeaf
 
     return viewDom
   }
@@ -97,7 +97,7 @@ export function createCmAnchor(
 
     getDockReferenceRect(): DOMRect {
       const leafContent = view.dom?.closest('.workspace-leaf-content')
-      if (leafContent instanceof HTMLElement) {
+      if (isInstanceOf(leafContent, HTMLElement)) {
         return leafContent.getBoundingClientRect()
       }
       const scrollRect = view.scrollDOM?.getBoundingClientRect()

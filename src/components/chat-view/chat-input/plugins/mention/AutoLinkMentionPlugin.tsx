@@ -110,8 +110,7 @@ function $textNodeTransform(node: TextNode) {
 }
 
 function $handlePaste(event: PasteCommandType) {
-  const clipboardData =
-    event instanceof ClipboardEvent ? event.clipboardData : null
+  const clipboardData = 'clipboardData' in event ? event.clipboardData : null
 
   if (!clipboardData) return false
 

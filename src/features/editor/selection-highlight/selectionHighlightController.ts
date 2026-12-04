@@ -9,6 +9,8 @@ import {
 } from '@codemirror/view'
 import { Platform } from 'obsidian'
 
+import { isInstanceOf } from '../../../utils/dom/window-context'
+
 import {
   type HighlightOwner,
   shouldCreateSelectionHighlight,
@@ -582,7 +584,7 @@ export class SelectionHighlightController {
   }
 
   private shouldIgnoreTarget(target: EventTarget | null): boolean {
-    if (!(target instanceof Element)) return false
+    if (!isInstanceOf(target, Element)) return false
     return Boolean(target.closest(INTERACTIVE_OVERLAY_SELECTOR))
   }
 
@@ -610,7 +612,7 @@ export class SelectionHighlightController {
     const startPointerSelect = (event: PointerEvent): void => {
       if (event.button !== 0) return
       const target = event.target
-      if (!(target instanceof Element)) return
+      if (!isInstanceOf(target, Element)) return
       if (!target.closest('.cm-editor')) return
       if (this.shouldIgnoreTarget(target)) return
       isPointerSelecting = true

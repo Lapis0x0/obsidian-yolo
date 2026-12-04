@@ -21,6 +21,7 @@
  */
 
 import type YoloPlugin from '../../main'
+import { isInstanceOf } from '../../utils/dom/window-context'
 
 const TOOLBAR_BUTTON_ATTR = 'data-yolo-pdf-screenshot-btn'
 
@@ -108,7 +109,7 @@ export class PdfToolbarButtonManager {
         containerEl.querySelector('.pdf-toolbar') ??
         containerEl.querySelector('.pdf-controls')
 
-      if (!toolbar || !(toolbar instanceof HTMLElement)) return
+      if (!toolbar || !isInstanceOf(toolbar, HTMLElement)) return
 
       const btn = this.createButton()
       toolbar.appendChild(btn)

@@ -75,6 +75,7 @@ import {
 } from '../../../utils/chat/mentionable'
 import { RequestContextBuilder } from '../../../utils/chat/requestContextBuilder'
 import { buildMessageTimelineItems } from '../../../utils/chat/timeline'
+import { isInstanceOf } from '../../../utils/dom/window-context'
 import { readTFileContent } from '../../../utils/obsidian'
 import { stampUserMessageTimeContext } from '../../../utils/prompt/timeContext'
 import { AssistantRenderStreamProvider } from '../../chat-view/assistant-render-stream-context'
@@ -1210,7 +1211,7 @@ export function QuickAskPanel({
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target
-      if (!(target instanceof HTMLElement)) {
+      if (!isInstanceOf(target, HTMLElement)) {
         return
       }
 

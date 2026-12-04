@@ -18,6 +18,8 @@
 // ui/inlineTextInput.ts does) — that is the form that keeps working when this
 // view's leaf is in a popout BrowserWindow (Popout / Multi-window, CLAUDE.md).
 
+import { asNode } from './eventTarget'
+
 const BACKDROP_CLASS = 'yolo-whiteboard-prompt-backdrop'
 const PANEL_CLASS = 'yolo-whiteboard-prompt'
 const TITLE_CLASS = 'yolo-whiteboard-prompt-title'
@@ -244,8 +246,7 @@ export class PromptOverlay {
     })
     zone.addEventListener('dragleave', (event) => {
       event.stopPropagation()
-      const related = event.relatedTarget
-      if (related instanceof Node && zone.contains(related)) return
+      if (zone.contains(asNode(event.relatedTarget))) return
       zone.classList.remove(DROP_ZONE_ACTIVE_CLASS)
     })
     zone.addEventListener('drop', (event) => {

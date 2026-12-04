@@ -6,6 +6,8 @@ import {
   WidgetType,
 } from '@codemirror/view'
 
+import { isInstanceOf } from '../../../utils/dom/window-context'
+
 export type InlineSuggestionGhostPayload = { from: number; text: string } | null
 
 export const inlineSuggestionGhostEffect =
@@ -192,7 +194,7 @@ class TabCompletionDisplayWidget extends WidgetType {
 
     this.candidateStatuses.forEach((status, index) => {
       const dot = statusRail.children.item(index)
-      if (!(dot instanceof HTMLElement)) return
+      if (!isInstanceOf(dot, HTMLElement)) return
       const className = `yolo-tab-completion-status__dot is-${status}${
         this.showSelectionIndicator && index === this.selectedIndex
           ? ' is-selected'

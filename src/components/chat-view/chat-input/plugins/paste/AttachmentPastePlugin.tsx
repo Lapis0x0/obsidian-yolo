@@ -16,7 +16,7 @@ export default function AttachmentPastePlugin({
       PASTE_COMMAND,
       (event) => {
         if (!onPasteFiles) return false
-        if (!(event instanceof ClipboardEvent)) return false
+        if (!('clipboardData' in event)) return false
         const clipboardData = event.clipboardData
         if (!clipboardData) return false
 

@@ -127,11 +127,15 @@ let mockDoc: {
   dispatchEvent: (event: unknown) => void
 }
 
-// Make a class for the canvas mock so that `instanceof HTMLCanvasElement` works
-class MockHTMLCanvasElement {}
+// Stands in for a canvas element: `isInstanceOf` asks the node itself
+class MockHTMLCanvasElement {
+  instanceOf(type: unknown): boolean {
+    return type === MockHTMLCanvasElement
+  }
+}
 
 function setupGlobalDocument() {
-  // Patch HTMLCanvasElement globally so instanceof checks work
+  // Patch HTMLCanvasElement globally so type checks work
   ;(global as Record<string, unknown>).HTMLCanvasElement = MockHTMLCanvasElement
 
   sharedCanvas = makeMockElement()

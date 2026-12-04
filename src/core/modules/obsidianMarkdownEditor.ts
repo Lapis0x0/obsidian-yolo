@@ -22,7 +22,7 @@
 import { EditorView } from '@codemirror/view'
 import { type App, type Editor, TFile } from 'obsidian'
 
-import { getNodeWindow } from '../../utils/dom/window-context'
+import { getNodeWindow, isInstanceOf } from '../../utils/dom/window-context'
 
 /**
  * The private editor component, as much of it as we rely on.
@@ -553,7 +553,8 @@ export function createObsidianMarkdownEditor(
   const handleBlur = (event: FocusEvent): void => {
     if (destroyed) return
     const next = event.relatedTarget
-    if (next instanceof Node && instance.cm.contentDOM.contains(next)) return
+    if (isInstanceOf(next, Node) && instance.cm.contentDOM.contains(next))
+      return
     blurGate.handleBlur()
   }
   if (onBlur) instance.cm.contentDOM.addEventListener('blur', handleBlur)

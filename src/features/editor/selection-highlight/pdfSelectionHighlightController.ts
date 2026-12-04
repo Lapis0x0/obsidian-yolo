@@ -54,6 +54,8 @@
 
 import type { App, TFile, WorkspaceLeaf } from 'obsidian'
 
+import { isInstanceOf } from '../../../utils/dom/window-context'
+
 import {
   type HighlightOwner,
   shouldCreateSelectionHighlight,
@@ -200,13 +202,6 @@ const TRASH_SVG =
 /**
  * Resolve the `.page` element as an `HTMLElement` (needed for style writes
  * and as a mount point), or null if unavailable / not yet rendered.
- *
- * Obsidian popouts are separate BrowserWindows with their own realm — a
- * `.page` element living there fails `instanceof HTMLElement` against the
- * *main* window's `HTMLElement` constructor. Resolve the constructor from
- * the element's own `ownerDocument`/`defaultView` instead (see CLAUDE.md's
- * popout constraints), falling back to the global only when the element has
- * no `defaultView` (e.g. a detached/test document).
  */
 function resolvePageHtmlEl(
   leaf: WorkspaceLeaf,
@@ -214,9 +209,7 @@ function resolvePageHtmlEl(
 ): HTMLElement | null {
   const el = resolvePageEl(leaf, pageNumber)
   if (!el) return null
-  const HTMLElementCtor =
-    el.ownerDocument?.defaultView?.HTMLElement ?? HTMLElement
-  return el instanceof HTMLElementCtor ? el : null
+  return isInstanceOf(el, HTMLElement) ? el : null
 }
 
 /**
@@ -556,8 +549,7 @@ export class PdfSelectionHighlightController {
     })
     inputEl.addEventListener('focusout', (event) => {
       const next = event.relatedTarget
-      const NodeCtor = doc.defaultView?.Node ?? Node
-      if (next instanceof NodeCtor && editorEl.contains(next)) {
+      if (isInstanceOf(next, Node) && editorEl.contains(next)) {
         return
       }
       commitClose()
@@ -599,8 +591,7 @@ export class PdfSelectionHighlightController {
 
     const handleOutsidePointerDown = (event: PointerEvent): void => {
       const target = event.target
-      const NodeCtor = doc.defaultView?.Node ?? Node
-      if (target instanceof NodeCtor && editorEl.contains(target)) {
+      if (isInstanceOf(target, Node) && editorEl.contains(target)) {
         return
       }
       commitClose()

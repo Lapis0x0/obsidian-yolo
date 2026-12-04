@@ -48,6 +48,7 @@ import {
   getNodeBody,
   getNodeDocument,
   getNodeWindow,
+  isInstanceOf,
 } from '../../../../../utils/dom/window-context'
 
 export type MenuTextMatch = {
@@ -884,7 +885,7 @@ export function useMenuAnchorRef(
       clearDynamicStyleClass(containerDiv)
       containerDiv.remove()
     }
-    if (containerDiv?.firstChild instanceof HTMLElement) {
+    if (isInstanceOf(containerDiv?.firstChild, HTMLElement)) {
       clearDynamicStyleClass(containerDiv.firstChild)
     }
     // 重置位置缓存:containerDiv 已被 remove,下次打开必须重新写样式。

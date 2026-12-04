@@ -1,5 +1,7 @@
 import { Editor } from 'obsidian'
 
+import { isInstanceOf } from '../../utils/dom/window-context'
+
 import {
   getSelectionVisualLineRects,
   trimRangeEndWhitespace,
@@ -203,7 +205,7 @@ export class SelectionManager {
 
     let current: Node | null = node
     while (current) {
-      if (current instanceof HTMLElement) {
+      if (isInstanceOf(current, HTMLElement)) {
         if (
           current.closest(
             '.yolo-quick-ask-overlay-root, .yolo-quick-ask-overlay',

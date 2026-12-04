@@ -15,7 +15,7 @@ export default function PlainTextPastePlugin() {
     return editor.registerCommand(
       PASTE_COMMAND,
       (event) => {
-        if (!(event instanceof ClipboardEvent)) return false
+        if (!('clipboardData' in event)) return false
         const clipboardData = event.clipboardData
         if (!clipboardData) return false
 

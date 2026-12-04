@@ -2,6 +2,8 @@ import cx from 'clsx'
 import type { RefObject } from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { isInstanceOf } from '../../utils/dom/window-context'
+
 const WAVE_RADIUS_PX = 42
 const BAR_HEIGHT_PX = 12
 const RAIL_PADDING_PX = 8
@@ -347,7 +349,7 @@ function MessageNavigator({
       }}
       onBlurCapture={(event) => {
         if (
-          event.relatedTarget instanceof Node &&
+          isInstanceOf(event.relatedTarget, Node) &&
           event.currentTarget.contains(event.relatedTarget)
         ) {
           return

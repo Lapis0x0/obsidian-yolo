@@ -46,7 +46,11 @@ import {
 import type { SerializedChatMessage } from '../../types/chat'
 import type { ContentPart } from '../../types/llm/request'
 import type { ChatProject } from '../../types/project.types'
-import { getNodeDocument, getNodeWindow } from '../../utils/dom/window-context'
+import {
+  getNodeDocument,
+  getNodeWindow,
+  isInstanceOf,
+} from '../../utils/dom/window-context'
 
 import {
   type ChatHistorySection,
@@ -614,7 +618,7 @@ const ChatListItem = memo(function ChatListItem({
         if (isMobile) {
           return
         }
-        if (e.target instanceof Element && e.target.closest('button')) {
+        if (isInstanceOf(e.target, Element) && e.target.closest('button')) {
           return
         }
         onSelect(conversationId)
@@ -626,7 +630,7 @@ const ChatListItem = memo(function ChatListItem({
               if (
                 isEditing ||
                 !itemRef.current ||
-                (e.target instanceof Element &&
+                (isInstanceOf(e.target, Element) &&
                   e.target.closest('button, input'))
               ) {
                 return
@@ -652,7 +656,7 @@ const ChatListItem = memo(function ChatListItem({
         }
         const activeElement = itemRef.current.ownerDocument.activeElement
         if (
-          activeElement instanceof HTMLElement &&
+          isInstanceOf(activeElement, HTMLElement) &&
           itemRef.current.contains(activeElement)
         ) {
           activeElement.blur()
@@ -1639,14 +1643,14 @@ export function ChatHistoryList({
       }
       // 列表交出焦点，scope 随之出栈
       const active = rootRef.current?.ownerDocument.activeElement
-      if (active instanceof HTMLElement) active.blur()
+      if (isInstanceOf(active, HTMLElement)) active.blur()
     },
     // 改名输入框，或焦点停在列表里的按钮（归档开关、任务对话入口）上时，
     // Enter / 方向键归它们自己。
     shouldIgnoreListKeys: () => {
       if (editingId !== null) return true
       const active = rootRef.current?.ownerDocument.activeElement
-      return active instanceof HTMLElement && active.tagName === 'BUTTON'
+      return isInstanceOf(active, HTMLElement) && active.tagName === 'BUTTON'
     },
     onNavigate: (direction: 'up' | 'down') => {
       if (renderedChatList.length === 0) return
@@ -1756,7 +1760,7 @@ export function ChatHistoryList({
       onFocus={() => setIsFocusWithin(true)}
       onBlur={(e) => {
         const next = e.relatedTarget
-        if (next instanceof Node && e.currentTarget.contains(next)) return
+        if (isInstanceOf(next, Node) && e.currentTarget.contains(next)) return
         setIsFocusWithin(false)
       }}
     >

@@ -26,6 +26,7 @@ import type { BaseLLMProvider } from '../../../core/llm/base'
 import type { YoloSettings } from '../../../settings/schema/setting.types'
 import type { ChatModel } from '../../../types/chat-model.types'
 import type { LLMProvider } from '../../../types/provider.types'
+import { isInstanceOf } from '../../../utils/dom/window-context'
 import { selectionHighlightController } from '../selection-highlight/selectionHighlightController'
 
 type SelectionRewritePhase = 'resizing' | 'waiting' | 'streaming' | 'review'
@@ -1206,7 +1207,7 @@ export class SelectionRewriteController {
     event.stopPropagation()
   }
   private readonly handleDocumentPointerDown = (event: PointerEvent): void => {
-    const target = event.target instanceof Element ? event.target : null
+    const target = isInstanceOf(event.target, Element) ? event.target : null
     const activeHandleId = target
       ?.closest<HTMLElement>('[data-yolo-rewrite-length-handle-id]')
       ?.getAttribute('data-yolo-rewrite-length-handle-id')

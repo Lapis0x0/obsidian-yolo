@@ -15,6 +15,8 @@
 
 import type { App, TFile, WorkspaceLeaf } from 'obsidian'
 
+import { isInstanceOf } from '../../../utils/dom/window-context'
+
 export type PdfSelectionResult =
   | null // selection is not inside any PDF view — caller should not act
   | { kind: 'empty'; leaf?: WorkspaceLeaf } // selection is inside a PDF view but collapsed / empty
@@ -132,14 +134,14 @@ function findLeafByContentEl(
  */
 export function getPdfLeafContentEl(leaf: WorkspaceLeaf): HTMLElement | null {
   const root = leaf.view?.containerEl
-  if (!(root instanceof HTMLElement)) return null
+  if (!isInstanceOf(root, HTMLElement)) return null
   if (root.matches('.workspace-leaf-content[data-type="pdf"]')) {
     return root
   }
   const contentEl = root.querySelector(
     '.workspace-leaf-content[data-type="pdf"]',
   )
-  return contentEl instanceof HTMLElement ? contentEl : null
+  return isInstanceOf(contentEl, HTMLElement) ? contentEl : null
 }
 
 /**

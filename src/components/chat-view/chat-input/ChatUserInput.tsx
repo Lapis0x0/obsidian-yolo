@@ -44,6 +44,7 @@ import {
   getMentionableKey,
   serializeMentionable,
 } from '../../../utils/chat/mentionable'
+import { isInstanceOf } from '../../../utils/dom/window-context'
 import { useSnippetEntries } from '../hooks/useSnippetEntries'
 
 import {
@@ -366,7 +367,7 @@ const ChatUserInput = forwardRef<ChatUserInputRef, ChatUserInputProps>(
       const activeElement = (containerRef.current?.ownerDocument ?? document)
         .activeElement
       if (
-        activeElement instanceof HTMLElement &&
+        isInstanceOf(activeElement, HTMLElement) &&
         containerRef.current?.contains(activeElement)
       ) {
         activeElement.blur()
