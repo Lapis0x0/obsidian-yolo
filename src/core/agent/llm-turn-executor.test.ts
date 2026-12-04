@@ -832,6 +832,65 @@ describe('AgentLlmTurnExecutor', () => {
     expect(result.hasAssistantOutput).toBe(false)
   })
 
+  it('keeps the metadata reference across content deltas after reasoning settles', async () => {
+    const chunk = {
+      id: 'stream-3',
+      model: TEST_MODEL.model,
+      object: 'chat.completion.chunk' as const,
+      choices: [{ finish_reason: null, delta: {} }],
+    }
+    mockExecuteSingleTurn.mockImplementation(async ({ onStreamDelta }) => {
+      for (const [contentDelta, reasoningDelta] of [
+        ['', 'thinking'],
+        ['first', ''],
+        [' second', ''],
+        [' third', ''],
+      ]) {
+        onStreamDelta?.({ contentDelta, reasoningDelta, chunk })
+      }
+      return {
+        content: 'first second third',
+        reasoning: 'thinking',
+        annotations: undefined,
+        usage: undefined,
+        toolCalls: [],
+      }
+    })
+
+    const published: ChatAssistantMessage[] = []
+    await new AgentLlmTurnExecutor({
+      providerClient: new MockProvider(),
+      model: TEST_MODEL,
+      requestContextBuilder: {
+        generateRequestMessages: jest
+          .fn()
+          .mockResolvedValue([{ role: 'user', content: 'hello' }]),
+      } as unknown as RequestContextBuilder,
+      mcpManager: createMockMcpManager(),
+      conversationId: 'conv-1',
+      messages: [],
+      onAssistantMessage: (message) => {
+        published.push(message)
+      },
+    }).run()
+
+    const contentDeltas = published.filter(
+      (message) =>
+        message.content.length > 0 &&
+        message.metadata?.generationState === 'streaming',
+    )
+    expect(contentDeltas.map((message) => message.content)).toEqual([
+      'first',
+      'first second',
+      'first second third',
+    ])
+    expect(contentDeltas[0].metadata?.reasoningDurationMs).toBeDefined()
+    // A metadata change marks a semantic event and publishes a full snapshot,
+    // so only the first content delta (reasoning just ended) may produce one.
+    expect(contentDeltas[1].metadata).toBe(contentDeltas[0].metadata)
+    expect(contentDeltas[2].metadata).toBe(contentDeltas[0].metadata)
+  })
+
   describe('automatic retry', () => {
     const rateLimited = () =>
       new ProviderRequestError(

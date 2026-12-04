@@ -410,7 +410,13 @@ export class AgentLlmTurnExecutor {
             }
             if (contentDelta || toolCalls?.length) {
               const reasoningDurationMs = reasoningTracker.settle()
-              if (reasoningDurationMs !== undefined) {
+              // settle() keeps returning the same duration after the first
+              // content delta; writing it again would give every later delta
+              // a fresh metadata object and turn it into a full snapshot.
+              if (
+                reasoningDurationMs !== undefined &&
+                metadata?.reasoningDurationMs !== reasoningDurationMs
+              ) {
                 metadata = { ...metadata, reasoningDurationMs }
               }
             }
