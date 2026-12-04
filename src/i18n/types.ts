@@ -1635,8 +1635,6 @@ export type TranslationKeys = {
       breakdownBarAriaLabel?: string
       usageBarAriaLabel?: string
       tokensSuffix?: string
-      localEstimateCaption?: string
-      serverTotalCaption?: string
       unknownMaxHint?: string
       error?: string
       bucket?: {

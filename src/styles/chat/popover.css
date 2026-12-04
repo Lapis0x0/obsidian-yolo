@@ -1319,32 +1319,10 @@ body.is-tablet button.yolo-chat-input-model-select {
   gap: 2px;
 }
 
-.yolo-context-breakdown__title-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-}
-
 .yolo-context-breakdown__title {
   font-size: var(--yolo-font-title);
   font-weight: var(--font-semibold);
   color: var(--text-normal);
-  flex-shrink: 0;
-}
-
-/* Estimation disclaimer — sits on the title row, right-aligned, muted. Pulled
- * up from a dedicated footer to avoid trailing whitespace below the list. */
-.yolo-context-breakdown__caption {
-  font-size: var(--yolo-font-meta);
-  color: var(--text-muted);
-  opacity: 0.85;
-  text-align: right;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .yolo-context-breakdown__summary {

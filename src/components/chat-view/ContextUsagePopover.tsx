@@ -125,7 +125,6 @@ export default function ContextUsagePopover({
     () => anchorBreakdownToServerTotal(localBreakdown, promptTokens),
     [localBreakdown, promptTokens],
   )
-  const isAnchoredToServer = promptTokens > 0
 
   const handleOpenChange = useCallback((next: boolean) => {
     setOpen(next)
@@ -191,23 +190,8 @@ export default function ContextUsagePopover({
       >
         <div className="yolo-context-breakdown">
           <div className="yolo-context-breakdown__header">
-            <div className="yolo-context-breakdown__title-row">
-              <div className="yolo-context-breakdown__title">
-                {t('chat.contextBreakdown.title', 'Context')}
-              </div>
-              {showLocalBreakdown ? (
-                <div className="yolo-context-breakdown__caption">
-                  {isAnchoredToServer
-                    ? t(
-                        'chat.contextBreakdown.serverTotalCaption',
-                        '总量取自服务端，各项占比为本地估算',
-                      )
-                    : t(
-                        'chat.contextBreakdown.localEstimateCaption',
-                        '本地估算，可能与服务端计费存在偏差',
-                      )}
-                </div>
-              ) : null}
+            <div className="yolo-context-breakdown__title">
+              {t('chat.contextBreakdown.title', 'Context')}
             </div>
             <div className="yolo-context-breakdown__summary">
               <div className="yolo-context-breakdown__metrics">
