@@ -1,10 +1,10 @@
 {
   "name": "@obsidian-yolo/whiteboard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "yoloModule": {
-    "previewVersion": "0.1.1",
-    "previewTag": "module-whiteboard-v0.1.1",
+    "previewVersion": "0.1.2",
+    "previewTag": "module-whiteboard-v0.1.2",
     "workers": {
       "typeset": "ui/typesetting/typesetWorker.ts"
     }
