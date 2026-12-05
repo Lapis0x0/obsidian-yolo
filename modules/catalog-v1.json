@@ -65,8 +65,8 @@
       },
       "versions": [
         {
-          "version": "0.1.0",
-          "hostApi": "^1.13.0",
+          "version": "0.1.1",
+          "hostApi": "^1.14.0",
           "platforms": [
             "desktop",
             "mobile"
@@ -78,15 +78,15 @@
               "write": 1
             }
           },
-          "manifestUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/whiteboard%2Fv0.1.0/module.json",
+          "manifestUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/whiteboard%2Fv0.1.1/module.json",
           "manifest": {
-            "byteSize": 1867,
-            "sha256": "2ef7cb11eb7a87a760c9bc20ffc93ae88db57edf06a01e60c84c667f3c688904"
+            "byteSize": 2779,
+            "sha256": "7136209332bd4338cdb848fd2680fc99a4b1e92b16c533b8024e585da02c3603"
           },
           "releaseNotes": {
-            "url": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/whiteboard%2Fv0.1.0/release-note.md",
-            "byteSize": 708,
-            "sha256": "df1cdafa2a4b6014847118c0ebca94bb43413c25fb4d059b3b5028995e9dfb13"
+            "url": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/whiteboard%2Fv0.1.1/release-note.md",
+            "byteSize": 1000,
+            "sha256": "9ac143a10b2cdb9208383cddb2c801f3c40e5b3137d243775d1b487dcfb43a13"
           }
         }
       ]
