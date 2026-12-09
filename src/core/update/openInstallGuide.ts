@@ -4,6 +4,7 @@ const INSTALL_GUIDE_URLS: Record<Language, string> = {
   en: 'https://github.com/Lapis0x0/obsidian-yolo#installation-and-updates',
   zh: 'https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_zh-CN.md#安装与更新',
   it: 'https://github.com/Lapis0x0/obsidian-yolo/blob/main/README_it.md#installazione-e-aggiornamenti',
+  ar: 'https://github.com/Lapis0x0/obsidian-yolo#installation-and-updates',
 }
 
 /**

@@ -1,4 +1,4 @@
-export type Language = 'en' | 'zh' | 'it'
+export type Language = 'en' | 'zh' | 'it' | 'ar'
 
 export type DeepPartial<T> = {
   [K in keyof T]?: NonNullable<T[K]> extends object

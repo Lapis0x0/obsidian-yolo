@@ -13,6 +13,7 @@ import { Language, createTranslationFunction, loadLocale } from '../i18n'
 const resolveLanguage = (rawLanguage: string): Language => {
   if (rawLanguage.startsWith('zh')) return 'zh'
   if (rawLanguage.startsWith('it')) return 'it'
+  if (rawLanguage.startsWith('ar')) return 'ar'
   return 'en'
 }
 
