@@ -77,6 +77,8 @@ export const zh: TranslationKeys = {
       codebuddyShortLabel: 'CB',
       antigravityLabel: 'Antigravity',
       antigravityShortLabel: 'AG',
+      opencodeLabel: 'OpenCode',
+      opencodeShortLabel: 'OC',
     },
     chatList: {
       empty: '暂无聊天记录',
@@ -668,6 +670,9 @@ export const zh: TranslationKeys = {
       antigravityCliPathName: 'Antigravity CLI 路径',
       antigravityCliPathDesc:
         '自定义 agy 可执行文件路径，可粘贴 which agy（Windows 为 where agy）的输出。留空则自动检测；仅保存在本设备，不随库同步。',
+      opencodeCliPathName: 'OpenCode CLI 路径',
+      opencodeCliPathDesc:
+        '自定义 opencode 可执行文件路径，可粘贴 which opencode（Windows 为 where opencode）的输出。留空则自动检测；仅保存在本设备，不随库同步。',
       cliPathMissing: '该路径在本设备上不存在，将回退到自动检测。',
       autoContextCompactionBlockTitle: '上下文压缩',
       autoContextCompaction: '自动压缩上下文',

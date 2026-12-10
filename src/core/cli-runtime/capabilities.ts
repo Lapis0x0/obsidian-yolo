@@ -218,15 +218,36 @@ export const RUNTIME_CAPABILITIES: Record<
     supportsQueueWhileGenerating: false,
   },
   // The Antigravity CLI matches CodeBuddy's ACP surface — `loadSession`,
-  // image prompts, a `plan` session mode, and `/compact` — with one
-  // exception: native skills stay off, because it lists its skills and its
-  // own workflow commands together with nothing telling them apart (see its
-  // profile).
+  // image prompts, a `plan` session mode, `/compact`, and native skills
+  // (offered together with its own workflow commands, which it does not
+  // tell apart — see its profile).
   antigravity: {
     supportsPlanMode: true,
     showsYoloToggle: true,
     needsWarmup: false,
-    hasNativeSkills: false,
+    hasNativeSkills: true,
+    hasNativeMcpPanel: false,
+    hasPluginManagement: false,
+    hasAssistants: false,
+    supportsMessageRewrite: false,
+    supportsContextCompaction: true,
+    supportsVaultExport: false,
+    supportsSubagentWatch: false,
+    supportsModelControl: false,
+    supportsReasoningSelect: false,
+    skipsImageModelCapabilityCheck: true,
+    supportsImageAttachments: true,
+    supportsQueueWhileGenerating: false,
+  },
+  // OpenCode's ACP server has the same surface as Antigravity's: session
+  // loading, image prompts, a `plan` mode, `/compact`, and skills listed
+  // together with its own commands. It declares model, mode and reasoning
+  // level as ACP config options.
+  opencode: {
+    supportsPlanMode: true,
+    showsYoloToggle: true,
+    needsWarmup: false,
+    hasNativeSkills: true,
     hasNativeMcpPanel: false,
     hasPluginManagement: false,
     hasAssistants: false,

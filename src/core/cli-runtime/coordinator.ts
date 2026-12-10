@@ -19,6 +19,7 @@ import {
   type CliModelCatalogSnapshot,
 } from './model-catalog'
 import { createOmpRuntimeFactory } from './omp/factory'
+import { createOpencodeRuntimeFactory } from './opencode/factory'
 import { createPiRuntimeFactory } from './pi/factory'
 import type {
   CliSessionIndexEntry,
@@ -155,6 +156,7 @@ const defaultLoadRuntimeFactories = async (
     grokFactory,
     codebuddyFactory,
     antigravityFactory,
+    opencodeFactory,
   ] = await Promise.all([
     createClaudeRuntimeFactory(deps),
     createCodexRuntimeFactory(deps),
@@ -164,6 +166,7 @@ const defaultLoadRuntimeFactories = async (
     createGrokRuntimeFactory(deps),
     createCodebuddyRuntimeFactory(deps),
     createAntigravityRuntimeFactory(deps),
+    createOpencodeRuntimeFactory(deps),
   ])
   return {
     'claude-code': claudeFactory,
@@ -174,6 +177,7 @@ const defaultLoadRuntimeFactories = async (
     grok: grokFactory,
     codebuddy: codebuddyFactory,
     antigravity: antigravityFactory,
+    opencode: opencodeFactory,
   }
 }
 

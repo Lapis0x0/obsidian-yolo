@@ -39,8 +39,14 @@ describe('antigravityAgentProfile', () => {
     expect(antigravityAgentProfile.selectAuthMethod).toBeUndefined()
   })
 
-  /** Its skills and workflow commands arrive in one undistinguished list. */
-  it('offers no native skills', () => {
-    expect(antigravityAgentProfile.isSkillCommand).toBeUndefined()
+  /**
+   * Its skills and workflow commands arrive in one undistinguished list, so
+   * all of them are offered except the compaction the product drives itself.
+   */
+  it('offers every advertised command except /compact', () => {
+    const isSkill = antigravityAgentProfile.isSkillCommand
+    expect(isSkill?.({ name: 'goal', description: '' })).toBe(true)
+    expect(isSkill?.({ name: 'my-skill', description: '' })).toBe(true)
+    expect(isSkill?.({ name: 'compact', description: '' })).toBe(false)
   })
 })

@@ -25,6 +25,7 @@ export const CLI_RUNTIME_IDS = [
   'grok',
   'codebuddy',
   'antigravity',
+  'opencode',
 ] as const
 export type CliRuntimeId = (typeof CLI_RUNTIME_IDS)[number]
 export type ChatRuntimeId = 'yolo' | CliRuntimeId

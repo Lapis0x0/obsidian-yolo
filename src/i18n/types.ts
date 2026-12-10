@@ -86,6 +86,8 @@ export type TranslationKeys = {
       codebuddyShortLabel: string
       antigravityLabel: string
       antigravityShortLabel: string
+      opencodeLabel: string
+      opencodeShortLabel: string
     }
     chatList?: {
       empty?: string
@@ -511,6 +513,8 @@ export type TranslationKeys = {
       codebuddyCliPathDesc?: string
       antigravityCliPathName?: string
       antigravityCliPathDesc?: string
+      opencodeCliPathName?: string
+      opencodeCliPathDesc?: string
       cliPathMissing?: string
       autoContextCompactionBlockTitle?: string
       autoContextCompaction?: string

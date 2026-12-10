@@ -10,10 +10,6 @@ import { resolveAntigravityCommand } from './resolve-command'
  * agent runs on whatever credential the CLI already cached — the user signs
  * in once by running `agy` in a terminal. Until then `session/new` fails with
  * the CLI's own error, which surfaces to the user as-is.
- *
- * Skills are not offered: the CLI advertises its skills and its own workflow
- * commands (`/goal`, `/boost`, `/schedule`…) in one list with nothing telling
- * them apart.
  */
 export const antigravityAgentProfile: AcpAgentProfile = {
   runtimeId: 'antigravity',
@@ -39,4 +35,13 @@ export const antigravityAgentProfile: AcpAgentProfile = {
     if (mode === 'plan') return 'plan'
     return yoloEnabled ? 'auto' : 'accept-edits'
   },
+  /**
+   * The CLI lists its skills together with its own workflow commands
+   * (`/goal`, `/boost`, `/schedule`…), with nothing telling them apart. All
+   * of them are offered: each runs the same way, as `/name` prompt text, so
+   * the list stays useful even where an entry is a command rather than a
+   * skill. Only `/compact` is left out, since the product's own compaction
+   * control already drives it.
+   */
+  isSkillCommand: (command) => command.name !== 'compact',
 }

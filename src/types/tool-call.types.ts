@@ -199,6 +199,7 @@ export type CliToolCallMetadata = {
     | 'grok'
     | 'codebuddy'
     | 'antigravity'
+    | 'opencode'
   eventType: string
   name: string
   namespace?: string

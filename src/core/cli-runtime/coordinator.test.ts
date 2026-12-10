@@ -147,6 +147,7 @@ const runtimeHarness = () => {
   })
   const createCodebuddyRuntime = jest.fn(() => new TestRuntime('codebuddy'))
   const createAntigravityRuntime = jest.fn(() => new TestRuntime('antigravity'))
+  const createOpencodeRuntime = jest.fn(() => new TestRuntime('opencode'))
   const factories: CliRuntimeFactories = {
     'claude-code': { create: createClaudeRuntime },
     codex: { create: createCodexRuntime },
@@ -156,6 +157,7 @@ const runtimeHarness = () => {
     grok: { create: createGrokRuntime },
     codebuddy: { create: createCodebuddyRuntime },
     antigravity: { create: createAntigravityRuntime },
+    opencode: { create: createOpencodeRuntime },
   }
   return {
     claudeRuntimes,

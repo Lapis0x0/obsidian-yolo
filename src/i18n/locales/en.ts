@@ -77,6 +77,8 @@ export const en: TranslationKeys = {
       codebuddyShortLabel: 'CB',
       antigravityLabel: 'Antigravity',
       antigravityShortLabel: 'AG',
+      opencodeLabel: 'OpenCode',
+      opencodeShortLabel: 'OC',
     },
     chatList: {
       empty: 'No conversations',
@@ -727,6 +729,9 @@ export const en: TranslationKeys = {
       antigravityCliPathName: 'Antigravity CLI path',
       antigravityCliPathDesc:
         'Custom path to the agy executable — paste the output of "which agy" ("where agy" on Windows). Leave empty to auto-detect. Stored on this device only.',
+      opencodeCliPathName: 'OpenCode CLI path',
+      opencodeCliPathDesc:
+        'Custom path to the opencode executable — paste the output of "which opencode" ("where opencode" on Windows). Leave empty to auto-detect. Stored on this device only.',
       cliPathMissing:
         'This path does not exist on this device; auto-detection will be used instead.',
       autoContextCompactionBlockTitle: 'Context compaction',

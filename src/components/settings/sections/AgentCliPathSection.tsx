@@ -160,6 +160,16 @@ export function AgentCliPathSection({ app }: AgentCliPathSectionProps) {
         )}
         placeholder="~/.local/bin/agy"
       />
+      <CliPathRow
+        app={app}
+        runtimeId="opencode"
+        name={t('settings.agent.opencodeCliPathName', 'OpenCode CLI path')}
+        desc={t(
+          'settings.agent.opencodeCliPathDesc',
+          'Custom path to the opencode executable — paste the output of "which opencode" ("where opencode" on Windows). Leave empty to auto-detect. Stored on this device only.',
+        )}
+        placeholder="~/.opencode/bin/opencode"
+      />
     </>
   )
 }

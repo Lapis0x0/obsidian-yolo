@@ -4,6 +4,7 @@ import geminiLogo from '../../assets/provider-icons/gemini.svg'
 import hermesLogo from '../../assets/provider-icons/hermes.svg'
 import ompLogo from '../../assets/provider-icons/omp.svg'
 import openaiLogo from '../../assets/provider-icons/openai.svg'
+import opencodeLogo from '../../assets/provider-icons/opencode.svg'
 import piLogo from '../../assets/provider-icons/pi.svg'
 import xaiLogo from '../../assets/provider-icons/xai.svg'
 
@@ -121,6 +122,15 @@ const DESCRIPTORS_BY_ID: Readonly<Record<CliRuntimeId, CliRuntimeDescriptor>> =
       defaultShortLabel: 'AG',
       icon: { src: geminiLogo, provider: 'gemini' },
       capabilities: RUNTIME_CAPABILITIES.antigravity,
+    },
+    opencode: {
+      id: 'opencode',
+      defaultLabel: 'OpenCode',
+      labelKey: 'sidebar.runtimeSelector.opencodeLabel',
+      shortLabelKey: 'sidebar.runtimeSelector.opencodeShortLabel',
+      defaultShortLabel: 'OC',
+      icon: { src: opencodeLogo, provider: 'opencode' },
+      capabilities: RUNTIME_CAPABILITIES.opencode,
     },
   }
 

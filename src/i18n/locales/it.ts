@@ -93,6 +93,8 @@ export const it: DeepPartial<TranslationKeys> = {
       codebuddyShortLabel: 'CB',
       antigravityLabel: 'Antigravity',
       antigravityShortLabel: 'AG',
+      opencodeLabel: 'OpenCode',
+      opencodeShortLabel: 'OC',
     },
     chatList: {
       empty: 'Nessuna conversazione',
@@ -738,6 +740,9 @@ export const it: DeepPartial<TranslationKeys> = {
       antigravityCliPathName: 'Percorso CLI di Antigravity',
       antigravityCliPathDesc:
         'Percorso personalizzato dell\'eseguibile agy — incolla l\'output di "which agy" ("where agy" su Windows). Lascia vuoto per il rilevamento automatico. Salvato solo su questo dispositivo.',
+      opencodeCliPathName: 'Percorso CLI di OpenCode',
+      opencodeCliPathDesc:
+        'Percorso personalizzato dell\'eseguibile opencode — incolla l\'output di "which opencode" ("where opencode" su Windows). Lascia vuoto per il rilevamento automatico. Salvato solo su questo dispositivo.',
       cliPathMissing:
         'Questo percorso non esiste su questo dispositivo; verrà usato il rilevamento automatico.',
       autoContextCompactionBlockTitle: 'Compattazione contesto',
