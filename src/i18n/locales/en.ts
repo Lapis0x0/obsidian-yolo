@@ -170,7 +170,7 @@ export const en: TranslationKeys = {
       defaultChatModel: 'Default chat model',
       defaultChatModelDesc:
         'Choose the model you want to use for sidebar chat.',
-      autoTitle: 'Name conversations automatically',
+      autoTitle: 'Enable automatic conversation naming',
       autoTitleDesc:
         'Have a model title each conversation from its first message. When off, conversations stay untitled until you rename them.',
       chatTitleModel: 'Conversation title model',

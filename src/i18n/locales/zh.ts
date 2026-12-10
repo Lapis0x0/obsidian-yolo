@@ -145,7 +145,7 @@ export const zh: TranslationKeys = {
       title: '默认模型策略与提示词',
       defaultChatModel: '默认聊天模型',
       defaultChatModelDesc: '选择你想用于侧边栏聊天的模型。',
-      autoTitle: '自动命名对话',
+      autoTitle: '启用自动对话命名',
       autoTitleDesc:
         '发送首条消息时，用模型为对话生成标题。关闭后对话保持未命名，可手动重命名。',
       chatTitleModel: '对话命名模型',

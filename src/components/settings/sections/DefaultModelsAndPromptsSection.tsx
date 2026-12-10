@@ -182,7 +182,7 @@ export function DefaultModelsAndPromptsSection({
           <ObsidianSetting
             name={t(
               'settings.defaults.autoTitle',
-              'Name conversations automatically',
+              'Enable automatic conversation naming',
             )}
             desc={t('settings.defaults.autoTitleDesc')}
             className="yolo-models-select-card"

@@ -186,7 +186,7 @@ export const it: DeepPartial<TranslationKeys> = {
       defaultChatModel: 'Modello chat predefinito',
       defaultChatModelDesc:
         'Scegli il modello che vuoi usare per la chat nella barra laterale.',
-      autoTitle: 'Nomina automaticamente le conversazioni',
+      autoTitle: 'Abilita la denominazione automatica delle conversazioni',
       autoTitleDesc:
         'Un modello assegna un titolo a ogni conversazione dal primo messaggio. Se disattivato, le conversazioni restano senza titolo finché non le rinomini.',
       chatTitleModel: 'Modello per titolo conversazione',
