@@ -1007,11 +1007,10 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
               runtimeId: activeRuntimeId,
               currentFile: activeFile,
               currentFileViewState: activeViewState,
-              project: isFirstCliTurn(
+              firstTurn: isFirstCliTurn(
                 cliConversationController.getSnapshot().messages,
-              )
-                ? conversationProjectRef.current
-                : null,
+              ),
+              project: conversationProjectRef.current,
               settings,
             }),
           createOrTouchCliConversation,

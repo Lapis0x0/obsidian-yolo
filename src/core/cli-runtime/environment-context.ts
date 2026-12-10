@@ -8,6 +8,7 @@ import {
   renderCurrentFilePointerInjection,
   renderInjectedContext,
 } from '../../utils/chat/contextual-injections'
+import { expandPromptEmbeds } from '../../utils/llm/expand-prompt-embeds'
 import {
   type MemorySettingsLike,
   resolveMemoryIndexPaths,
@@ -23,26 +24,25 @@ export type BuildCliEnvironmentContextInput = {
   currentFile: TFile | null
   currentFileViewState?: CurrentFileViewState
   /**
-   * The conversation's project, passed only on the first turn
-   * ({@link isFirstCliTurn}); the settings resolve its memory path.
+   * Whether this turn opens the conversation ({@link isFirstCliTurn}): only
+   * then does the conversation-level context ride along.
    */
+  firstTurn: boolean
   project?: ChatProject | null
-  settings?: MemorySettingsLike
+  /** Supplies the global system prompt and the project memory path. */
+  settings?: MemorySettingsLike & { systemPrompt?: string }
 }
 
 /**
- * Tells a CLI agent which project the conversation belongs to. CLI agents
- * start at the vault root and are not restricted by the project's scope, so
- * this is guidance only: the folders to focus on, the project instruction
- * files below the root (the root ones the CLI already discovers itself), and
- * the project memory index when one exists.
- *
- * Sent once, on the conversation's first turn (see {@link isFirstCliTurn}).
- * It is conversation-level context, unlike the per-turn environment snapshot
- * it rides along with: the CLI keeps every turn in its own session history,
- * so repeating it would pile up identical copies. ACP runtimes have no system
+ * Whether a turn opens the conversation, and so carries the conversation-level
+ * context: the user's global system prompt and, in a project, which project it
+ * is. That context is sent once, unlike the per-turn environment snapshot it
+ * rides along with: the CLI keeps every turn in its own session history, so
+ * repeating it would pile up identical copies. ACP runtimes have no system
  * prompt to put it in, so the first turn is the one place every runtime
- * shares. A conversation moved into a project later is not told.
+ * shares. Like a YOLO agent's system prompt, it is fixed when the
+ * conversation starts: a later edit to the global prompt, or moving the
+ * conversation into a project, is not told.
  */
 export const isFirstCliTurn = (
   messages: readonly { role: string; id: string }[],
@@ -52,6 +52,13 @@ export const isFirstCliTurn = (
   return !firstUserMessage || firstUserMessage.id === rewrittenMessageId
 }
 
+/**
+ * Tells a CLI agent which project the conversation belongs to. CLI agents
+ * start at the vault root and are not restricted by the project's scope, so
+ * this is guidance only: the folders to focus on, the project instruction
+ * files below the root (the root ones the CLI already discovers itself), and
+ * the project memory index when one exists.
+ */
 export const renderCliProjectContext = ({
   app,
   project,
@@ -107,6 +114,7 @@ export const buildCliEnvironmentContext = async ({
   runtimeId,
   currentFile,
   currentFileViewState,
+  firstTurn,
   project,
   settings,
 }: BuildCliEnvironmentContextInput): Promise<ContentPart[]> => {
@@ -126,11 +134,26 @@ export const buildCliEnvironmentContext = async ({
     [...(currentFileContext ?? []), ...(browserContext ?? [])],
     app,
   )
-  if (project) {
-    parts.unshift({
-      type: 'text',
-      text: renderCliProjectContext({ app, project, settings }),
-    })
+  if (firstTurn) {
+    const conversationParts: ContentPart[] = []
+    // Same text, `![[Note]]` embeds expanded, and same tag as the global
+    // system prompt a YOLO agent receives.
+    const customInstruction = (
+      await expandPromptEmbeds(app, settings?.systemPrompt ?? '')
+    ).trim()
+    if (customInstruction) {
+      conversationParts.push({
+        type: 'text',
+        text: `<custom_instructions>\n${customInstruction}\n</custom_instructions>`,
+      })
+    }
+    if (project) {
+      conversationParts.push({
+        type: 'text',
+        text: renderCliProjectContext({ app, project, settings }),
+      })
+    }
+    parts.unshift(...conversationParts)
   }
 
   // Viewing an image file makes the current-file pointer contribute the

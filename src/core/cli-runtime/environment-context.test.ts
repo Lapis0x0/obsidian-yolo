@@ -64,6 +64,7 @@ describe('buildCliEnvironmentContext', () => {
         app,
         runtimeId: 'hermes',
         currentFile,
+        firstTurn: false,
         currentFileViewState: {
           kind: 'markdown-edit',
           visibleStartLine: 30,
@@ -112,10 +113,87 @@ describe('buildCliEnvironmentContext', () => {
         app: {} as App,
         runtimeId: 'grok',
         currentFile,
+        firstTurn: false,
       }),
     ).resolves.toEqual([
       { type: 'text', text: '# Current Context\nFile: Notes/diagram.png' },
     ])
+  })
+
+  describe('conversation-level context', () => {
+    const project = {
+      id: 'p1',
+      name: 'Thesis',
+      workspaceScope: { enabled: false, include: [], exclude: [] },
+      createdAt: 0,
+      updatedAt: 0,
+    }
+    const app = {
+      vault: {
+        getFileByPath: () => null,
+        getFolderByPath: () => null,
+        getRoot: () => ({ path: '/', children: [] }),
+        getAbstractFileByPath: () => null,
+      },
+    } as unknown as App
+    const settings = {
+      systemPrompt: '  Answer in Chinese.  ',
+      projects: [project],
+    }
+
+    beforeEach(() => {
+      mockedRenderCurrentFilePointerInjection.mockReturnValue([])
+      mockedRenderBrowserContextInjection.mockResolvedValue(null)
+      mockedRenderInjectedContext.mockResolvedValue([
+        { type: 'text', text: '# Current Context' },
+      ])
+    })
+
+    it('opens the first turn with the global system prompt, then the project', async () => {
+      const parts = await buildCliEnvironmentContext({
+        app,
+        runtimeId: 'codex',
+        currentFile: null,
+        firstTurn: true,
+        project,
+        settings,
+      })
+      expect(parts).toHaveLength(3)
+      expect(parts[0]).toEqual({
+        type: 'text',
+        text: '<custom_instructions>\nAnswer in Chinese.\n</custom_instructions>',
+      })
+      expect(parts[1]).toEqual({
+        type: 'text',
+        text: expect.stringContaining('YOLO project "Thesis"'),
+      })
+      expect(parts[2]).toEqual({ type: 'text', text: '# Current Context' })
+    })
+
+    it('leaves the global system prompt out when it is blank', async () => {
+      await expect(
+        buildCliEnvironmentContext({
+          app,
+          runtimeId: 'codex',
+          currentFile: null,
+          firstTurn: true,
+          settings: { systemPrompt: '   ' },
+        }),
+      ).resolves.toEqual([{ type: 'text', text: '# Current Context' }])
+    })
+
+    it('sends neither on a later turn', async () => {
+      await expect(
+        buildCliEnvironmentContext({
+          app,
+          runtimeId: 'codex',
+          currentFile: null,
+          firstTurn: false,
+          project,
+          settings,
+        }),
+      ).resolves.toEqual([{ type: 'text', text: '# Current Context' }])
+    })
   })
 })
 

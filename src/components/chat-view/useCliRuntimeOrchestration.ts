@@ -1184,12 +1184,11 @@ export function useCliRuntimeOrchestration({
               runtimeId: activeRuntimeId,
               currentFile: activeFile,
               currentFileViewState: activeViewState,
-              project: isFirstCliTurn(
+              firstTurn: isFirstCliTurn(
                 cliConversationController.getSnapshot().messages,
                 sourceMessage.id,
-              )
-                ? getConversationProject()
-                : null,
+              ),
+              project: getConversationProject(),
               settings,
             })
             rewriteResult = await rewriteCliConversationTurn({
