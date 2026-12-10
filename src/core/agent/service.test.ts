@@ -15,7 +15,6 @@ import {
   mergeVisibleMessages,
   resolveVisibleHistoryPrefix,
 } from './service'
-import { subagentRuntimeRegistry } from './subagent/runtime-registry'
 import { subagentTaskRegistry } from './subagent/task-registry'
 import type { SubagentTaskRecord } from './subagent/types'
 import { AgentRuntimeRunInput } from './types'
@@ -987,7 +986,7 @@ const makeCompletedSubagentResultMessage = (): ChatMessage => ({
 })
 
 const makeFailedSubagentTaskRecord = (): SubagentTaskRecord => {
-  const liveTranscript: ChatMessage[] = [
+  const transcript: ChatMessage[] = [
     {
       role: 'assistant',
       id: 'subagent-assistant-1',
@@ -1008,7 +1007,6 @@ const makeFailedSubagentTaskRecord = (): SubagentTaskRecord => {
     createdAt: 1,
     completedAt: 2,
     prompt: 'Investigate failure',
-    liveTranscript,
     activityLog: '[error] failed',
     abortController: new AbortController(),
     result: {
@@ -1020,6 +1018,7 @@ const makeFailedSubagentTaskRecord = (): SubagentTaskRecord => {
       toolUseCount: 0,
       prompt: 'Investigate failure',
       modelName: 'test-model',
+      transcript,
     },
   }
 }
@@ -1231,9 +1230,6 @@ describe('AgentSessionService dropConversation', () => {
       expect(internals.conversationEntries.has(record.conversationId)).toBe(
         false,
       )
-      expect(
-        subagentTaskRegistry.get(record.taskId)?.liveTranscript,
-      ).toBeUndefined()
       expect(
         subagentTaskRegistry.get(record.taskId)?.result?.transcript,
       ).toBeUndefined()
@@ -1586,7 +1582,7 @@ describe('AgentSessionService main activity summary', () => {
 })
 
 describe('AgentSessionService background subagent results', () => {
-  it('persists live transcript fallback before compacting completed registry records', () => {
+  it("carries a failed run's transcript into the parent before compacting the registry record", () => {
     const service = new AgentSessionService()
     const record = makeFailedSubagentTaskRecord()
     subagentTaskRegistry.register(record)
@@ -1606,11 +1602,8 @@ describe('AgentSessionService background subagent results', () => {
       expect(subagentResult).toMatchObject({
         role: 'subagent_result',
         taskId: record.taskId,
-        transcript: record.liveTranscript,
+        transcript: record.result?.transcript,
       })
-      expect(
-        subagentTaskRegistry.get(record.taskId)?.liveTranscript,
-      ).toBeUndefined()
       expect(
         subagentTaskRegistry.get(record.taskId)?.result?.transcript,
       ).toBeUndefined()
@@ -2343,187 +2336,113 @@ describe('AgentSessionService mid-run user message queue', () => {
   })
 })
 
-describe('AgentSessionService subagent approval routing', () => {
-  type FakeRuntime = {
-    findToolCall: jest.Mock
-    setToolCallResponse: jest.Mock
-    getMessages: jest.Mock
-  }
-
-  const makeFakeRuntime = (toolCallId: string): FakeRuntime => {
-    const messages: ChatMessage[] = [
-      {
-        role: 'tool',
-        id: 'tool-msg-1',
-        metadata: {},
-        toolCalls: [
-          {
-            request: {
-              id: toolCallId,
-              name: 'yolo_local__fs_edit',
-              arguments: undefined,
-            },
-            response: { status: ToolCallResponseStatus.PendingApproval },
-          },
-        ],
-      },
-    ]
-    return {
-      findToolCall: jest.fn().mockImplementation((id: string) => {
-        if (id !== toolCallId) return null
-        return {
-          toolMessage: messages[0],
-          toolCall: (messages[0] as Extract<ChatMessage, { role: 'tool' }>)
-            .toolCalls[0],
-        }
-      }),
-      setToolCallResponse: jest.fn().mockReturnValue(true),
-      getMessages: jest.fn().mockReturnValue(messages),
-    }
-  }
-
-  type FakeMcpManager = {
-    callTool: jest.Mock
-    allowToolForConversation: jest.Mock
-  }
-
-  const makeFakeMcpManager = (): FakeMcpManager => ({
-    callTool: jest.fn().mockResolvedValue({
-      status: ToolCallResponseStatus.Success,
-      data: { type: 'text', text: 'ok' },
-    }),
-    allowToolForConversation: jest.fn(),
-  })
-
-  const registerEntry = ({
-    taskId = 'sub_test',
-    toolCallId = 'tool-call-x',
-  }: { taskId?: string; toolCallId?: string } = {}) => {
-    const runtime = makeFakeRuntime(toolCallId)
-    const mcpManager = makeFakeMcpManager()
-    const resumeRun = jest.fn().mockResolvedValue(undefined)
-    subagentRuntimeRegistry.register({
-      taskId,
-      runtime: runtime as unknown as Parameters<
-        typeof subagentRuntimeRegistry.register
-      >[0]['runtime'],
-      mcpManager: mcpManager as unknown as Parameters<
-        typeof subagentRuntimeRegistry.register
-      >[0]['mcpManager'],
-      parentConversationId: 'conv-parent',
-      parentToolCallId: 'parent-call-1',
-      resumeRun,
-    })
-    return { taskId, toolCallId, runtime, mcpManager, resumeRun }
-  }
-
-  afterEach(() => {
-    for (const entry of subagentRuntimeRegistry.list()) {
-      subagentRuntimeRegistry.unregister(entry.taskId)
-    }
+describe('AgentSessionService subagent conversations', () => {
+  beforeEach(() => {
     runtimeInstances.length = 0
   })
 
-  it('approveToolCall routes to the subagent runtime, executes, and resumes', async () => {
-    const { toolCallId, runtime, mcpManager, resumeRun } = registerEntry()
+  /**
+   * A subagent runs as a headless conversation keyed by its task id. Its
+   * approvals go through the ordinary flow, but "allow for this chat" and the
+   * tool call itself are scoped to the parent conversation it names.
+   */
+  it("scopes a subagent conversation's approvals to its parent conversation", async () => {
     const service = new AgentSessionService()
-
-    const ok = await service.approveToolCall({
-      conversationId: 'irrelevant-parent-conv',
-      toolCallId,
+    const userMessage = makeUserMessage('u1', 'child task')
+    const allowToolForConversation = jest.fn()
+    const callTool = jest.fn().mockResolvedValue({
+      status: ToolCallResponseStatus.Success,
+      data: { type: 'text', text: 'ok' },
     })
 
-    expect(ok).toBe(true)
-    expect(mcpManager.callTool).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'yolo_local__fs_edit',
-        id: toolCallId,
-        conversationId: 'conv-parent',
+    const runPromise = service.run({
+      conversationId: 'sub_task',
+      loopConfig: { maxAutoIterations: 100 },
+      persistState: false,
+      activity: { kind: 'subagent', title: 'Child task' },
+      input: {
+        runKind: { kind: 'subagent', systemPrompt: 'sub' },
+        conversationId: 'sub_task',
+        toolApprovalConversationId: 'conv-parent',
+        messages: [userMessage],
+        model: { id: 'model-1' },
+        mcpManager: { callTool, allowToolForConversation },
+      } as unknown as AgentRuntimeRunInput,
+    })
+    const firstRuntime = runtimeInstances[0]
+    firstRuntime.emitSnapshot(
+      makeAssistantToolMessages({
+        userMessage,
+        responseStatus: ToolCallResponseStatus.PendingApproval,
+        toolName: 'yolo_local__fs_edit',
       }),
     )
-    // Two patches: PendingApproval -> Running, then Running -> Success.
-    expect(runtime.setToolCallResponse).toHaveBeenCalledTimes(2)
-    expect(runtime.setToolCallResponse).toHaveBeenNthCalledWith(1, toolCallId, {
-      status: ToolCallResponseStatus.Running,
-    })
-    expect(runtime.setToolCallResponse).toHaveBeenNthCalledWith(
-      2,
-      toolCallId,
-      expect.objectContaining({ status: ToolCallResponseStatus.Success }),
-    )
-    expect(resumeRun).toHaveBeenCalledTimes(1)
-  })
 
-  it('approveToolCall with allowForConversation scopes the allow to the parent conv', async () => {
-    const { toolCallId, mcpManager } = registerEntry()
-    const service = new AgentSessionService()
-
-    await service.approveToolCall({
-      conversationId: 'irrelevant',
-      toolCallId,
+    const approvePromise = service.approveToolCall({
+      conversationId: 'sub_task',
+      toolCallId: 'call-1',
       allowForConversation: true,
     })
 
-    expect(mcpManager.allowToolForConversation).toHaveBeenCalledWith(
+    await waitForRuntimeCount(2)
+    expect(allowToolForConversation).toHaveBeenCalledWith(
       'yolo_local__fs_edit',
       'conv-parent',
-      undefined,
-      [],
+      expect.anything(),
+      expect.anything(),
     )
+    expect(callTool).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'call-1', conversationId: 'conv-parent' }),
+    )
+
+    runtimeInstances[1].resolveRun()
+    expect(await approvePromise).toBe(true)
+    firstRuntime.resolveRun()
+    await runPromise
   })
 
-  it('rejectToolCall routes to the subagent runtime and resumes', () => {
-    const { toolCallId, runtime, mcpManager, resumeRun } = registerEntry()
+  it('rejects with the reason the caller gives', async () => {
     const service = new AgentSessionService()
+    const userMessage = makeUserMessage('u1', 'child task')
 
-    const ok = service.rejectToolCall({
-      conversationId: 'irrelevant',
-      toolCallId,
+    const runPromise = service.run({
+      conversationId: 'sub_reject',
+      loopConfig: { maxAutoIterations: 100 },
+      persistState: false,
+      input: {
+        runKind: { kind: 'subagent', systemPrompt: 'sub' },
+        conversationId: 'sub_reject',
+        messages: [userMessage],
+      } as unknown as AgentRuntimeRunInput,
     })
-
-    expect(ok).toBe(true)
-    expect(runtime.setToolCallResponse).toHaveBeenCalledWith(toolCallId, {
-      status: ToolCallResponseStatus.Rejected,
-      reason: 'The user rejected this tool call.',
-    })
-    expect(mcpManager.callTool).not.toHaveBeenCalled()
-    expect(resumeRun).toHaveBeenCalledTimes(1)
-  })
-
-  it('approveToolCall surfaces callTool errors as Error response', async () => {
-    const { toolCallId, runtime, mcpManager } = registerEntry()
-    mcpManager.callTool.mockRejectedValueOnce(new Error('boom'))
-    const service = new AgentSessionService()
-
-    await service.approveToolCall({
-      conversationId: 'irrelevant',
-      toolCallId,
-    })
-
-    const lastCall =
-      runtime.setToolCallResponse.mock.calls[
-        runtime.setToolCallResponse.mock.calls.length - 1
-      ]
-    expect(lastCall?.[1]).toEqual(
-      expect.objectContaining({
-        status: ToolCallResponseStatus.Error,
-        error: expect.stringContaining('boom'),
+    runtimeInstances[0].emitSnapshot(
+      makeAssistantToolMessages({
+        userMessage,
+        responseStatus: ToolCallResponseStatus.PendingApproval,
+        toolName: 'yolo_local__fs_edit',
       }),
     )
-  })
 
-  it('approveToolCall returns false when the runtime no longer hosts the call', async () => {
-    const { toolCallId, runtime } = registerEntry()
-    // Simulate a race: the call was already resolved before approve fired.
-    runtime.findToolCall.mockReturnValueOnce(null)
-    const service = new AgentSessionService()
-
-    const ok = await service.approveToolCall({
-      conversationId: 'irrelevant',
-      toolCallId,
+    expect(
+      service.rejectToolCall({
+        conversationId: 'sub_reject',
+        toolCallId: 'call-1',
+        reason: 'Tool approval timed out.',
+      }),
+    ).toBe(true)
+    const toolMessage = service
+      .getState('sub_reject')
+      .messages.find((message) => message.role === 'tool')
+    if (!toolMessage || toolMessage.role !== 'tool') {
+      throw new Error('expected a tool message')
+    }
+    expect(toolMessage.toolCalls[0].response).toEqual({
+      status: ToolCallResponseStatus.Rejected,
+      reason: 'Tool approval timed out.',
     })
 
-    expect(ok).toBe(false)
+    runtimeInstances[0].resolveRun()
+    await runPromise
   })
 })
 

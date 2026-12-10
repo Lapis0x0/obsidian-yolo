@@ -24,7 +24,7 @@ type SubagentDetailModalProps = {
   prompt?: string
   taskId?: string
   status: SubagentDisplayStatus
-  transcript?: ChatMessage[]
+  transcript?: readonly ChatMessage[]
   activityLines: string[]
   detailStats?: SubagentDetailStats
   isTranscriptLoading?: boolean

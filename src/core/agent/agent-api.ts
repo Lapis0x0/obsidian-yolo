@@ -842,7 +842,7 @@ type SnapshotTracker = {
   toolStatusById: Map<string, YoloAgentEvent & { type: 'tool' }>
 }
 
-function createEmptySnapshotTracker(): SnapshotTracker {
+export function createEmptySnapshotTracker(): SnapshotTracker {
   return {
     assistantTextById: new Map(),
     toolStatusById: new Map(),

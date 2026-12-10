@@ -23,13 +23,27 @@ import type {
 export function useAgentConversationState(
   agentService: Pick<AgentSessionService, 'subscribe' | 'getState'>,
   conversationId: string,
-): AgentConversationState {
+): AgentConversationState
+/**
+ * `null` 表示当前不该订阅任何会话：不读、不订阅，返回 null。订阅本身会让服务
+ * 为陌生 id 建一个空会话条目，所以「此刻没有活的会话」的调用方传 null，而不是
+ * 随便传一个 id。
+ */
+export function useAgentConversationState(
+  agentService: Pick<AgentSessionService, 'subscribe' | 'getState'>,
+  conversationId: string | null,
+): AgentConversationState | null
+export function useAgentConversationState(
+  agentService: Pick<AgentSessionService, 'subscribe' | 'getState'>,
+  conversationId: string | null,
+): AgentConversationState | null {
   const cacheRef = useRef<{
     conversationId: string
     state: AgentConversationState
   } | null>(null)
 
-  const getSnapshot = useCallback((): AgentConversationState => {
+  const getSnapshot = useCallback((): AgentConversationState | null => {
+    if (conversationId === null) return null
     if (
       !cacheRef.current ||
       cacheRef.current.conversationId !== conversationId
@@ -43,8 +57,9 @@ export function useAgentConversationState(
   }, [agentService, conversationId])
 
   const subscribe = useCallback(
-    (onStoreChange: () => void) =>
-      agentService.subscribe(
+    (onStoreChange: () => void) => {
+      if (conversationId === null) return () => undefined
+      return agentService.subscribe(
         conversationId,
         (state) => {
           cacheRef.current = { conversationId, state }
@@ -55,7 +70,8 @@ export function useAgentConversationState(
         // 回调收到，也会被缓存挡住——React 订阅后的快照复核读到的仍是
         // 缓存的旧值，错过的状态要等下一次发布才能自愈。补发让订阅建立
         // 时的最新状态立即刷进缓存，关闭这个丢更新窗口。
-      ),
+      )
+    },
     [agentService, conversationId],
   )
 

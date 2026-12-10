@@ -32,10 +32,6 @@ import type {
   AgentSessionService,
 } from './core/agent/service'
 import { subagentTaskRegistry } from './core/agent/subagent/task-registry'
-import {
-  countToolUses,
-  hasUnresolvedApproval,
-} from './core/agent/subagent/transcript-summary'
 import type { SubagentTaskRecord } from './core/agent/subagent/types'
 import {
   clearAllChatGPTOAuthServices,
@@ -195,7 +191,6 @@ import {
   prewarmLiteSkillRegistry,
   updateLiteSkillRegistrySettings,
 } from './core/skills/liteSkills'
-import type { ToolContext } from './core/tools/types'
 import {
   type AutoUpdatedCore,
   type AutoUpdatedItem,
@@ -1106,7 +1101,9 @@ export default class YoloPlugin extends Plugin {
         promptSourceWatcher: agentService.getPromptSourceWatcher(),
         runSubagent: async (input) => {
           const { runSubagent } = await import('./core/agent/subagent/runner')
-          return (runSubagent as NonNullable<ToolContext['runSubagent']>)(input)
+          return runSubagent(input as Parameters<typeof runSubagent>[0], {
+            agentService,
+          })
         },
         resolveModuleFileTextRenderer: (extension) =>
           this.moduleFileTextRendererRegistry.resolve(extension),
@@ -1474,11 +1471,6 @@ export default class YoloPlugin extends Plugin {
         this.latestBackgroundActivities = new Map(activities)
         this.updateBackgroundStatusBar()
       })
-    const unsubscribeSubagentTasks = subagentTaskRegistry.subscribe(
-      (records) => {
-        this.syncSubagentBackgroundActivities(records)
-      },
-    )
     let isActive = true
     let unsubscribeAgentSummaries: (() => void) | null = null
     void this.warmupAgentService()
@@ -1498,7 +1490,6 @@ export default class YoloPlugin extends Plugin {
     this.register(() => {
       isActive = false
       unsubscribeActivities()
-      unsubscribeSubagentTasks()
       unsubscribeAgentSummaries?.()
       this.backgroundStatusBarItem = null
       this.backgroundStatusBarRing = null
@@ -1543,12 +1534,7 @@ export default class YoloPlugin extends Plugin {
             : this.t('statusBar.agentStatusRunning', '运行中')),
         status: summary.isWaitingApproval ? 'waiting' : 'running',
         updatedAt: Date.now(),
-        action: summary.activity?.kind.startsWith('module:')
-          ? undefined
-          : {
-              type: 'open-conversation',
-              conversationId: summary.conversationId,
-            },
+        action: this.resolveAgentActivityAction(summary),
       })
     }
 
@@ -1563,55 +1549,28 @@ export default class YoloPlugin extends Plugin {
     }
   }
 
-  /** Running subagents run outside any conversation's run summary, so they
-   * get rows of their own; a row opens that subagent's detail (#645). */
-  private syncSubagentBackgroundActivities(
-    records: SubagentTaskRecord[],
-  ): void {
-    const registry = this.getBackgroundActivityRegistry()
-    const nextActivityIds = new Set<string>()
-
-    for (const record of records) {
-      if (record.status !== 'running') {
-        continue
-      }
-      const id = `subagent:${record.taskId}`
-      nextActivityIds.add(id)
-      const transcript = record.liveTranscript ?? []
-      const isWaitingApproval = hasUnresolvedApproval(transcript)
-      registry.upsert({
-        id,
-        kind: 'subagent',
-        title: record.title,
-        detail: isWaitingApproval
-          ? this.t(
-              'statusBar.subagentStatusWaitingApproval',
-              '子 Agent · 待审批',
-            )
-          : this.t(
-              'statusBar.subagentStatusRunning',
-              '子 Agent · 已调用 {count} 次工具',
-            ).replace('{count}', String(countToolUses(transcript))),
-        status: isWaitingApproval ? 'waiting' : 'running',
-        updatedAt: Date.now(),
-        action: {
-          type: 'callback',
-          run: () => {
-            void this.openSubagentDetail(record)
-          },
-        },
-      })
+  /**
+   * A conversation's row reopens it. A subagent's conversation is headless and
+   * has no view of its own, so its row opens that subagent's detail in the
+   * parent conversation instead (#645); a module's run has nothing to open.
+   */
+  private resolveAgentActivityAction(
+    summary: AgentConversationRunSummary,
+  ): BackgroundActivity['action'] {
+    const kind = summary.activity?.kind
+    if (kind === 'subagent') {
+      const record = subagentTaskRegistry.get(summary.conversationId)
+      return record
+        ? {
+            type: 'callback',
+            run: () => {
+              void this.openSubagentDetail(record)
+            },
+          }
+        : undefined
     }
-
-    for (const activityId of this.latestBackgroundActivities.keys()) {
-      if (!activityId.startsWith('subagent:')) {
-        continue
-      }
-      if (nextActivityIds.has(activityId)) {
-        continue
-      }
-      registry.remove(activityId)
-    }
+    if (kind?.startsWith('module:')) return undefined
+    return { type: 'open-conversation', conversationId: summary.conversationId }
   }
 
   private async openSubagentDetail(record: SubagentTaskRecord): Promise<void> {

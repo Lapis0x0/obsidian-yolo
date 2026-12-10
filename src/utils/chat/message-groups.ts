@@ -5,7 +5,7 @@ import {
 } from '../../types/chat'
 
 export function groupAssistantAndToolMessages(
-  messages: ChatMessage[],
+  messages: readonly ChatMessage[],
   assistantGroupBoundaryMessageIds: readonly string[] = [],
 ): (ChatUserMessage | AssistantToolMessageGroup)[] {
   const breakBeforeMessageIdSet = new Set(assistantGroupBoundaryMessageIds)

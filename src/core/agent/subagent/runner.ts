@@ -10,14 +10,20 @@ import type {
 import { ToolCallResponseStatus } from '../../../types/tool-call.types'
 import { collectTotalAssistantUsage } from '../../../utils/chat/llmUsage'
 import { formatErrorMessageWithCauses } from '../../../utils/error-message'
-import { runWithBackgroundExecution } from '../../background/backgroundExecutionController'
 import type { BaseLLMProvider } from '../../llm/base'
-import { type YoloAgentEvent, conversationStateToEvents } from '../agent-api'
+import {
+  type YoloAgentEvent,
+  conversationStateToEvents,
+  createEmptySnapshotTracker,
+} from '../agent-api'
 import { backgroundTaskCompletionBus } from '../background-task/completion-bus'
 import { resolveAutoContextCompactionInput } from '../compaction'
 import { liveTaskStreamBus } from '../live-stream/taskStreamBus'
-import { NativeAgentRuntime } from '../native-runtime'
-import type { AgentConversationState } from '../service'
+import type {
+  AgentConversationState,
+  AgentRunActivity,
+  AgentSessionService,
+} from '../service'
 import type { AgentRuntimeLoopConfig, AgentRuntimeRunInput } from '../types'
 
 import {
@@ -25,7 +31,6 @@ import {
   buildSubagentSystemPrompt,
 } from './constants'
 import type { SubagentParentContext } from './parent-context'
-import { subagentRuntimeRegistry } from './runtime-registry'
 import { subagentTaskRegistry } from './task-registry'
 import { filterAllowedToolsForSubagent } from './tool-filter'
 import { countToolUses, hasUnresolvedApproval } from './transcript-summary'
@@ -66,49 +71,34 @@ export function hasUnsettledApprovalBatch(messages: ChatMessage[]): boolean {
   )
 }
 
-/**
- * NativeAgentRuntime keeps assistant/tool messages in its own transcript
- * across repeated `run()` calls. A continuation must therefore reuse only
- * the original request-message prefix; feeding the runtime snapshot back as
- * `input.messages` would append the same transcript twice on the next LLM
- * request and produce an invalid assistant/tool sequence.
- */
-export function buildSubagentContinuationInput(
-  input: AgentRuntimeRunInput,
-): AgentRuntimeRunInput {
-  return {
-    ...input,
-    requestMessages: input.requestMessages ?? input.messages,
-  }
-}
+/** Auto-reject window for paused subagent tool calls. */
+const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000
+
+const APPROVAL_TIMEOUT_REASON =
+  'Tool approval timed out: the user did not respond within 5 minutes, so this call was auto-rejected. Try a different approach or summarise the situation in your final reply so the user can take over.'
 
 /**
- * Auto-reject every still-pending tool call on the runtime's last tool
- * message. Used as the 5-minute timeout fallback so a paused subagent does
- * not stall forever if the user never gets around to approving. The error
- * text is intentionally explicit so the model has enough context to decide
- * whether to retry differently or surface the situation to the user.
- *
- * Exported for unit tests; production callers should let the runner's
- * approval gate trigger this on its `setTimeout`.
+ * Reject every call of the paused batch that still waits for the user. The
+ * 5-minute fallback for a subagent nobody answers: rejecting the whole batch
+ * rather than one call, since the model's best move is usually to abandon it
+ * and re-plan, and the reason says why so it can.
  */
-export function autoRejectPendingApprovals(runtime: NativeAgentRuntime): void {
-  const snapshot = runtime.getSnapshot()
-  const last = snapshot.messages.at(-1)
+export function rejectPendingApprovals(
+  agentService: Pick<AgentSessionService, 'getState' | 'rejectToolCall'>,
+  taskId: string,
+): void {
+  const last = agentService.getState(taskId).messages.at(-1)
   if (!last || last.role !== 'tool') return
   for (const toolCall of last.toolCalls) {
     if (toolCall.response.status === ToolCallResponseStatus.PendingApproval) {
-      runtime.setToolCallResponse(toolCall.request.id, {
-        status: ToolCallResponseStatus.Error,
-        error:
-          'Tool approval timed out: the user did not respond within 5 minutes, so this call was auto-rejected. Try a different approach or summarise the situation in your final reply so the user can take over.',
+      agentService.rejectToolCall({
+        conversationId: taskId,
+        toolCallId: toolCall.request.id,
+        reason: APPROVAL_TIMEOUT_REASON,
       })
     }
   }
 }
-
-/** Auto-reject window for paused subagent tool calls. */
-const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000
 
 function extractLastAssistantText(messages: ChatMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -193,12 +183,52 @@ function projectSubagentEvent({
   return undefined
 }
 
+/**
+ * Resolves once the subagent's conversation satisfies `predicate` — checked
+ * against its current state first, then on every state the service
+ * publishes — or once the task is aborted.
+ */
+function waitForConversation(
+  agentService: AgentSessionService,
+  taskId: string,
+  signal: AbortSignal,
+  predicate: (state: AgentConversationState) => boolean,
+): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false
+    let unsubscribe: (() => void) | null = null
+    const finish = () => {
+      if (settled) return
+      settled = true
+      unsubscribe?.()
+      signal.removeEventListener('abort', finish)
+      resolve()
+    }
+    signal.addEventListener('abort', finish, { once: true })
+    unsubscribe = agentService.subscribe(taskId, (state) => {
+      if (predicate(state)) finish()
+    })
+    if (settled) unsubscribe()
+  })
+}
+
+/**
+ * Runs a delegated task as a headless conversation of the session service,
+ * keyed by its task id — the same kind of conversation `AgentRunApi` runs for
+ * modules. The service owns everything a conversation's run needs: state
+ * publishing (token deltas stay in the assistant render stream, snapshots
+ * only at semantic boundaries), tool approvals, and the background-activity
+ * summary. What is left here is what makes it a subagent: driving the turn
+ * through approval pauses, and handing the outcome back to the parent.
+ */
 async function runChildAgent(
   record: SubagentTaskRecord,
   parent: SubagentParentContext,
   childModel: RunSubagentParams['childModel'],
+  agentService: AgentSessionService,
 ): Promise<void> {
   const startedAt = record.createdAt
+  const taskId = record.taskId
   const childUserMessage: ChatUserMessage = {
     role: 'user',
     id: uuidv4(),
@@ -207,23 +237,14 @@ async function runChildAgent(
     mentionables: [],
   }
 
-  const childAllowedToolNames = filterAllowedToolsForSubagent(
-    parent.allowedToolNames,
-  )
-
   const loopConfig: AgentRuntimeLoopConfig = {
     maxAutoIterations: SUBAGENT_MAX_AUTO_ITERATIONS,
   }
-
-  const runtime = new NativeAgentRuntime(loopConfig)
-  const abortController = record.abortController
+  const activity: AgentRunActivity = { kind: 'subagent', title: record.title }
+  const abortSignal = record.abortController.signal
   const parentToolCallId = record.source.toolCallId
   const activityLines: string[] = []
-  type Tracker = Parameters<typeof conversationStateToEvents>[0]['previous']
-  let previous: Tracker = {
-    assistantTextById: new Map(),
-    toolStatusById: new Map(),
-  }
+  let previous = createEmptySnapshotTracker()
 
   liveTaskStreamBus.push({
     type: 'status',
@@ -238,12 +259,12 @@ async function runChildAgent(
     apiType: childModel.apiType,
     messages: [childUserMessage],
     requestMessages: [childUserMessage],
-    conversationId: record.taskId,
+    conversationId: taskId,
     sourceUserMessageId: childUserMessage.id,
     assistantId: parent.assistantId,
     requestContextBuilder: parent.requestContextBuilder,
     mcpManager: parent.mcpManager,
-    allowedToolNames: childAllowedToolNames,
+    allowedToolNames: filterAllowedToolsForSubagent(parent.allowedToolNames),
     toolPreferences: parent.toolPreferences,
     builtinCapabilityPreferences: parent.builtinCapabilityPreferences,
     toolServerPreferences: parent.toolServerPreferences,
@@ -251,7 +272,7 @@ async function runChildAgent(
     allowedSkillPaths: parent.allowedSkillPaths,
     reasoningLevel: parent.reasoningLevel,
     requestParams: parent.requestParams,
-    abortSignal: abortController.signal,
+    abortSignal,
     runKind: {
       kind: 'subagent',
       systemPrompt: buildSubagentSystemPrompt(parent.modeEnvironmentPrompt),
@@ -268,115 +289,90 @@ async function runChildAgent(
       model: childModel.model,
     }),
   }
+  const run = (input: AgentRuntimeRunInput) =>
+    agentService.run({
+      conversationId: taskId,
+      input,
+      loopConfig,
+      persistState: false,
+      activity,
+    })
 
-  const unsubscribe = runtime.subscribe((snapshot) => {
-    const state: AgentConversationState = {
-      conversationId: record.taskId,
-      status: abortController.signal.aborted ? 'aborted' : 'running',
-      messages: snapshot.messages,
-      compaction: snapshot.compaction,
-      pendingCompactionAnchorMessageId:
-        snapshot.pendingCompactionAnchorMessageId,
-    }
-    subagentTaskRegistry.update(record.taskId, {
-      liveTranscript: snapshot.messages,
-    })
-    const nextEvents = conversationStateToEvents({
-      state,
-      sourceUserMessageId: childUserMessage.id,
-      previous,
-    })
-    previous = nextEvents.nextTracker
-    for (const event of nextEvents.events) {
-      projectSubagentEvent({
-        event,
-        parentToolCallId,
-        activityLines,
+  // Structural states only: the service keeps token deltas out of them, so
+  // this projects tool activity at message boundaries, never per token.
+  const unsubscribe = agentService.subscribe(
+    taskId,
+    (state) => {
+      const nextEvents = conversationStateToEvents({
+        // Each pause for approval settles a run; the subagent itself is
+        // still running until this driver says otherwise.
+        state: {
+          ...state,
+          status: abortSignal.aborted ? 'aborted' : 'running',
+        },
+        sourceUserMessageId: childUserMessage.id,
+        previous,
       })
-    }
-  })
-
-  // While the runtime is paused on a PendingApproval tool call, this promise
-  // gates the next loop iteration. Resolved by `resumeRun` (called from
-  // `AgentSessionService.approveToolCall` / `rejectToolCall` after they patch the
-  // runtime's tool call response). Recreated for each pause so multiple
-  // sequential approvals work.
-  let approvalResolver: (() => void) | null = null
-  const wakeApprovalGate = (): void => {
-    if (approvalResolver) {
-      approvalResolver()
-      approvalResolver = null
-    }
-  }
-  const resumeRun = async (): Promise<void> => {
-    if (!hasUnsettledApprovalBatch(runtime.getSnapshot().messages)) {
-      wakeApprovalGate()
-    }
-  }
-
-  // If the user aborts the whole subagent while it's paused on approval, wake
-  // the loop so it can exit promptly.
-  const abortListener = () => {
-    wakeApprovalGate()
-  }
-  abortController.signal.addEventListener('abort', abortListener, {
-    once: true,
-  })
-
-  subagentRuntimeRegistry.register({
-    taskId: record.taskId,
-    runtime,
-    mcpManager: parent.mcpManager,
-    parentConversationId: record.conversationId,
-    parentToolCallId,
-    resumeRun,
-  })
+      previous = nextEvents.nextTracker
+      for (const event of nextEvents.events) {
+        projectSubagentEvent({ event, parentToolCallId, activityLines })
+      }
+    },
+    { emitCurrent: false },
+  )
 
   try {
-    let nextRunInput: AgentRuntimeRunInput = runInput
-    while (true) {
-      await runWithBackgroundExecution(() => runtime.run(nextRunInput))
-      const snapshotAfterRun = runtime.getSnapshot()
-      if (
-        abortController.signal.aborted ||
-        !hasUnresolvedApproval(snapshotAfterRun.messages)
-      ) {
-        break
+    await run(runInput)
+    while (!abortSignal.aborted) {
+      const settled = agentService.getState(taskId)
+      if (settled.status === 'error') {
+        throw new Error(settled.errorMessage ?? 'Subagent run failed.')
       }
-      // Subagent paused on a tool that needs the user's approval. Wait for
-      // the SubagentCard's approval block to resolve it, then resume with
-      // the patched messages as the continuation input.
-      const timeoutHandle = setTimeout(() => {
-        // 5-minute fallback: if the user has not approved/rejected, mark every
-        // still-pending tool call as Error with a structured message so the
-        // model can read "why it failed" and try a different approach. We
-        // reject the whole batch (rather than just one) because we cannot
-        // know which call the user was on the fence about, and the model's
-        // best move is usually to abandon the batch and re-plan.
-        autoRejectPendingApprovals(runtime)
-        void resumeRun()
-      }, APPROVAL_TIMEOUT_MS)
+      if (!hasUnresolvedApproval(settled.messages)) break
+
+      // Paused on a call that needs the user. Wait until every call of the
+      // batch is decided and done, giving up after the timeout.
+      const timeoutHandle = setTimeout(
+        () => rejectPendingApprovals(agentService, taskId),
+        APPROVAL_TIMEOUT_MS,
+      )
       try {
-        await new Promise<void>((resolve) => {
-          approvalResolver = resolve
-        })
+        await waitForConversation(
+          agentService,
+          taskId,
+          abortSignal,
+          (state) => !hasUnsettledApprovalBatch(state.messages),
+        )
       } finally {
         clearTimeout(timeoutHandle)
       }
-      if (abortController.signal.aborted) {
-        break
+      if (abortSignal.aborted) break
+
+      // Approving the batch's last call carries the turn on by itself
+      // (`approveToolCall`); rejecting it leaves the turn to this driver.
+      if (agentService.isRunning(taskId)) {
+        await waitForConversation(
+          agentService,
+          taskId,
+          abortSignal,
+          (state) => state.status !== 'running',
+        )
+        continue
       }
-      nextRunInput = buildSubagentContinuationInput(runInput)
+      await run({
+        ...runInput,
+        messages: agentService.getState(taskId).messages,
+        requestMessages: undefined,
+      })
     }
 
-    const snapshot = runtime.getSnapshot()
-    const finalMessages = snapshot.messages
+    const finalMessages = agentService.getState(taskId).messages
     const content = extractLastAssistantText(finalMessages)
     const completedEventText =
       projectSubagentEvent({
         event: {
           type: 'completed',
-          conversationId: record.taskId,
+          conversationId: taskId,
           text: content,
         },
         parentToolCallId,
@@ -384,8 +380,8 @@ async function runChildAgent(
       }) ?? content
     const completedAt = Date.now()
     const result: SubagentResult = {
-      taskId: record.taskId,
-      status: abortController.signal.aborted ? 'aborted' : 'completed',
+      taskId,
+      status: abortSignal.aborted ? 'aborted' : 'completed',
       content: completedEventText,
       activityLog: activityLines.join('\n'),
       durationMs: completedAt - startedAt,
@@ -396,15 +392,14 @@ async function runChildAgent(
       transcript: finalMessages,
     }
 
-    subagentTaskRegistry.update(record.taskId, {
+    subagentTaskRegistry.update(taskId, {
       status: result.status,
       completedAt,
-      liveTranscript: finalMessages,
       result,
     })
   } catch (error) {
     const completedAt = Date.now()
-    const status = abortController.signal.aborted ? 'aborted' : 'failed'
+    const status = abortSignal.aborted ? 'aborted' : 'failed'
     const errorMessage = formatErrorMessageWithCauses(error)
     appendActivityLine(
       activityLines,
@@ -416,13 +411,13 @@ async function runChildAgent(
       toolCallId: parentToolCallId,
       status: 'done',
     })
-    subagentTaskRegistry.update(record.taskId, {
+    subagentTaskRegistry.update(taskId, {
       status,
       completedAt,
       error: errorMessage,
       activityLog: activityLines.join('\n'),
       result: {
-        taskId: record.taskId,
+        taskId,
         status,
         content: errorMessage,
         activityLog: activityLines.join('\n'),
@@ -430,20 +425,17 @@ async function runChildAgent(
         toolUseCount: 0,
         prompt: record.prompt,
         modelName: childModel.model.name ?? childModel.model.model,
+        transcript: agentService.getState(taskId).messages,
       },
     })
   } finally {
-    subagentRuntimeRegistry.unregister(record.taskId)
-    abortController.signal.removeEventListener('abort', abortListener)
-    // Defensive: if the loop is still sleeping in `await new Promise(...)`,
-    // ensure the gate is resolved so we don't leak the promise on the
-    // exception path either.
-    wakeApprovalGate()
+    unsubscribe()
+    // The transcript now lives on the task's result; the conversation, its
+    // render streams and its background-activity row go.
+    agentService.dropConversation(taskId)
   }
 
-  unsubscribe()
-
-  const updatedRecord = subagentTaskRegistry.get(record.taskId)
+  const updatedRecord = subagentTaskRegistry.get(taskId)
   if (updatedRecord && updatedRecord.status !== 'running') {
     backgroundTaskCompletionBus.pushCompleted({
       kind: 'subagent',
@@ -456,6 +448,7 @@ async function runChildAgent(
 
 export async function runSubagent(
   params: RunSubagentParams,
+  { agentService }: { agentService: AgentSessionService },
 ): Promise<SubagentAcceptedResult> {
   const {
     description,
@@ -501,7 +494,7 @@ export async function runSubagent(
 
   subagentTaskRegistry.register(record)
 
-  void runChildAgent(record, parent, childModel).catch(() => {
+  void runChildAgent(record, parent, childModel, agentService).catch(() => {
     // Errors are persisted on the record; avoid unhandled rejection.
   })
 

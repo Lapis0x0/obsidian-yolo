@@ -1,6 +1,6 @@
 import cx from 'clsx'
 import { Bot, Check, Square, X } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { useLanguage } from '../../../contexts/language-context'
@@ -32,6 +32,8 @@ type SubagentCardViewProps = {
   activityLines?: string[]
   detailStats?: SubagentDetailStats
   isTranscriptLoading?: boolean
+  /** The card's root, for callers that need its window (timers in a popout). */
+  cardRef?: RefObject<HTMLDivElement>
   footer?: ReactNode
   onAbort?: () => void
   onDetailOpenChange?: (isOpen: boolean) => void
@@ -100,6 +102,7 @@ export function SubagentCardView({
   activityLines = [],
   detailStats,
   isTranscriptLoading = false,
+  cardRef: externalCardRef,
   footer,
   onAbort,
   onDetailOpenChange,
@@ -111,7 +114,8 @@ export function SubagentCardView({
   const [detailContainer, setDetailContainer] = useState<HTMLElement | null>(
     null,
   )
-  const cardRef = useRef<HTMLDivElement | null>(null)
+  const ownCardRef = useRef<HTMLDivElement>(null)
+  const cardRef = externalCardRef ?? ownCardRef
 
   const setModalOpen = (isOpen: boolean) => {
     setIsModalOpen(isOpen)
@@ -191,7 +195,7 @@ export function SubagentCardView({
           prompt={prompt}
           taskId={taskId}
           status={status}
-          transcript={transcript ? [...transcript] : undefined}
+          transcript={transcript}
           activityLines={activityLines}
           detailStats={detailStats}
           isTranscriptLoading={isTranscriptLoading}

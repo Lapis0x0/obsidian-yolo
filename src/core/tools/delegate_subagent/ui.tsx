@@ -45,7 +45,7 @@ const extractSyntheticLiveTaskOutput = (
  * dragging it into `core/tools/` would pull UI dependencies into core). This
  * file only adapts `ToolRendererProps` into `SubagentCard`'s existing prop
  * shape (those props — `toolCallId`, `response`,
- * `conversationId`, `args`, `subagentResult`, `initialStdout`/
+ * `args`, `subagentResult`, `initialStdout`/
  * `initialStderr`, `onAbort` — are all plain values or callbacks the caller
  * can hand in; nothing here needs message-tree/navigation state directly).
  *
@@ -58,7 +58,6 @@ const render = ({
   toolCallId,
   request,
   response,
-  conversationId,
   subagentResult,
   onAbort,
 }: ToolRendererProps): ReactNode => {
@@ -74,7 +73,6 @@ const render = ({
     <SubagentCard
       toolCallId={toolCallId}
       response={response}
-      conversationId={conversationId}
       args={extractSubagentArgs(request.arguments)}
       subagentResult={subagentResult}
       initialStdout={syntheticLiveTaskOutput.stdout}

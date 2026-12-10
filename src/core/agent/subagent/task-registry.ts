@@ -44,7 +44,6 @@ export class SubagentTaskRegistry {
     this.tasks.set(taskId, {
       ...existing,
       abortController: new AbortController(),
-      liveTranscript: undefined,
       result: compactResult,
     })
     this.compactedTaskIds.add(taskId)

@@ -70,10 +70,6 @@ import {
   type SubagentParentContext,
   buildSubagentParentContext,
 } from './subagent/parent-context'
-import {
-  type SubagentRuntimeEntry,
-  subagentRuntimeRegistry,
-} from './subagent/runtime-registry'
 import { subagentTaskRegistry } from './subagent/task-registry'
 import type { SubagentTaskRecord } from './subagent/types'
 import { SystemPromptSnapshotStore } from './systemPromptSnapshotStore'
@@ -98,7 +94,8 @@ export type AgentConversationState = {
 }
 
 export type AgentRunActivity = {
-  kind: `module:${string}`
+  /** `subagent` marks a delegated child run, headless like a module's. */
+  kind: `module:${string}` | 'subagent'
   title: string
   detail?: string
 }
@@ -240,7 +237,7 @@ function buildSubagentResultMessage(
     usage: result?.usage,
     prompt: result?.prompt ?? record.prompt,
     modelName: result?.modelName,
-    transcript: result?.transcript ?? record.liveTranscript,
+    transcript: result?.transcript,
     delegateAssistantMessageId:
       record.source.type === 'llm_tool_call'
         ? record.source.assistantMessageId
@@ -1476,17 +1473,6 @@ export class AgentSessionService {
     toolCallId: string
     allowForConversation?: boolean
   }): Promise<boolean> {
-    // If this toolCallId belongs to a running subagent, route the approval
-    // into that subagent's runtime instead of the parent conversation.
-    const subagentEntry = subagentRuntimeRegistry.findByToolCallId(toolCallId)
-    if (subagentEntry) {
-      return this.approveSubagentToolCall(
-        subagentEntry,
-        toolCallId,
-        allowForConversation,
-      )
-    }
-
     const located = this.findToolCall(conversationId, toolCallId)
     if (!located) {
       return false
@@ -1507,6 +1493,11 @@ export class AgentSessionService {
     if (!lastRunInput || !lastLoopConfig) {
       return false
     }
+    // Whose approvals this run's calls fall under. A subagent's run names its
+    // parent conversation, so "allow for this chat" covers parent and child
+    // alike — the same scope the tool gateway applies before asking.
+    const approvalScopeId =
+      lastRunInput.toolApprovalConversationId ?? conversationId
 
     if (
       isBlockedTerminalCommandRequest(
@@ -1554,7 +1545,7 @@ export class AgentSessionService {
       } else {
         lastRunInput.mcpManager.allowToolForConversation(
           toolCall.request.name,
-          conversationId,
+          approvalScopeId,
           getToolCallArgumentsObject(toolCall.request.arguments),
           getExtraAllowanceKeysForRequest(toolCall.request),
         )
@@ -1599,7 +1590,7 @@ export class AgentSessionService {
             name: toolCall.request.name,
             args: toolArgs,
             id: toolCall.request.id,
-            conversationId,
+            conversationId: approvalScopeId,
             conversationMessages: runningMessages,
             roundId: toolMessage.id,
             chatModelId: lastRunInput.model.id,
@@ -1807,141 +1798,23 @@ export class AgentSessionService {
   rejectToolCall({
     conversationId,
     toolCallId,
+    reason = 'The user rejected this tool call.',
   }: {
     conversationId: string
     toolCallId: string
+    /** What the model reads as the call's result. */
+    reason?: string
   }): boolean {
-    const subagentEntry = subagentRuntimeRegistry.findByToolCallId(toolCallId)
-    if (subagentEntry) {
-      return this.rejectSubagentToolCall(subagentEntry, toolCallId)
-    }
-
     return Boolean(
       this.updateToolCallResponse({
         conversationId,
         toolCallId,
         response: {
           status: ToolCallResponseStatus.Rejected,
-          reason: 'The user rejected this tool call.',
+          reason,
         },
       }),
     )
-  }
-
-  /**
-   * Approve a tool call that belongs to a running subagent. Executes the tool
-   * via `mcpManager.callTool` (using the parent conversation as the approval
-   * scope so per-conversation allows persist there), patches the result back
-   * into the subagent's runtime, then resumes the subagent's loop.
-   *
-   * Mirrors the parent-conversation flow in `approveToolCall` but targets the
-   * subagent runtime in `subagentRuntimeRegistry` instead of restarting the
-   * parent run.
-   */
-  private async approveSubagentToolCall(
-    entry: SubagentRuntimeEntry,
-    toolCallId: string,
-    allowForConversation: boolean,
-  ): Promise<boolean> {
-    const located = entry.runtime.findToolCall(toolCallId)
-    if (!located) {
-      return false
-    }
-    if (
-      located.toolCall.response.status !==
-      ToolCallResponseStatus.PendingApproval
-    ) {
-      return false
-    }
-
-    const { request } = located.toolCall
-
-    // Subagents use `DEFAULT_BLOCKED_PREFIXES` (the runtime does not pass a
-    // custom blockedCommandPrefixes through `runner.ts`), so re-check with
-    // the same default here for consistency with the parent path.
-    if (isBlockedTerminalCommandRequest(request, undefined)) {
-      entry.runtime.setToolCallResponse(toolCallId, {
-        status: ToolCallResponseStatus.Error,
-        error:
-          'Terminal command rejected because it matches a blocked command prefix.',
-      })
-      await entry.resumeRun()
-      return true
-    }
-
-    if (allowForConversation) {
-      // Scope the per-conversation allow to the parent conversation so the
-      // user's "allow for this chat" decision applies uniformly to both the
-      // parent and any subagents it dispatches.
-      entry.mcpManager.allowToolForConversation(
-        request.name,
-        entry.parentConversationId,
-        getToolCallArgumentsObject(request.arguments),
-        getExtraAllowanceKeysForRequest(request),
-      )
-    }
-
-    entry.runtime.setToolCallResponse(toolCallId, {
-      status: ToolCallResponseStatus.Running,
-    })
-
-    const toolArgs = getToolCallArgumentsObject(request.arguments)
-    let result: ToolCallResponse
-    try {
-      result = await runWithBackgroundExecution(() =>
-        entry.mcpManager.callTool({
-          name: request.name,
-          args: toolArgs,
-          id: request.id,
-          conversationId: entry.parentConversationId,
-          conversationMessages: entry.runtime.getMessages(),
-          roundId: located.toolMessage.id,
-          // Same snapshot the parent path reads: a subagent inherits the
-          // parent mode's capability grant, so its approved calls must too.
-          capabilityForceEnabled:
-            request.metadata?.executionConstraints?.capabilityForceEnabled,
-        }),
-      )
-    } catch (error) {
-      result = {
-        status: ToolCallResponseStatus.Error,
-        error: formatErrorMessageWithCauses(error),
-      }
-    }
-
-    entry.runtime.setToolCallResponse(toolCallId, result)
-    await entry.resumeRun()
-    return true
-  }
-
-  /**
-   * Reject a subagent tool call. Patches the runtime and wakes the subagent
-   * loop — the model will see a `Rejected` tool result on next continuation
-   * and decide how to proceed (retry differently, give up, etc.).
-   */
-  private rejectSubagentToolCall(
-    entry: SubagentRuntimeEntry,
-    toolCallId: string,
-  ): boolean {
-    const located = entry.runtime.findToolCall(toolCallId)
-    if (!located) {
-      return false
-    }
-    if (
-      located.toolCall.response.status !==
-      ToolCallResponseStatus.PendingApproval
-    ) {
-      return false
-    }
-
-    const patched = entry.runtime.setToolCallResponse(toolCallId, {
-      status: ToolCallResponseStatus.Rejected,
-      reason: 'The user rejected this tool call.',
-    })
-    if (patched) {
-      void entry.resumeRun()
-    }
-    return patched
   }
 
   abortToolCall({

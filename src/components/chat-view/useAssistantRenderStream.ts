@@ -261,3 +261,71 @@ export function useAssistantStreamedReasoning({
   }
   return { reasoning: sampled ?? reasoning, reasoningSource }
 }
+
+/**
+ * 生成中正文的低频采样，给不渲染正文、只需要知道「最近写到哪」的 React 结构用
+ * （子 Agent 卡片的副标题）。与思考预览同一节拍：token 频率与渲染频率解耦，
+ * 正文本身仍只在 render stream 里流动。
+ *
+ * 返回 null 表示此刻没有可采样的流（未在生成，或流还没写出第一个值）。
+ */
+export function useSampledAssistantContent({
+  conversationId,
+  messageId,
+  ownerNodeRef,
+}: {
+  conversationId?: string
+  messageId?: string
+  ownerNodeRef: React.RefObject<HTMLElement>
+}): string | null {
+  const access = useAssistantRenderStreamAccess()
+  const [sampled, setSampled] = useState<string | null>(null)
+
+  useEffect(() => {
+    // A different message (or none) starts from nothing, not from the last
+    // message's tail.
+    setSampled(null)
+    if (!access || !conversationId || !messageId) {
+      return
+    }
+
+    let latest: string | null = null
+    let timer: number | null = null
+    let timerWindow: Window | null = null
+
+    const flush = () => {
+      timer = null
+      setSampled(latest)
+    }
+
+    const apply = (value: AssistantRenderStreamValue) => {
+      latest = value.content
+      if (timer !== null) {
+        return
+      }
+      timerWindow = getNodeWindow(ownerNodeRef.current)
+      timer = timerWindow.setTimeout(flush, REASONING_STREAM_SAMPLE_MS)
+    }
+
+    const current = access.getAssistantRenderStream(conversationId, messageId)
+    if (current) {
+      apply(current)
+    }
+    const unsubscribe = access.subscribeAssistantRenderStream(
+      conversationId,
+      messageId,
+      apply,
+    )
+
+    return () => {
+      unsubscribe()
+      if (timer !== null) {
+        ;(timerWindow ?? getNodeWindow(ownerNodeRef.current)).clearTimeout(
+          timer,
+        )
+      }
+    }
+  }, [access, conversationId, messageId, ownerNodeRef])
+
+  return sampled
+}

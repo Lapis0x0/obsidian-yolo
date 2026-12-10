@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 
 import { useLanguage } from '../../../contexts/language-context'
+import { usePlugin } from '../../../contexts/plugin-context'
 import { useLiveTaskStream } from '../../../hooks/useLiveTaskStream'
 import { useSubagentTask } from '../../../hooks/useSubagentTask'
 import type { ChatSubagentResultMessage } from '../../../types/chat'
@@ -8,6 +9,8 @@ import {
   type ToolCallResponse,
   ToolCallResponseStatus,
 } from '../../../types/tool-call.types'
+import { useAgentConversationState } from '../useAgentConversationState'
+import { useSampledAssistantContent } from '../useAssistantRenderStream'
 
 import {
   SubagentApprovalBlock,
@@ -31,7 +34,6 @@ import { useSubagentDetailRequest } from './subagentDetailRequest'
 type SubagentCardProps = {
   toolCallId: string
   response: ToolCallResponse
-  conversationId: string
   args?: SubagentCardArgs
   subagentResult?: ChatSubagentResultMessage
   initialStdout?: string
@@ -59,7 +61,6 @@ function toDisplayStatus(
 export function SubagentCard({
   toolCallId,
   response,
-  conversationId,
   args,
   subagentResult,
   initialStdout,
@@ -86,6 +87,30 @@ export function SubagentCard({
   const modelName = subagentResult?.modelName || accepted.modelName
   const taskId = subagentResult?.taskId || accepted.taskId
   const liveTask = useSubagentTask(taskId)
+  const cardRef = useRef<HTMLDivElement>(null)
+
+  // While it runs, the subagent is a headless conversation of the session
+  // service keyed by its task id: its structure comes from that
+  // conversation's snapshots, the text it is writing from the render stream.
+  // Once it settles the transcript lives on the task's result instead.
+  const agentService = usePlugin().getAgentService()
+  const liveState = useAgentConversationState(
+    agentService,
+    taskId && liveTask?.status === 'running' ? taskId : null,
+  )
+  const liveMessages = liveState?.messages
+  const streamingAssistantId = useMemo(() => {
+    const last = liveMessages?.at(-1)
+    return last?.role === 'assistant' &&
+      last.metadata?.generationState === 'streaming'
+      ? last.id
+      : undefined
+  }, [liveMessages])
+  const sampledContent = useSampledAssistantContent({
+    conversationId: taskId,
+    messageId: streamingAssistantId,
+    ownerNodeRef: cardRef,
+  })
 
   const fallbackError =
     response.status === ToolCallResponseStatus.Error
@@ -109,16 +134,17 @@ export function SubagentCard({
     [activityText],
   )
   const liveAssistantSummary = useMemo(() => {
-    const liveTranscript = liveTask?.liveTranscript
-    if (!liveTranscript) return undefined
-    for (let index = liveTranscript.length - 1; index >= 0; index -= 1) {
-      const message = liveTranscript[index]
+    const lastLine = (text: string) => text.trim().split('\n').at(-1)
+    if (sampledContent?.trim()) return lastLine(sampledContent)
+    if (!liveMessages) return undefined
+    for (let index = liveMessages.length - 1; index >= 0; index -= 1) {
+      const message = liveMessages[index]
       if (message.role === 'assistant' && message.content.trim().length > 0) {
-        return message.content.trim().split('\n').at(-1)
+        return lastLine(message.content)
       }
     }
     return undefined
-  }, [liveTask?.liveTranscript])
+  }, [sampledContent, liveMessages])
 
   const activitySubtitle = subagentResult
     ? buildSubagentCompletionSummary({ subagentResult, t })
@@ -130,15 +156,12 @@ export function SubagentCard({
 
   const prompt = subagentResult?.prompt ?? liveTask?.prompt
 
-  // Surface pending tool approvals inside the card. The subagent runtime
-  // pauses at PendingApproval (loop-worker emits done; runChildAgent waits
-  // on a gate), and `liveTask.liveTranscript` mirrors the runtime messages
-  // — so the card can render approval buttons next to the running thinking
-  // output.
+  // Surface pending tool approvals inside the card. A subagent's run stops at
+  // PendingApproval like any conversation's; deciding here goes through the
+  // service's ordinary approval flow for the subagent's conversation.
   const pendingApprovals = useMemo<SubagentPendingApproval[]>(() => {
-    const transcript = liveTask?.liveTranscript ?? []
     const result: SubagentPendingApproval[] = []
-    for (const message of transcript) {
+    for (const message of liveMessages ?? []) {
       if (message.role !== 'tool') continue
       for (const toolCall of message.toolCalls) {
         if (
@@ -152,7 +175,7 @@ export function SubagentCard({
       }
     }
     return result
-  }, [liveTask?.liveTranscript])
+  }, [liveMessages])
   const isAwaitingApproval = pendingApprovals.length > 0
   const subtitle = isAwaitingApproval
     ? pendingApprovals.length > 1
@@ -171,7 +194,12 @@ export function SubagentCard({
       status={toDisplayStatus(effectiveStatus)}
       prompt={prompt}
       taskId={taskId}
-      transcript={subagentResult?.transcript ?? liveTask?.liveTranscript}
+      cardRef={cardRef}
+      transcript={
+        subagentResult?.transcript ??
+        liveTask?.result?.transcript ??
+        liveMessages
+      }
       activityLines={activityLines}
       detailStats={
         subagentResult
@@ -186,9 +214,9 @@ export function SubagentCard({
       detailRequested={detailRequest?.request.source.toolCallId === toolCallId}
       onDetailRequestHandled={detailRequest?.handled}
       footer={
-        isAwaitingApproval ? (
+        isAwaitingApproval && taskId ? (
           <SubagentApprovalBlock
-            conversationId={conversationId}
+            conversationId={taskId}
             pendingApprovals={pendingApprovals}
           />
         ) : undefined

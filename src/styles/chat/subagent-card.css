@@ -247,7 +247,10 @@ button.yolo-subagent-card__abort-btn:focus-visible {
   display: flex;
   flex-direction: column;
   width: min(760px, calc(100% - var(--size-4-6) * 2));
-  max-height: min(82%, 900px);
+  /* A fixed height, not a content-sized one: the panel is centred in a flex
+   * overlay, so a content-sized panel makes every streamed chunk re-measure
+   * the whole transcript to place it — layout that grows with the text. */
+  height: min(82%, 900px);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-l);
   background: var(--background-primary);

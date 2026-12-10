@@ -44,7 +44,6 @@ const makeRecord = (
     completedAt: status === 'running' ? undefined : createdAt + 1,
     prompt: `prompt ${taskId}`,
     result,
-    liveTranscript: transcript,
     activityLog: result.activityLog,
     abortController: new AbortController(),
     ...overrides,
@@ -68,7 +67,6 @@ describe('SubagentTaskRegistry', () => {
       prompt: record.prompt,
       activityLog: record.activityLog,
     })
-    expect(compacted?.liveTranscript).toBeUndefined()
     expect(compacted?.abortController).toBeInstanceOf(AbortController)
     expect(compacted?.abortController).not.toBe(record.abortController)
     expect(compacted?.result).toMatchObject({
@@ -91,9 +89,7 @@ describe('SubagentTaskRegistry', () => {
 
     registry.compactCompleted(record.taskId)
 
-    expect(registry.get(record.taskId)?.liveTranscript).toBe(
-      record.liveTranscript,
-    )
+    expect(registry.get(record.taskId)?.result).toBe(record.result)
     expect(registry.get(record.taskId)?.abortController).toBe(
       record.abortController,
     )
