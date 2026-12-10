@@ -100,6 +100,18 @@ export function DefaultModelsAndPromptsSection({
     [buildGroupedChatOptions],
   )
 
+  // Empty follows the default chat model, the same convention as an agent's
+  // model, so it reuses that option's wording.
+  const chatTitleModelLeadingOptions = useMemo(
+    () => [
+      {
+        value: '',
+        label: t('settings.agent.followDefaultModel', 'Follow default model'),
+      },
+    ],
+    [t],
+  )
+
   const chatModelGroupedOptions = useMemo(
     () => buildGroupedChatOptions(RECOMMENDED_MODELS_FOR_CHAT),
     [buildGroupedChatOptions],
@@ -120,6 +132,7 @@ export function DefaultModelsAndPromptsSection({
     setPrimaryRequestTimeoutSecondsInput,
   ] = useState(String(Math.round(primaryRequestTimeoutMs / 1000)))
 
+  const autoTitleEnabled = settings.chatOptions.autoTitleEnabled !== false
   const chatTitlePromptValue =
     (settings.chatOptions.chatTitlePrompt ?? '').trim().length > 0
       ? settings.chatOptions.chatTitlePrompt!
@@ -167,21 +180,48 @@ export function DefaultModelsAndPromptsSection({
           </ObsidianSetting>
 
           <ObsidianSetting
-            name={t('settings.defaults.chatTitleModel')}
-            desc={t('settings.defaults.chatTitleModelDesc')}
+            name={t(
+              'settings.defaults.autoTitle',
+              'Name conversations automatically',
+            )}
+            desc={t('settings.defaults.autoTitleDesc')}
             className="yolo-models-select-card"
           >
-            <ObsidianDropdown
-              value={settings.chatTitleModelId}
-              groupedOptions={chatTitleModelGroupedOptions}
+            <ObsidianToggle
+              value={autoTitleEnabled}
               onChange={(value) => {
                 commitSettingsUpdate(
-                  { chatTitleModelId: value },
-                  'chatTitleModelId',
+                  {
+                    chatOptions: {
+                      ...settings.chatOptions,
+                      autoTitleEnabled: value,
+                    },
+                  },
+                  'autoTitleEnabled',
                 )
               }}
             />
           </ObsidianSetting>
+
+          {autoTitleEnabled && (
+            <ObsidianSetting
+              name={t('settings.defaults.chatTitleModel')}
+              desc={t('settings.defaults.chatTitleModelDesc')}
+              className="yolo-models-select-card"
+            >
+              <ObsidianDropdown
+                value={settings.chatTitleModelId}
+                leadingOptions={chatTitleModelLeadingOptions}
+                groupedOptions={chatTitleModelGroupedOptions}
+                onChange={(value) => {
+                  commitSettingsUpdate(
+                    { chatTitleModelId: value },
+                    'chatTitleModelId',
+                  )
+                }}
+              />
+            </ObsidianSetting>
+          )}
 
           <ObsidianSetting
             name={t('settings.defaults.streamFallbackRecovery')}
@@ -277,30 +317,32 @@ export function DefaultModelsAndPromptsSection({
             </ObsidianSetting>
           </div>
 
-          <div className="yolo-models-textarea-card">
-            <ObsidianSetting
-              name={t('settings.defaults.chatTitlePrompt')}
-              desc={t('settings.defaults.chatTitlePromptDesc')}
-              className="yolo-settings-textarea-header yolo-models-textarea-card-header"
-            />
-
-            <ObsidianSetting className="yolo-settings-textarea yolo-models-textarea-card-body">
-              <ObsidianTextArea
-                value={chatTitlePromptValue}
-                onChange={(value: string) => {
-                  commitSettingsUpdate(
-                    {
-                      chatOptions: {
-                        ...settings.chatOptions,
-                        chatTitlePrompt: value,
-                      },
-                    },
-                    'chatTitlePrompt',
-                  )
-                }}
+          {autoTitleEnabled && (
+            <div className="yolo-models-textarea-card">
+              <ObsidianSetting
+                name={t('settings.defaults.chatTitlePrompt')}
+                desc={t('settings.defaults.chatTitlePromptDesc')}
+                className="yolo-settings-textarea-header yolo-models-textarea-card-header"
               />
-            </ObsidianSetting>
-          </div>
+
+              <ObsidianSetting className="yolo-settings-textarea yolo-models-textarea-card-body">
+                <ObsidianTextArea
+                  value={chatTitlePromptValue}
+                  onChange={(value: string) => {
+                    commitSettingsUpdate(
+                      {
+                        chatOptions: {
+                          ...settings.chatOptions,
+                          chatTitlePrompt: value,
+                        },
+                      },
+                      'chatTitlePrompt',
+                    )
+                  }}
+                />
+              </ObsidianSetting>
+            </div>
+          )}
         </div>
       </section>
     </div>

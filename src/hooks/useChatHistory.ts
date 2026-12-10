@@ -626,6 +626,7 @@ export function useChatHistory(): UseChatHistory {
       const force = options?.force === true
       const logTitleEvent = (
         reason:
+          | 'disabled'
           | 'cooldown_active'
           | 'in_flight'
           | 'conversation_missing'
@@ -638,6 +639,13 @@ export function useChatHistory(): UseChatHistory {
           reason,
           force,
         })
+      }
+
+      // Turning auto naming off stops the automatic attempts only; an explicit
+      // retry (`force`) is the user asking for a title.
+      if (!force && settings.chatOptions.autoTitleEnabled === false) {
+        logTitleEvent('disabled')
+        return null
       }
 
       const cooldownUntil = titleGenerationCooldownUntilRef.current.get(id) ?? 0

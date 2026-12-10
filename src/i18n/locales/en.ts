@@ -170,9 +170,12 @@ export const en: TranslationKeys = {
       defaultChatModel: 'Default chat model',
       defaultChatModelDesc:
         'Choose the model you want to use for sidebar chat.',
+      autoTitle: 'Name conversations automatically',
+      autoTitleDesc:
+        'Have a model title each conversation from its first message. When off, conversations stay untitled until you rename them.',
       chatTitleModel: 'Conversation title model',
       chatTitleModelDesc:
-        'Choose the model used for automatic conversation naming.',
+        'Choose the model used for automatic conversation naming. Following the default model uses the default chat model.',
       streamFallbackRecovery: 'Enable automatic recovery',
       streamFallbackRecoveryDesc:
         'When the streaming primary request times out or fails, retry once with a non-streaming fallback.',

@@ -132,7 +132,8 @@ export const generateConversationTitleText = async ({
     try {
       const { providerClient, model } = getChatModelClient({
         settings,
-        modelId: settings.chatTitleModelId,
+        // Empty follows the default chat model, as an agent's model does.
+        modelId: settings.chatTitleModelId || settings.chatModelId,
         onAutoPromoteTransportMode,
       })
 

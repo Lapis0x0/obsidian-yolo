@@ -15,6 +15,8 @@ type ObsidianDropdownProps = {
   value: string
   options?: Record<string, string>
   groupedOptions?: ObsidianDropdownOptionGroup[]
+  /** Ungrouped options listed before `groupedOptions`. */
+  leadingOptions?: ObsidianDropdownOptionGroup['options']
   onChange: (value: string) => void
   disabled?: boolean
 }
@@ -23,6 +25,7 @@ export function ObsidianDropdown({
   value,
   options,
   groupedOptions,
+  leadingOptions,
   onChange,
   disabled = false,
 }: ObsidianDropdownProps) {
@@ -75,6 +78,10 @@ export function ObsidianDropdown({
     isSyncingRef.current = true
     selectEl.empty()
 
+    leadingOptions?.forEach(({ value: optionValue, label: optionLabel }) => {
+      dropdownComponent.addOption(optionValue, optionLabel)
+    })
+
     if (groupedOptions && groupedOptions.length > 0) {
       groupedOptions.forEach((group) => {
         if (!group || group.options.length === 0) return
@@ -99,7 +106,14 @@ export function ObsidianDropdown({
     queueMicrotask(() => {
       isSyncingRef.current = false
     })
-  }, [dropdownComponent, options, groupedOptions, value, disabled])
+  }, [
+    dropdownComponent,
+    options,
+    groupedOptions,
+    leadingOptions,
+    value,
+    disabled,
+  ])
 
   return <div ref={containerRef} />
 }

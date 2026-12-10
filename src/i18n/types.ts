@@ -155,6 +155,8 @@ export type TranslationKeys = {
       title: string
       defaultChatModel: string
       defaultChatModelDesc: string
+      autoTitle?: string
+      autoTitleDesc?: string
       chatTitleModel: string
       chatTitleModelDesc: string
       streamFallbackRecovery?: string

@@ -419,7 +419,8 @@ export const yoloSettingsSchema = z.object({
   embeddingModels: resilientArraySchema(embeddingModelSchema),
 
   chatModelId: z.string().catch(''), // model for default chat feature
-  chatTitleModelId: z.string().catch(''), // model for automatic conversation naming
+  // model for automatic conversation naming; empty follows chatModelId
+  chatTitleModelId: z.string().catch(''),
   embeddingModelId: z.string().catch(''), // model for embedding
 
   // System Prompt
@@ -599,6 +600,8 @@ export const yoloSettingsSchema = z.object({
       chatInputHeight: z.number().int().min(80).max(520).optional(),
       chatApplyMode: z.enum(['review-required', 'direct-apply']).optional(),
       chatTitlePrompt: z.string().optional(),
+      // Automatic conversation naming; absent means on.
+      autoTitleEnabled: z.boolean().optional(),
       // Chat mode (ask/agent/max)
       chatMode: z.enum(['ask', 'agent', 'max']).optional(),
       // Auto-approve tool calls (YOLO). Orthogonal to chatMode, and stored per
