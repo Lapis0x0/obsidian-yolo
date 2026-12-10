@@ -47,8 +47,9 @@ export type AcpAgentProfile = Readonly<{
   /**
    * Translates the product's permission profile (Agent/Plan + YOLO) into one
    * of the session mode ids this agent advertises in its `session/new` /
-   * `session/load` response, which `AcpCliRuntime` then applies with
-   * `session/set_mode`.
+   * `session/load` response — as a `mode` config option, or as legacy
+   * Session Modes — which `AcpCliRuntime` then applies through the same API
+   * (`session/set_config_option` or `session/set_mode`).
    *
    * ACP deliberately leaves mode ids up to each agent — the protocol carries
    * an id, a name and a description, but no machine-readable semantics — so

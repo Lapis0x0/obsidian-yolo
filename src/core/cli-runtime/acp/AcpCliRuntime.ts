@@ -40,18 +40,18 @@ import type { AcpAgentProfile } from './agent-profile'
 import { AcpHost, type AcpHostOptions, type AcpHostResolver } from './host'
 import {
   AcpSessionAggregator,
-  type AcpThoughtLevelState,
+  type AcpSessionSelectors,
   type AcpToolCallState,
+  EMPTY_ACP_SESSION_SELECTORS,
   acpToolMessageId,
   buildCancelledApprovalOutcome,
   buildPendingApprovalMessages,
-  extractAcpSessionModeState,
-  extractAcpSessionModelState,
-  extractAcpThoughtLevelState,
+  extractAcpSessionSelectors,
   isAcpDiskSettlementPending,
   isAcpImagePromptBlock,
   mapAcpTurnUsage,
   mapAcpUsageUpdate,
+  mergeAcpConfigOptions,
   resolveAcpWholeFileDiff,
   resolveApprovalOptionId,
   toAcpPromptBlocks,
@@ -132,12 +132,8 @@ export class AcpCliRuntime implements CliRuntime {
   private detachFatal: (() => void) | null = null
   private unregisterSession: (() => void) | null = null
   private activeSessionRef: CliSessionRef | null = null
-  private models: CliRuntimeModel[] = []
-  private modelId: string | null = null
   private permissionProfile: CliPermissionProfileUpdate | null = null
-  private sessionModeIds: ReadonlySet<string> = new Set()
-  private currentSessionModeId: string | null = null
-  private thoughtLevel: AcpThoughtLevelState | null = null
+  private selectors: AcpSessionSelectors = EMPTY_ACP_SESSION_SELECTORS
   /** The bound session's skills, as the agent last advertised them. */
   private skills: CliRuntimeSkill[] = []
   private turnInFlight = false
@@ -281,10 +277,18 @@ export class AcpCliRuntime implements CliRuntime {
   async getConfiguration(
     cachedModels?: readonly CliRuntimeModel[],
   ): Promise<CliRuntimeConfiguration> {
-    const models = this.models.length ? this.models : [...(cachedModels ?? [])]
-    const thoughtLevel = this.thoughtLevel
+    const { model, thoughtLevel } = this.selectors
+    const models: CliRuntimeModel[] = model
+      ? model.options.map((option) => ({
+          id: option.id,
+          label: option.label ?? option.id,
+          ...(option.description ? { description: option.description } : {}),
+          reasoningEfforts: [],
+        }))
+      : [...(cachedModels ?? [])]
+    const modelId = model?.currentValue ?? null
     if (!thoughtLevel) {
-      return { models, modelId: this.modelId, reasoningEffort: null }
+      return { models, modelId, reasoningEffort: null }
     }
     // The product hangs reasoning levels off each model, while ACP scopes the
     // `thought_level` option to the *session*. The agent already narrows the
@@ -292,12 +296,16 @@ export class AcpCliRuntime implements CliRuntime {
     // whole set whenever the model changes, so publishing the one live list
     // on every model keeps the picker correct without inventing a per-model
     // breakdown the protocol never reports.
+    const reasoningEfforts = thoughtLevel.options.map((option) => ({
+      id: option.id,
+      ...(option.description ? { description: option.description } : {}),
+    }))
     return {
-      models: models.map((model) => ({
-        ...model,
-        reasoningEfforts: [...thoughtLevel.options],
+      models: models.map((entry) => ({
+        ...entry,
+        reasoningEfforts: [...reasoningEfforts],
       })),
-      modelId: this.modelId,
+      modelId,
       reasoningEffort: thoughtLevel.currentValue,
     }
   }
@@ -305,85 +313,50 @@ export class AcpCliRuntime implements CliRuntime {
   async updateConfiguration(
     update: CliRuntimeConfigurationUpdate,
   ): Promise<CliRuntimeConfiguration> {
-    // Model selection goes through ACP's `session/set_model` extension when
-    // the agent reported a model list. A `null` modelId means "keep the
-    // agent's own selection" — the protocol has no way to unset a model.
-    const modelId = update.modelId
-    if (modelId && modelId !== this.modelId && this.activeSessionRef) {
-      const host = await this.getHost()
-      const sessionId = this.activeSessionRef.nativeSessionId
-      await host.call((connection) =>
-        connection.request('session/set_model', { sessionId, modelId }),
-      )
-      this.modelId = modelId
+    // A `null` modelId means "keep the agent's own selection" — the protocol
+    // has no way to unset a model.
+    if (update.modelId) {
+      await this.applySelector('model', update.modelId)
     }
     if (update.reasoningEffort !== undefined) {
-      await this.applyThoughtLevel(update.reasoningEffort)
+      // The product's `auto` level means "let the agent decide", which each
+      // agent spells with its own value id — hence the profile-declared
+      // `autoThoughtLevelValueId`.
+      const level = update.reasoningEffort
+      const requested =
+        level === null || level === 'auto'
+          ? this.options.profile?.autoThoughtLevelValueId
+          : level
+      if (requested) await this.applySelector('thoughtLevel', requested)
     }
     return this.getConfiguration()
   }
 
   /**
-   * Writes the product's reasoning level onto the agent's `thought_level`
-   * config option (ACP `session/set_config_option`).
-   *
-   * The product's `auto` level means "let the agent decide", which each
-   * agent spells with its own value id — hence the profile-declared
-   * `autoThoughtLevelValueId`. Any level the agent did not advertise is
-   * dropped rather than sent, the same way `applySessionMode` refuses a mode
-   * id the session never offered: these ids are agent-defined free text, and
-   * asking for one the agent does not know would only earn a protocol error
-   * for a picker the user just clicked.
-   *
-   * The response carries the agent's full, refreshed option set (changing one
-   * option may change the others), so the reply is what updates local state
-   * rather than the value that was requested.
-   */
-  private async applyThoughtLevel(level: string | null): Promise<void> {
-    const thoughtLevel = this.thoughtLevel
-    const sessionId = this.activeSessionRef?.nativeSessionId
-    if (!thoughtLevel || !sessionId) return
-    const requested =
-      level === null || level === 'auto'
-        ? this.options.profile?.autoThoughtLevelValueId
-        : level
-    if (!requested || !thoughtLevel.valueIds.has(requested)) return
-    if (requested === thoughtLevel.currentValue) return
-    const host = await this.getHost()
-    const response = await host.call((connection) =>
-      connection.request('session/set_config_option', {
-        sessionId,
-        configId: thoughtLevel.optionId,
-        value: requested,
-      }),
-    )
-    this.thoughtLevel = extractAcpThoughtLevelState(response) ?? {
-      ...thoughtLevel,
-      currentValue: requested,
-    }
-  }
-
-  /**
    * Records what a `session/new` or `session/load` response says about the
-   * session we are about to bind. Model state feeds the picker; mode state
-   * is what `applySessionMode` needs, and re-reading it per session matters
-   * because an ACP mode belongs to *one* session — carrying the previous
-   * session's mode over would make the runtime think the new session was
-   * already on the right policy and skip setting it.
+   * session we are about to bind.
+   *
+   * Mode and reasoning level are re-read per session and never carried over:
+   * an ACP mode belongs to *one* session, so keeping the previous session's
+   * would make the runtime think the new one was already on the right policy
+   * and skip setting it; and the agent narrows the levels it offers to the
+   * session's current model, so an old list may offer levels this one
+   * rejects. The model list is kept when a response omits it, which is all
+   * an agent that only reports models on `session/new` gives us.
    */
   private captureSessionState(response: unknown): void {
-    const modelState = extractAcpSessionModelState(response)
-    if (modelState) {
-      this.models = modelState.models
-      this.modelId = modelState.currentModelId ?? this.modelId
+    const next = extractAcpSessionSelectors(response)
+    const previousModel = this.selectors.model
+    this.selectors = {
+      ...next,
+      model: next.model
+        ? {
+            ...next.model,
+            currentValue:
+              next.model.currentValue ?? previousModel?.currentValue ?? null,
+          }
+        : previousModel,
     }
-    const modeState = extractAcpSessionModeState(response)
-    this.sessionModeIds = modeState?.modeIds ?? new Set()
-    this.currentSessionModeId = modeState?.currentModeId ?? null
-    // Scoped to one session for the same reason modes are: the agent narrows
-    // the levels it offers to the session's current model, so carrying the
-    // previous session's list over would offer levels this one may reject.
-    this.thoughtLevel = extractAcpThoughtLevelState(response)
   }
 
   /**
@@ -399,26 +372,69 @@ export class AcpCliRuntime implements CliRuntime {
     await this.applySessionMode()
   }
 
-  /**
-   * Requests the agent's session mode matching the current permission
-   * profile. Silently does nothing when there is no bound session, when the
-   * agent declares no mapping, or when the mapped mode is not among the ones
-   * this session advertised — a mode id is agent-defined free text, and
-   * asking for one the agent never offered would only earn a protocol error
-   * for a toggle the user flipped.
-   */
+  /** Requests the agent's session mode matching the current permission profile. */
   private async applySessionMode(): Promise<void> {
     const profile = this.permissionProfile
-    const sessionId = this.activeSessionRef?.nativeSessionId
-    if (!profile || !sessionId) return
+    if (!profile) return
     const modeId = this.options.profile?.resolveSessionModeId?.(profile)
-    if (!modeId || !this.sessionModeIds.has(modeId)) return
-    if (modeId === this.currentSessionModeId) return
+    if (modeId) await this.applySelector('mode', modeId)
+  }
+
+  /**
+   * Writes one selector on the bound session, through the API the agent
+   * declared it on: `session/set_config_option` for a config option, else
+   * the legacy `session/set_model` / `session/set_mode`.
+   *
+   * Silently does nothing when there is no bound session, when the agent
+   * offers no such selector, or when the value is not among the ones it
+   * advertised: these ids are agent-defined free text, and asking for one
+   * the agent never offered would only earn a protocol error for a picker
+   * the user just clicked.
+   *
+   * A config option reply carries the agent's full, refreshed option set
+   * (changing one option may change the others — a new model offers
+   * different levels), so the reply is what updates local state rather than
+   * the value that was requested.
+   */
+  private async applySelector(
+    key: keyof AcpSessionSelectors,
+    value: string,
+  ): Promise<void> {
+    const selector = this.selectors[key]
+    const sessionId = this.activeSessionRef?.nativeSessionId
+    if (!selector || !sessionId) return
+    if (!selector.valueIds.has(value) || value === selector.currentValue) return
     const host = await this.getHost()
-    await host.call((connection) =>
-      connection.setSessionMode({ sessionId, modeId }),
-    )
-    this.currentSessionModeId = modeId
+    const { configId } = selector
+    if (configId) {
+      const response = await host.call((connection) =>
+        connection.request('session/set_config_option', {
+          sessionId,
+          configId,
+          value,
+        }),
+      )
+      const configOptions = (response as { configOptions?: unknown } | null)
+        ?.configOptions
+      if (Array.isArray(configOptions)) {
+        this.selectors = mergeAcpConfigOptions(this.selectors, configOptions)
+        return
+      }
+    } else if (key === 'mode') {
+      await host.call((connection) =>
+        connection.setSessionMode({ sessionId, modeId: value }),
+      )
+    } else if (key === 'model') {
+      await host.call((connection) =>
+        connection.request('session/set_model', { sessionId, modelId: value }),
+      )
+    } else {
+      return
+    }
+    this.selectors = {
+      ...this.selectors,
+      [key]: { ...selector, currentValue: value },
+    }
   }
 
   async sendTurn(input: CliTurnInput): Promise<void> {
@@ -784,6 +800,26 @@ export class AcpCliRuntime implements CliRuntime {
         if (update.sessionUpdate === 'usage_update') {
           const usage = mapAcpUsageUpdate(update)
           if (usage) this.emit({ type: 'context_usage', usage })
+          return
+        }
+        // The agent changed a selector itself (leaving plan mode, say, or
+        // narrowing the levels after a model switch). Tracking it keeps a
+        // later write from being skipped as "already set".
+        if (update.sessionUpdate === 'config_option_update') {
+          this.selectors = mergeAcpConfigOptions(
+            this.selectors,
+            update.configOptions,
+          )
+          return
+        }
+        if (update.sessionUpdate === 'current_mode_update') {
+          const mode = this.selectors.mode
+          if (mode && mode.configId === null) {
+            this.selectors = {
+              ...this.selectors,
+              mode: { ...mode, currentValue: update.currentModeId },
+            }
+          }
           return
         }
         if (update.sessionUpdate === 'available_commands_update') {

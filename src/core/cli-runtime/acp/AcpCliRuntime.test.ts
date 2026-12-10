@@ -1982,3 +1982,126 @@ describe('AcpCliRuntime thought level', () => {
     await runtime.dispose()
   })
 })
+
+/**
+ * Agents that declare model and mode only as config options (OpenCode 2)
+ * are written through `session/set_config_option`, never the legacy
+ * `session/set_model` / `session/set_mode`.
+ */
+describe('AcpCliRuntime config-option selectors', () => {
+  const MODEL = {
+    type: 'select',
+    id: 'model',
+    name: 'Model',
+    category: 'model',
+    currentValue: 'krill/sol',
+    options: [
+      { value: 'apilio/sonnet', name: 'apilio / sonnet' },
+      { value: 'krill/sol', name: 'krill / sol' },
+    ],
+  }
+  const MODE = {
+    type: 'select',
+    id: 'mode',
+    name: 'Session Mode',
+    category: 'mode',
+    currentValue: 'build',
+    options: [
+      { value: 'build', name: 'Build' },
+      { value: 'plan', name: 'Plan' },
+    ],
+  }
+  const planAwareProfile: Partial<AcpAgentProfile> = {
+    resolveSessionModeId: ({ mode }) => (mode === 'plan' ? 'plan' : 'build'),
+  }
+
+  /** Answers every write with the full option set, as the spec requires. */
+  const recordWrites = (agent: FakeAcpAgent) => {
+    const writes: string[] = []
+    const legacy: string[] = []
+    let options = [MODEL, MODE]
+    agent.on('session/set_config_option', (message) => {
+      const { configId, value } = message.params as {
+        configId: string
+        value: string
+      }
+      writes.push(`${configId}=${value}`)
+      options = options.map((option) =>
+        option.id === configId ? { ...option, currentValue: value } : option,
+      )
+      return { configOptions: options }
+    })
+    agent.on('session/set_model', () => {
+      legacy.push('set_model')
+      return {}
+    })
+    agent.on('session/set_mode', () => {
+      legacy.push('set_mode')
+      return {}
+    })
+    return { writes, legacy }
+  }
+
+  const readyRuntime = async (agent: FakeAcpAgent) => {
+    agent.on('session/new', () => ({
+      sessionId: 'sess-1',
+      configOptions: [MODEL, MODE],
+    }))
+    const runtime = createRuntime(agent, planAwareProfile)
+    await runtime.ensureReady({})
+    return runtime
+  }
+
+  it('publishes the config option’s models, labels and current pick', async () => {
+    const agent = new FakeAcpAgent()
+    const runtime = await readyRuntime(agent)
+
+    const configuration = await runtime.getConfiguration()
+
+    expect(configuration.modelId).toBe('krill/sol')
+    expect(configuration.models).toEqual([
+      { id: 'apilio/sonnet', label: 'apilio / sonnet', reasoningEfforts: [] },
+      { id: 'krill/sol', label: 'krill / sol', reasoningEfforts: [] },
+    ])
+    await runtime.dispose()
+  })
+
+  it('writes a picked model and the plan mode through set_config_option', async () => {
+    const agent = new FakeAcpAgent()
+    const { writes, legacy } = recordWrites(agent)
+    const runtime = await readyRuntime(agent)
+
+    const configuration = await runtime.updateConfiguration({
+      modelId: 'apilio/sonnet',
+    })
+    await runtime.updatePermissionProfile({ mode: 'plan', yoloEnabled: false })
+
+    expect(writes).toEqual(['model=apilio/sonnet', 'mode=plan'])
+    expect(legacy).toEqual([])
+    expect(configuration.modelId).toBe('apilio/sonnet')
+    await runtime.dispose()
+  })
+
+  it('tracks a mode the agent switched itself, so the next toggle is not skipped', async () => {
+    const agent = new FakeAcpAgent()
+    const { writes } = recordWrites(agent)
+    const runtime = await readyRuntime(agent)
+    await runtime.updatePermissionProfile({ mode: 'plan', yoloEnabled: false })
+
+    // The agent leaves plan mode on its own.
+    agent.notify('session/update', {
+      sessionId: 'sess-1',
+      update: {
+        sessionUpdate: 'config_option_update',
+        configOptions: [MODEL, { ...MODE, currentValue: 'build' }],
+      },
+    })
+    // Nothing observable marks the notification as handled; give the
+    // in-process stream a moment to deliver it.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    await runtime.updatePermissionProfile({ mode: 'plan', yoloEnabled: false })
+
+    expect(writes).toEqual(['mode=plan', 'mode=plan'])
+    await runtime.dispose()
+  })
+})

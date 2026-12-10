@@ -21,8 +21,9 @@ import {
   AcpSessionAggregator,
   buildCancelledApprovalOutcome,
   buildPendingApprovalMessages,
-  extractAcpThoughtLevelState,
+  extractAcpSessionSelectors,
   mapAcpUsageUpdate,
+  mergeAcpConfigOptions,
   resolveAcpWholeFileDiff,
   resolveApprovalOptionId,
   toAcpPromptBlocks,
@@ -1022,7 +1023,7 @@ describe('mapAcpUsageUpdate', () => {
   })
 })
 
-describe('extractAcpThoughtLevelState', () => {
+describe('extractAcpSessionSelectors — thought level', () => {
   /**
    * Shaped after what CodeBuddy actually returns from `session/new`: the
    * reserved `thought_level` category alongside the mode and model
@@ -1060,26 +1061,26 @@ describe('extractAcpThoughtLevelState', () => {
   }
 
   it('picks the thought_level option out of the shared config list', () => {
-    const state = extractAcpThoughtLevelState(response)
+    const state = extractAcpSessionSelectors(response).thoughtLevel
 
-    expect(state?.optionId).toBe('thought_level')
+    expect(state?.configId).toBe('thought_level')
     expect(state?.currentValue).toBe('high')
     expect(state?.options).toEqual([
-      { id: 'disabled', description: 'No extended thinking' },
-      { id: 'low' },
-      { id: 'high', description: 'Deep reasoning' },
-      { id: 'enabled' },
+      { id: 'disabled', label: 'Off', description: 'No extended thinking' },
+      { id: 'low', label: 'Low' },
+      { id: 'high', label: 'High', description: 'Deep reasoning' },
+      { id: 'enabled', label: 'On (default)' },
     ])
   })
 
   it('collects every value id so a write can be validated before sending', () => {
     expect([
-      ...(extractAcpThoughtLevelState(response)?.valueIds ?? []),
+      ...(extractAcpSessionSelectors(response).thoughtLevel?.valueIds ?? []),
     ]).toEqual(['disabled', 'low', 'high', 'enabled'])
   })
 
   it('flattens grouped select options in the order the agent listed them', () => {
-    const state = extractAcpThoughtLevelState({
+    const state = extractAcpSessionSelectors({
       configOptions: [
         {
           type: 'select',
@@ -1102,12 +1103,15 @@ describe('extractAcpThoughtLevelState', () => {
       ],
     })
 
-    expect(state?.options.map((option) => option.id)).toEqual(['fast', 'slow'])
+    expect(state.thoughtLevel?.options.map((option) => option.id)).toEqual([
+      'fast',
+      'slow',
+    ])
   })
 
   it('ignores a boolean option that claims the category', () => {
     expect(
-      extractAcpThoughtLevelState({
+      extractAcpSessionSelectors({
         configOptions: [
           {
             type: 'boolean',
@@ -1116,12 +1120,145 @@ describe('extractAcpThoughtLevelState', () => {
             currentValue: true,
           },
         ],
-      }),
+      }).thoughtLevel,
     ).toBeNull()
   })
 
   it('returns null for agents that advertise no config options at all', () => {
-    expect(extractAcpThoughtLevelState({ sessionId: 's1' })).toBeNull()
-    expect(extractAcpThoughtLevelState(null)).toBeNull()
+    expect(
+      extractAcpSessionSelectors({ sessionId: 's1' }).thoughtLevel,
+    ).toBeNull()
+    expect(extractAcpSessionSelectors(null).thoughtLevel).toBeNull()
+  })
+})
+
+describe('extractAcpSessionSelectors — model and mode', () => {
+  /** Shaped after OpenCode 2's `session/new`: config options only. */
+  const configOnly = {
+    sessionId: 's1',
+    configOptions: [
+      {
+        type: 'select',
+        id: 'model',
+        name: 'Model',
+        category: 'model',
+        currentValue: 'krill/sol',
+        options: [
+          { value: 'apilio/sonnet', name: 'apilio / sonnet' },
+          { value: 'krill/sol', name: 'krill / sol' },
+        ],
+      },
+      {
+        type: 'select',
+        id: 'mode',
+        name: 'Session Mode',
+        category: 'mode',
+        currentValue: 'build',
+        options: [
+          { value: 'build', name: 'Build' },
+          { value: 'plan', name: 'Plan' },
+        ],
+      },
+    ],
+  }
+
+  /** The legacy shapes Hermes and Antigravity send. */
+  const legacyOnly = {
+    sessionId: 's1',
+    models: {
+      currentModelId: 'm2',
+      availableModels: [
+        { modelId: 'm1', name: 'Model One' },
+        { modelId: 'm2', name: 'Model Two', description: 'second' },
+      ],
+    },
+    modes: {
+      currentModeId: 'default',
+      availableModes: [{ id: 'default' }, { id: 'plan' }],
+    },
+  }
+
+  it('reads model and mode from config options, writable by their config id', () => {
+    const { model, mode } = extractAcpSessionSelectors(configOnly)
+
+    expect(model).toMatchObject({
+      configId: 'model',
+      currentValue: 'krill/sol',
+      options: [
+        { id: 'apilio/sonnet', label: 'apilio / sonnet' },
+        { id: 'krill/sol', label: 'krill / sol' },
+      ],
+    })
+    expect(mode?.configId).toBe('mode')
+    expect(mode?.currentValue).toBe('build')
+    expect([...(mode?.valueIds ?? [])]).toEqual(['build', 'plan'])
+  })
+
+  it('falls back to the legacy models and modes, marked as not config-backed', () => {
+    const { model, mode, thoughtLevel } = extractAcpSessionSelectors(legacyOnly)
+
+    expect(model).toMatchObject({
+      configId: null,
+      currentValue: 'm2',
+      options: [
+        { id: 'm1', label: 'Model One' },
+        { id: 'm2', label: 'Model Two', description: 'second' },
+      ],
+    })
+    expect(mode).toMatchObject({ configId: null, currentValue: 'default' })
+    expect(thoughtLevel).toBeNull()
+  })
+
+  it('prefers the config option when an agent sends both shapes', () => {
+    const { model, mode } = extractAcpSessionSelectors({
+      ...legacyOnly,
+      configOptions: configOnly.configOptions,
+    })
+
+    expect(model?.configId).toBe('model')
+    expect(mode?.configId).toBe('mode')
+  })
+})
+
+describe('mergeAcpConfigOptions', () => {
+  it('replaces config-backed selectors and keeps legacy ones', () => {
+    const current = extractAcpSessionSelectors({
+      models: {
+        currentModelId: 'm1',
+        availableModels: [{ modelId: 'm1' }],
+      },
+      configOptions: [
+        {
+          type: 'select',
+          id: 'mode',
+          category: 'mode',
+          currentValue: 'plan',
+          options: [{ value: 'build' }, { value: 'plan' }],
+        },
+        {
+          type: 'select',
+          id: 'effort',
+          category: 'thought_level',
+          currentValue: 'high',
+          options: [{ value: 'high' }],
+        },
+      ],
+    })
+
+    const merged = mergeAcpConfigOptions(current, [
+      {
+        type: 'select',
+        id: 'mode',
+        category: 'mode',
+        currentValue: 'build',
+        options: [{ value: 'build' }, { value: 'plan' }],
+      },
+    ])
+
+    expect(merged.mode?.currentValue).toBe('build')
+    // The new list dropped the reasoning option, so it goes away…
+    expect(merged.thoughtLevel).toBeNull()
+    // …while the legacy model selector is not part of any config list.
+    expect(merged.model).toBe(current.model)
   })
 })

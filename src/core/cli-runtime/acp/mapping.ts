@@ -44,9 +44,7 @@ import { createCliToolCallRequest, toCliEditSummaryPath } from '../tool-call'
 import type {
   CliApprovalDecision,
   CliContextUsage,
-  CliReasoningEffortOption,
   CliRuntimeId,
-  CliRuntimeModel,
 } from '../types'
 
 const ACP_PLAN_MESSAGE_ID = 'acp-plan'
@@ -712,11 +710,11 @@ export class AcpSessionAggregator {
     if (update.sessionUpdate === 'plan') {
       return [buildAcpPlanMessage(update)]
     }
-    // plan_update / plan_removed / available_commands_update /
-    // current_mode_update / config_option_update / session_info_update:
-    // unstable or out of scope for v1 (no UI surface yet) — ignored rather
-    // than guessed at. `usage_update` produces no message either, but it does
-    // feed the context ring; the runtime reads it through `mapAcpUsageUpdate`.
+    // plan_update / plan_removed / session_info_update: unstable or out of
+    // scope (no UI surface yet) — ignored rather than guessed at.
+    // `usage_update`, `available_commands_update`, `current_mode_update` and
+    // `config_option_update` produce no message either; the runtime consumes
+    // them as session state (context ring, skills, selectors).
     return []
   }
 }
@@ -868,153 +866,86 @@ export const buildCancelledApprovalOutcome = (): RequestPermissionResponse => ({
 })
 
 // ---------------------------------------------------------------------------
-// Session mode state
+// Session selectors: model, mode, reasoning level
 // ---------------------------------------------------------------------------
 
-/**
- * `session/new` and `session/load` responses carry the agent's edit-policy
- * modes as `modes: { currentModeId, availableModes }` when it supports them
- * (ACP's Session Modes). `AcpCliRuntime` needs both halves: the id set to
- * check a profile-declared mode is actually offered before requesting it,
- * and the current id so a freshly bound session starts from the agent's
- * truth rather than whatever the previous session was left on.
- */
-export type AcpSessionModeState = Readonly<{
-  modeIds: ReadonlySet<string>
-  currentModeId: string | null
+/** One selectable value of a session selector. */
+export type AcpSelectorOption = Readonly<{
+  id: string
+  label?: string
+  description?: string
 }>
 
-export const extractAcpSessionModeState = (
-  response: unknown,
-): AcpSessionModeState | null => {
-  if (typeof response !== 'object' || response === null) return null
-  const modes = (response as { modes?: unknown }).modes
-  if (typeof modes !== 'object' || modes === null) return null
-  const { availableModes, currentModeId } = modes as {
-    availableModes?: unknown
-    currentModeId?: unknown
-  }
-  if (!Array.isArray(availableModes)) return null
-  const modeIds = new Set<string>()
-  for (const raw of availableModes) {
-    if (typeof raw !== 'object' || raw === null) continue
-    const { id } = raw as { id?: unknown }
-    if (typeof id === 'string' && id.length > 0) modeIds.add(id)
-  }
-  if (modeIds.size === 0) return null
-  return {
-    modeIds,
-    currentModeId:
-      typeof currentModeId === 'string' && currentModeId.length > 0
-        ? currentModeId
-        : null,
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Session model state
-// ---------------------------------------------------------------------------
-
 /**
- * `session/new` and `session/load` responses may carry the agent's model list
- * as `models: { availableModels, currentModelId }` — the ACP model-selection
- * extension (paired with the `session/set_model` request) that Hermes and
- * other agents speak. The current SDK's typed responses omit the field (the
- * spec is migrating it to `configOptions`), so this reads the raw shape
- * defensively; `null` means the agent doesn't report models and the host
- * keeps its picker in the default-model placeholder state.
- */
-export type AcpSessionModelState = Readonly<{
-  models: CliRuntimeModel[]
-  currentModelId: string | null
-}>
-
-export const extractAcpSessionModelState = (
-  response: unknown,
-): AcpSessionModelState | null => {
-  if (typeof response !== 'object' || response === null) return null
-  const models = (response as { models?: unknown }).models
-  if (typeof models !== 'object' || models === null) return null
-  const { availableModels, currentModelId } = models as {
-    availableModels?: unknown
-    currentModelId?: unknown
-  }
-  if (!Array.isArray(availableModels)) return null
-  const mapped: CliRuntimeModel[] = []
-  for (const raw of availableModels) {
-    if (typeof raw !== 'object' || raw === null) continue
-    const { modelId, name, description } = raw as {
-      modelId?: unknown
-      name?: unknown
-      description?: unknown
-    }
-    if (typeof modelId !== 'string' || modelId.length === 0) continue
-    mapped.push({
-      id: modelId,
-      label: typeof name === 'string' && name.length > 0 ? name : modelId,
-      ...(typeof description === 'string' && description.length > 0
-        ? { description }
-        : {}),
-      reasoningEfforts: [],
-    })
-  }
-  if (mapped.length === 0) return null
-  return {
-    models: mapped,
-    currentModelId:
-      typeof currentModelId === 'string' && currentModelId.length > 0
-        ? currentModelId
-        : null,
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Session config options (reasoning effort)
-// ---------------------------------------------------------------------------
-
-/**
- * ACP's session config options (`configOptions` on `session/new` /
- * `session/load`, written back with `session/set_config_option`) are a
- * generic list of agent-defined selectors. The spec does not define what any
- * of them *mean*, with one exception that matters here: `category` carries a
- * small reserved vocabulary — `mode`, `model`, `model_config`,
- * `thought_level` — specifically so a client can recognise the common
- * selectors without knowing the agent.
+ * A session-scoped selector the product drives: the model, the edit-policy
+ * mode, or the reasoning level.
  *
- * This reads the `thought_level` one, which is the product's reasoning
- * effort. Everything else the agent advertises is deliberately ignored: the
- * option ids and values are free text, so an option this product has no
- * concept for cannot be rendered as anything more useful than a raw
- * dropdown, and guessing at its meaning would be worse than leaving it to
- * the agent's own default.
+ * ACP's general mechanism for these is the session config option
+ * (`configOptions`, written back with `session/set_config_option`), and its
+ * `category` field reserves `model`, `mode` and `thought_level` precisely so
+ * a client can recognise them without knowing the agent. Older agents
+ * (Hermes, CodeBuddy, Antigravity) still speak the earlier special-purpose
+ * shapes instead — `modes` with `session/set_mode`, and the `models`
+ * extension with `session/set_model` — so those are read as a fallback.
+ *
+ * `configId` says which of the two a selector came from, and therefore how
+ * to write it: the config option's id, or `null` for the legacy API.
  */
-export type AcpThoughtLevelState = Readonly<{
-  /** The option's own id, needed to write the value back. */
-  optionId: string
-  /** Selectable levels, in the order the agent listed them. */
-  options: readonly CliReasoningEffortOption[]
-  /** Ids of every selectable level, for validating a write before sending it. */
+export type AcpSelectorState = Readonly<{
+  configId: string | null
+  /** Selectable values, in the order the agent listed them. */
+  options: readonly AcpSelectorOption[]
+  /** Ids of every selectable value, for validating a write before sending it. */
   valueIds: ReadonlySet<string>
   currentValue: string | null
 }>
 
+export type AcpSessionSelectors = Readonly<{
+  model: AcpSelectorState | null
+  mode: AcpSelectorState | null
+  thoughtLevel: AcpSelectorState | null
+}>
+
+export const EMPTY_ACP_SESSION_SELECTORS: AcpSessionSelectors = {
+  model: null,
+  mode: null,
+  thoughtLevel: null,
+}
+
+const nonEmptyString = (value: unknown): string | null =>
+  typeof value === 'string' && value.length > 0 ? value : null
+
+const buildSelectorState = (
+  configId: string | null,
+  options: AcpSelectorOption[],
+  currentValue: unknown,
+): AcpSelectorState | null =>
+  options.length === 0
+    ? null
+    : {
+        configId,
+        options,
+        valueIds: new Set(options.map((option) => option.id)),
+        currentValue: nonEmptyString(currentValue),
+      }
+
 /**
  * Select options arrive either flat or grouped; the product has no grouped
- * presentation for reasoning levels, so groups are flattened in order.
+ * presentation for any of these selectors, so groups are flattened in order.
  */
-const flattenSelectOptions = (
-  options: unknown,
-): { id: string; description?: string }[] => {
+const flattenSelectOptions = (options: unknown): AcpSelectorOption[] => {
   if (!Array.isArray(options)) return []
-  const flattened: { id: string; description?: string }[] = []
+  const flattened: AcpSelectorOption[] = []
   for (const raw of options) {
     if (typeof raw !== 'object' || raw === null) continue
     const {
       value,
+      name,
       description,
       options: grouped,
     } = raw as {
       value?: unknown
+      name?: unknown
       description?: unknown
       options?: unknown
     }
@@ -1022,23 +953,40 @@ const flattenSelectOptions = (
       flattened.push(...flattenSelectOptions(grouped))
       continue
     }
-    if (typeof value !== 'string' || value.length === 0) continue
+    const id = nonEmptyString(value)
+    if (!id) continue
+    const label = nonEmptyString(name)
+    const text = nonEmptyString(description)
     flattened.push({
-      id: value,
-      ...(typeof description === 'string' && description.length > 0
-        ? { description }
-        : {}),
+      id,
+      ...(label ? { label } : {}),
+      ...(text ? { description: text } : {}),
     })
   }
   return flattened
 }
 
-export const extractAcpThoughtLevelState = (
-  response: unknown,
-): AcpThoughtLevelState | null => {
-  if (typeof response !== 'object' || response === null) return null
-  const configOptions = (response as { configOptions?: unknown }).configOptions
-  if (!Array.isArray(configOptions)) return null
+const CONFIG_CATEGORY_TO_SELECTOR: ReadonlyMap<
+  string,
+  keyof AcpSessionSelectors
+> = new Map([
+  ['model', 'model'],
+  ['mode', 'mode'],
+  ['thought_level', 'thoughtLevel'],
+])
+
+/**
+ * Reads the selectors among a list of config options. Everything else the
+ * agent advertises is deliberately ignored: option ids and values are free
+ * text, so an option the product has no concept for could only be rendered
+ * as a raw dropdown, and guessing at its meaning would be worse than leaving
+ * it at the agent's own default. The first option of each category wins.
+ */
+const readConfigSelectors = (configOptions: unknown): AcpSessionSelectors => {
+  const selectors: {
+    -readonly [K in keyof AcpSessionSelectors]: AcpSessionSelectors[K]
+  } = { ...EMPTY_ACP_SESSION_SELECTORS }
+  if (!Array.isArray(configOptions)) return selectors
   for (const raw of configOptions) {
     if (typeof raw !== 'object' || raw === null) continue
     const { id, type, category, currentValue, options } = raw as {
@@ -1048,19 +996,115 @@ export const extractAcpThoughtLevelState = (
       currentValue?: unknown
       options?: unknown
     }
-    if (category !== 'thought_level' || type !== 'select') continue
-    if (typeof id !== 'string' || id.length === 0) continue
-    const mapped = flattenSelectOptions(options)
-    if (mapped.length === 0) return null
-    return {
-      optionId: id,
-      options: mapped,
-      valueIds: new Set(mapped.map((option) => option.id)),
-      currentValue:
-        typeof currentValue === 'string' && currentValue.length > 0
-          ? currentValue
-          : null,
-    }
+    if (type !== 'select' || typeof category !== 'string') continue
+    const key = CONFIG_CATEGORY_TO_SELECTOR.get(category)
+    if (!key) continue
+    const configId = nonEmptyString(id)
+    if (!configId || selectors[key]) continue
+    selectors[key] = buildSelectorState(
+      configId,
+      flattenSelectOptions(options),
+      currentValue,
+    )
   }
-  return null
+  return selectors
+}
+
+/** `modes: { availableModes, currentModeId }` — ACP's Session Modes. */
+const readLegacyModes = (response: object): AcpSelectorState | null => {
+  const modes = (response as { modes?: unknown }).modes
+  if (typeof modes !== 'object' || modes === null) return null
+  const { availableModes, currentModeId } = modes as {
+    availableModes?: unknown
+    currentModeId?: unknown
+  }
+  if (!Array.isArray(availableModes)) return null
+  const options: AcpSelectorOption[] = []
+  for (const raw of availableModes) {
+    if (typeof raw !== 'object' || raw === null) continue
+    const id = nonEmptyString((raw as { id?: unknown }).id)
+    if (id) options.push({ id })
+  }
+  return buildSelectorState(null, options, currentModeId)
+}
+
+/**
+ * `models: { availableModels, currentModelId }` — the model-selection
+ * extension paired with `session/set_model`. The SDK's typed responses omit
+ * the field, so the raw shape is read defensively.
+ */
+const readLegacyModels = (response: object): AcpSelectorState | null => {
+  const models = (response as { models?: unknown }).models
+  if (typeof models !== 'object' || models === null) return null
+  const { availableModels, currentModelId } = models as {
+    availableModels?: unknown
+    currentModelId?: unknown
+  }
+  if (!Array.isArray(availableModels)) return null
+  const options: AcpSelectorOption[] = []
+  for (const raw of availableModels) {
+    if (typeof raw !== 'object' || raw === null) continue
+    const { modelId, name, description } = raw as {
+      modelId?: unknown
+      name?: unknown
+      description?: unknown
+    }
+    const id = nonEmptyString(modelId)
+    if (!id) continue
+    const label = nonEmptyString(name)
+    const text = nonEmptyString(description)
+    options.push({
+      id,
+      ...(label ? { label } : {}),
+      ...(text ? { description: text } : {}),
+    })
+  }
+  return buildSelectorState(null, options, currentModelId)
+}
+
+/**
+ * The selectors a `session/new` or `session/load` response declares: a
+ * config option of the matching category where the agent sends one, the
+ * legacy shape otherwise. A `null` selector means the agent offers no such
+ * choice, and its own default stands.
+ */
+export const extractAcpSessionSelectors = (
+  response: unknown,
+): AcpSessionSelectors => {
+  if (typeof response !== 'object' || response === null) {
+    return EMPTY_ACP_SESSION_SELECTORS
+  }
+  const config = readConfigSelectors(
+    (response as { configOptions?: unknown }).configOptions,
+  )
+  return {
+    model: config.model ?? readLegacyModels(response),
+    mode: config.mode ?? readLegacyModes(response),
+    thoughtLevel: config.thoughtLevel,
+  }
+}
+
+/**
+ * Folds in a full config option list — a `config_option_update` from the
+ * agent, or the reply to `session/set_config_option`, since changing one
+ * option may change the others (a new model offers different levels).
+ * Every config-backed selector takes the list's version, or goes away if the
+ * list no longer has one; a selector on a legacy API is not part of the list
+ * and stays as it was.
+ */
+export const mergeAcpConfigOptions = (
+  current: AcpSessionSelectors,
+  configOptions: unknown,
+): AcpSessionSelectors => {
+  const next = readConfigSelectors(configOptions)
+  const merge = (
+    previous: AcpSelectorState | null,
+    incoming: AcpSelectorState | null,
+  ): AcpSelectorState | null =>
+    incoming ?? (previous?.configId === null ? previous : null)
+  return {
+    model: merge(current.model, next.model),
+    mode: merge(current.mode, next.mode),
+    thoughtLevel: merge(current.thoughtLevel, next.thoughtLevel),
+  }
 }
