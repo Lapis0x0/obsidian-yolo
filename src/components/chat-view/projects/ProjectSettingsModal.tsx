@@ -104,7 +104,7 @@ function InstructionsField({
             <span className="yolo-project-card-row-meta">
               {t(
                 'chat.projects.instructionsExists',
-                'Exists · every conversation in this project reads it',
+                'Exists · every conversation in this project reads it, with ![[note]] embeds in full',
               )}
             </span>
           </span>

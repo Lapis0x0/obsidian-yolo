@@ -314,4 +314,32 @@ describe('getProjectInstructionsSection', () => {
     expect(result).toContain('## Project instructions: projects/web/CLAUDE.md')
     expect(result).toContain('web rule')
   })
+
+  it('expands ![[Note]] embeds, resolving links from the instruction file', async () => {
+    const app = createApp({
+      'novel/AGENTS.md': 'Keep canon.\n\n![[World]]',
+      'novel/notes/World.md': 'The moon is hollow.',
+    })
+    const getFirstLinkpathDest = jest.fn((linkpath: string) => {
+      if (linkpath !== 'World') return null
+      const file = new (TFile as unknown as new () => TFile)()
+      Object.assign(file, { path: 'novel/notes/World.md', extension: 'md' })
+      return file
+    })
+    Object.assign(app, {
+      metadataCache: { getFirstLinkpathDest, getFileCache: () => null },
+    })
+
+    const result = await getProjectInstructionsSection(
+      app,
+      true,
+      scope({ include: ['novel'] }),
+    )
+    expect(result).toContain('Keep canon.\n\nThe moon is hollow.')
+    expect(result).not.toContain('![[World]]')
+    expect(getFirstLinkpathDest).toHaveBeenCalledWith(
+      'World',
+      'novel/AGENTS.md',
+    )
+  })
 })

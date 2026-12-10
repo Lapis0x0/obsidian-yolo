@@ -1868,7 +1868,7 @@ export const en: TranslationKeys = {
       },
       noDefaultAgent: 'Not set',
       instructionsExists:
-        'Exists · every conversation in this project reads it',
+        'Exists · every conversation in this project reads it, with ![[note]] embeds in full',
       instructionsEmpty: 'No project instructions yet',
       instructionsCreateAt: 'Creates {path}',
       instructionsCreate: 'Create',

@@ -1725,7 +1725,8 @@ export const it: DeepPartial<TranslationKeys> = {
         slate: 'Ardesia',
       },
       noDefaultAgent: 'Non impostato',
-      instructionsExists: 'Esiste · ogni conversazione del progetto lo legge',
+      instructionsExists:
+        'Esiste · ogni conversazione del progetto lo legge, con le ![[note]] incorporate per intero',
       instructionsEmpty: 'Nessuna istruzione del progetto',
       instructionsCreateAt: 'Crea {path}',
       instructionsCreate: 'Crea',

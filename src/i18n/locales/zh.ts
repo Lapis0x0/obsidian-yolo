@@ -1775,7 +1775,8 @@ export const zh: TranslationKeys = {
         slate: '石板灰',
       },
       noDefaultAgent: '未设置',
-      instructionsExists: '已存在 · 项目里的每个对话都会读取',
+      instructionsExists:
+        '已存在 · 项目里的每个对话都会读取，其中的 ![[笔记]] 会展开为全文',
       instructionsEmpty: '还没有项目指令',
       instructionsCreateAt: '将新建 {path}',
       instructionsCreate: '新建',

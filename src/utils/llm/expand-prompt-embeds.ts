@@ -8,9 +8,9 @@ import {
 // Expands Obsidian embed syntax (`![[Note]]`) inside user-authored prompt
 // configuration into the linked note's full text, in place.
 //
-// Scope is deliberately narrow: this runs on the two configuration fields the
-// user writes by hand and the model only ever reads — the global system prompt
-// and an agent's system prompt. Memory (`MEMORY.md`) is out of scope on
+// Scope is deliberately narrow: this runs on configuration the user writes by
+// hand and the model only reads — the global system prompt, an agent's system
+// prompt, and the project instruction files (AGENTS.md / CLAUDE.md). Memory (`MEMORY.md`) is out of scope on
 // purpose: the model authors those files itself, so silently splicing another
 // file's body into them would invite it to edit content it doesn't own.
 //
@@ -115,10 +115,18 @@ async function expandOne(
  * the unexpanded link reaches the model, which reports the gap in the one
  * place the user is already looking.
  *
- * Each call gets its own `visited` set, so the global system prompt and an
- * agent's system prompt are expanded independently — the same note embedded in
- * both appears in both, matching what the user wrote in each field.
+ * Each call gets its own `visited` set, so separate sources (the global
+ * system prompt, an agent's system prompt, each instruction file) are
+ * expanded independently — the same note embedded in two of them appears in
+ * both, matching what the user wrote in each.
+ *
+ * `sourcePath` is the file the content was written in, when there is one, so
+ * links resolve the way Obsidian resolves them from that note.
  */
-export function expandPromptEmbeds(app: App, content: string): Promise<string> {
-  return expand(app, content, '', new Set<string>())
+export function expandPromptEmbeds(
+  app: App,
+  content: string,
+  sourcePath = '',
+): Promise<string> {
+  return expand(app, content, sourcePath, new Set<string>())
 }
