@@ -9,6 +9,7 @@ import {
   Search,
   Settings,
 } from 'lucide-react'
+import { Scope } from 'obsidian'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { useApp } from '../../../contexts/app-context'
@@ -88,6 +89,18 @@ export function AgentPicker({
     readonly HermesProfile[]
   >([])
   const triggerRef = useRef<HTMLButtonElement | null>(null)
+
+  // Esc 走 keymap 并到此为止：只收起菜单，不落到下面关掉所在的弹窗、抽屉
+  useEffect(() => {
+    if (!open) return
+    const scope = new Scope(app.keymap.scope)
+    scope.register([], 'Escape', () => {
+      setOpen(false)
+      return false
+    })
+    app.keymap.pushScope(scope)
+    return () => app.keymap.popScope(scope)
+  }, [app, open])
 
   // Hermes profile 是本机发现的，每次打开重新列一次
   useEffect(() => {

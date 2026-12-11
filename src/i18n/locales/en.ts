@@ -1862,7 +1862,9 @@ export const en: TranslationKeys = {
       showLess: 'Show less',
       excluded: 'Excluded',
       accessibleFiles: '{matched} / {total} files accessible',
-      chooseIcon: 'Choose icon',
+      editAppearance: 'Change icon and color',
+      appearanceIcon: 'Icon',
+      appearanceColor: 'Color',
       customColor: 'Custom color',
       colors: {
         blue: 'Blue',

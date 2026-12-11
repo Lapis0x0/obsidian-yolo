@@ -1720,7 +1720,9 @@ export const it: DeepPartial<TranslationKeys> = {
       showLess: 'Mostra meno',
       excluded: 'Escluso',
       accessibleFiles: '{matched} / {total} file accessibili',
-      chooseIcon: 'Scegli icona',
+      editAppearance: 'Cambia icona e colore',
+      appearanceIcon: 'Icona',
+      appearanceColor: 'Colore',
       customColor: 'Colore personalizzato',
       colors: {
         blue: 'Blu',

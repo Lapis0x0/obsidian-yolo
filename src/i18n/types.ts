@@ -1589,7 +1589,9 @@ export type TranslationKeys = {
       showLess?: string
       excluded?: string
       accessibleFiles?: string
-      chooseIcon?: string
+      editAppearance?: string
+      appearanceIcon?: string
+      appearanceColor?: string
       customColor?: string
       colors?: {
         blue?: string

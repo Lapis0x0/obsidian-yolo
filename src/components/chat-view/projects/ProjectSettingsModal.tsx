@@ -21,7 +21,6 @@ import {
 } from '../../../core/project-instructions'
 import type YoloPlugin from '../../../main'
 import type { ChatProject } from '../../../types/project.types'
-import { ObsidianIcon } from '../../common/ObsidianIcon'
 import { ConfirmModal } from '../../modals/ConfirmModal'
 import { ScopeEditorModal } from '../../settings/scope/ScopeEditorModal'
 import {
@@ -34,13 +33,12 @@ import { AgentPicker, useAgentDisplay } from '../agent-picker/AgentPicker'
 import { parseAgentRef, serializeAgentRef } from '../agent-picker/agentRef'
 
 import {
-  PROJECT_COLOR_IDS,
   PROJECT_ICONS,
-  isCustomProjectColor,
   normalizeProjectColor,
   projectColorStyle,
   resolveProjectColor,
 } from './projectAppearance'
+import { ProjectAppearancePicker } from './ProjectAppearancePicker'
 
 type ProjectFormProps = {
   /** 编辑时传入；新建时不传 */
@@ -326,8 +324,6 @@ function ProjectForm({
   const [name, setName] = useState(project?.name ?? '')
   const [icon, setIcon] = useState(project?.icon ?? PROJECT_ICONS[0])
   const [color, setColor] = useState(normalizeProjectColor(project?.color))
-  const customColor = isCustomProjectColor(color)
-  const [iconPickerOpen, setIconPickerOpen] = useState(false)
   const [workspaceScope, setWorkspaceScope] = useState<
     ChatProject['workspaceScope']
   >(project?.workspaceScope ?? { enabled: true, include: [], exclude: [] })
@@ -381,75 +377,25 @@ function ProjectForm({
 
   return (
     <div className="yolo-project-form" style={projectColorStyle(color)}>
-      <div className="yolo-project-form-identity">
-        <div className="yolo-project-form-name-row">
-          <button
-            type="button"
-            className="yolo-project-form-icon"
-            aria-label={t('chat.projects.chooseIcon', 'Choose icon')}
-            aria-expanded={iconPickerOpen}
-            onClick={() => setIconPickerOpen((open) => !open)}
-          >
-            <ObsidianIcon name={icon} />
-          </button>
-          <input
-            type="text"
-            className="yolo-project-form-name"
-            value={name}
-            autoFocus
-            aria-label={t('chat.projects.name', 'Name')}
-            placeholder={t('chat.projects.namePlaceholder', 'e.g. Thesis')}
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') void save()
-            }}
-          />
-        </div>
-        {iconPickerOpen ? (
-          <div className="yolo-project-form-swatches">
-            {PROJECT_ICONS.map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={`yolo-project-icon-option${item === icon ? ' is-selected' : ''}`}
-                aria-pressed={item === icon}
-                onClick={() => {
-                  setIcon(item)
-                  setIconPickerOpen(false)
-                }}
-              >
-                <ObsidianIcon name={item} />
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <div className="yolo-project-form-swatches">
-          {PROJECT_COLOR_IDS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className={`yolo-project-color-option${item === color ? ' is-selected' : ''}`}
-              style={projectColorStyle(item)}
-              aria-pressed={item === color}
-              aria-label={t(`chat.projects.colors.${item}`, item)}
-              onClick={() => setColor(item)}
-            />
-          ))}
-          {/* 自选颜色：系统取色器。选过之后这一格显示选中的颜色 */}
-          <label
-            className={`yolo-project-color-option yolo-project-color-custom${
-              customColor ? ' is-selected' : ''
-            }`}
-            style={customColor ? projectColorStyle(color) : undefined}
-            aria-label={t('chat.projects.customColor', 'Custom color')}
-          >
-            <input
-              type="color"
-              value={resolveProjectColor(color)}
-              onChange={(event) => setColor(event.target.value)}
-            />
-          </label>
-        </div>
+      <div className="yolo-project-form-name-row">
+        <ProjectAppearancePicker
+          icon={icon}
+          color={color}
+          onIconChange={setIcon}
+          onColorChange={setColor}
+        />
+        <input
+          type="text"
+          className="yolo-project-form-name"
+          value={name}
+          autoFocus
+          aria-label={t('chat.projects.name', 'Name')}
+          placeholder={t('chat.projects.namePlaceholder', 'e.g. Thesis')}
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') void save()
+          }}
+        />
       </div>
 
       <div className="yolo-project-form-field">

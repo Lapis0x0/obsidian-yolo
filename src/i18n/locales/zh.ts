@@ -1771,7 +1771,9 @@ export const zh: TranslationKeys = {
       showLess: '收起',
       excluded: '排除',
       accessibleFiles: '可访问 {matched} / {total} 个文件',
-      chooseIcon: '选择图标',
+      editAppearance: '更改图标和颜色',
+      appearanceIcon: '图标',
+      appearanceColor: '颜色',
       customColor: '自定义颜色',
       colors: {
         blue: '蓝',
