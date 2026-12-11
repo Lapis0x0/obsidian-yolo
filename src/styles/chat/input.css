@@ -43,13 +43,16 @@ body.is-phone
   padding-bottom: var(--view-bottom-spacing);
 }
 
-body.is-mobile
+/* 键盘接管的两个类只在手机上由 useMobileViewport 加上，不再以 body.is-mobile
+ * 为前提：原生界面（1.16+）的手机侧边栏是独立的 web view，其 body 上有哪些类
+ * 不由我们保证 */
+body
   .workspace-leaf-content[data-type='yolo-chat-view']
-  > .view-content.yolo-chat-view-content--keyboard-managed {
+  > .view-content.yolo-chat-view-content.yolo-chat-view-content--keyboard-managed {
   padding-bottom: 0;
 }
 
-body.is-mobile .yolo-chat-container--mobile-keyboard-managed {
+.yolo-chat-container.yolo-chat-container--mobile-keyboard-managed {
   height: var(--yolo-chat-mobile-viewport-height, 100%);
 }
 
