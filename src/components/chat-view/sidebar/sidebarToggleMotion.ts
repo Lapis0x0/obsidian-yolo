@@ -12,6 +12,7 @@ import {
  *   的位置就是露出多少，收起是把右边缘推过去；
  * - 开关、钉住的 Agent、项目图标在两种形态里都有，从旧位置滑到新位置，项目
  *   图标大小不同，同时缩放；
+ * - 新对话是同一个按钮变大变小，铅笔图标原地不动；
  * - 标题和对话列表淡入淡出；
  * - 对话区和原生标题栏里的东西跟着挪。
  */
@@ -23,16 +24,42 @@ export const SIDEBAR_FADE_ATTRIBUTE = 'data-sidebar-fade'
 
 const PANEL_SELECTOR = ':scope > .yolo-chat-sidebar-panel'
 const NEW_CHAT_SELECTOR = '.yolo-chat-sidebar-new-chat'
+const NEW_CHAT_MAIN_SELECTOR = '.yolo-chat-sidebar-new-chat-main'
+
+/** 新对话在两种形态里的样子：大小、圆角、图标左边的内边距都不同 */
+type NewChatBox = {
+  left: number
+  top: number
+  width: number
+  height: number
+  radius: string
+  padding: string
+}
 
 type SidebarSnapshot = {
   /** 右边缘离面板右侧多远 */
   inset: number
   items: Map<string, DOMRect>
   fades: Map<string, { top: number; opacity: number }>
-  newChatWidth: number
+  newChat: NewChatBox | null
   chatCenter: number | null
   /** 原生标题栏左侧的导航按钮和标题 */
   headerLefts: Map<HTMLElement, number>
+}
+
+function measureNewChat(newChat: HTMLElement | null): NewChatBox | null {
+  const win = newChat?.ownerDocument.defaultView
+  if (!newChat || !win) return null
+  const { left, top, width, height } = newChat.getBoundingClientRect()
+  const main = newChat.querySelector(NEW_CHAT_MAIN_SELECTOR)
+  return {
+    left,
+    top,
+    width,
+    height,
+    radius: win.getComputedStyle(newChat).borderRadius,
+    padding: main ? win.getComputedStyle(main).paddingInlineStart : '',
+  }
 }
 
 const centerOf = (element: Element) => {
@@ -118,7 +145,7 @@ export function captureSidebar(sidebar: HTMLElement): SidebarSnapshot {
         ]
       }),
     ),
-    newChatWidth: newChat?.getBoundingClientRect().width ?? 0,
+    newChat: measureNewChat(newChat),
     chatCenter: chat ? centerOf(chat) : null,
     headerLefts: new Map(
       headerParts.map((element) => [
@@ -145,7 +172,7 @@ export function playSidebarToggle(
 
   // 先量完再统一动，见 sidebarListMotion
   const inset = panel.offsetWidth - sidebar.offsetWidth
-  const newChatWidth = newChat?.getBoundingClientRect().width ?? 0
+  const newChatTo = measureNewChat(newChat)
   /** 元素、位移、缩放（以中心为原点） */
   const moves: [HTMLElement, number, number, number][] = []
   const entering: HTMLElement[] = []
@@ -163,6 +190,14 @@ export function playSidebarToggle(
       from.left + from.width / 2 - (to.left + to.width / 2),
       from.top + from.height / 2 - (to.top + to.height / 2),
       from.width / to.width,
+    ])
+  }
+  if (newChat && newChatTo && before.newChat) {
+    moves.push([
+      newChat,
+      before.newChat.left - newChatTo.left,
+      before.newChat.top - newChatTo.top,
+      1,
     ])
   }
   if (chat && before.chatCenter !== null) {
@@ -228,15 +263,45 @@ export function playSidebarToggle(
   for (const element of entering) {
     animations.push(element.animate([{ opacity: 0 }, { opacity: 1 }], fadeIn))
   }
-  // 动画豁免：按钮在自己那一行里变宽变窄，只重排它自己；用 transform 缩放会把
-  // 圆角和文字压扁
-  if (newChat && Math.abs(newChatWidth - before.newChatWidth) > 0.5) {
+  // 动画豁免：新对话变大变小只重排它自己；用 transform 缩放会把圆角和文字
+  // 压扁。图标左边的内边距和方块的平移一起变，图标原地不动
+  const newChatFrom = before.newChat
+  if (
+    newChat &&
+    newChatTo &&
+    newChatFrom &&
+    (Math.abs(newChatTo.width - newChatFrom.width) > 0.5 ||
+      Math.abs(newChatTo.height - newChatFrom.height) > 0.5)
+  ) {
     animations.push(
       newChat.animate(
-        [{ width: `${before.newChatWidth}px` }, { width: `${newChatWidth}px` }],
+        [
+          {
+            width: `${newChatFrom.width}px`,
+            height: `${newChatFrom.height}px`,
+            borderRadius: newChatFrom.radius,
+          },
+          {
+            width: `${newChatTo.width}px`,
+            height: `${newChatTo.height}px`,
+            borderRadius: newChatTo.radius,
+          },
+        ],
         timing,
       ),
     )
+    const main = newChat.querySelector<HTMLElement>(NEW_CHAT_MAIN_SELECTOR)
+    if (main) {
+      animations.push(
+        main.animate(
+          [
+            { paddingInlineStart: newChatFrom.padding },
+            { paddingInlineStart: newChatTo.padding },
+          ],
+          timing,
+        ),
+      )
+    }
   }
   for (const { element, hidden, opacity, dy } of faded) {
     animations.push(

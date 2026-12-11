@@ -177,7 +177,22 @@
   visibility: hidden;
 }
 
-/* 新对话：和展开时同一个按钮，左缘不动，缩成只剩图标的方块 */
+/* 新对话：和展开时同一个按钮，缩成和 Agent 图标一样大的方块，圆角也和 CLI
+ * Agent 的一样。窄轨这一列宽 38px，方块左缘让出 (38 - 28) / 2 = 5px 居中；
+ * 图标左边的内边距同样少 5px，图标的位置和展开时一样（过渡见
+ * sidebarToggleMotion） */
+.yolo-chat-sidebar--rail .yolo-chat-sidebar-new-chat {
+  align-self: flex-start;
+  width: 28px;
+  height: 28px;
+  margin-inline-start: 5px;
+  border-radius: 8px;
+}
+
+.yolo-chat-sidebar--rail button.yolo-chat-sidebar-new-chat-main {
+  padding-inline-start: 5px;
+}
+
 .yolo-chat-sidebar--rail .yolo-chat-sidebar-new-chat-label {
   opacity: 0;
 }
@@ -488,7 +503,7 @@ button.yolo-chat-sidebar-new-chat-main {
   justify-content: flex-start;
   min-width: 0;
   gap: 11px;
-  /* 图标正中在左起 19px 处：窄轨里按钮缩成 38px 的方块，图标不用动 */
+  /* 图标正中在左起 19px 处，窄轨里的方块按它对齐 */
   padding: 0 10px;
   font-size: var(--yolo-font-ui-emphasis);
   font-weight: var(--font-medium);
