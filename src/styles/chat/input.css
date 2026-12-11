@@ -35,6 +35,14 @@ body.is-translucent
   background-color: var(--background-primary);
 }
 
+/* 手机上 Obsidian 的底栏浮在视图上，内容区只留了底部安全区；按 Obsidian 给视图
+ * 的底部留白让出底栏，输入框和项目主页的底部才不被盖住。键盘弹起时另算（下一条） */
+body.is-phone
+  .workspace-leaf-content[data-type='yolo-chat-view']
+  > .view-content.yolo-chat-view-content {
+  padding-bottom: var(--view-bottom-spacing);
+}
+
 body.is-mobile
   .workspace-leaf-content[data-type='yolo-chat-view']
   > .view-content.yolo-chat-view-content--keyboard-managed {
