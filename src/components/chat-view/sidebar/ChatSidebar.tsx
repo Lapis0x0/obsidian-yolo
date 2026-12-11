@@ -1,4 +1,4 @@
-import { ChevronDown, PanelLeft, Search, SquarePen } from 'lucide-react'
+import { ChevronDown, PanelLeft, SquarePen } from 'lucide-react'
 import { Platform, Scope } from 'obsidian'
 import {
   useCallback,
@@ -22,7 +22,7 @@ import type { ConversationActions } from '../useConversationMenu'
 
 import { PinnedAgents } from './PinnedAgents'
 import { DROP_HISTORY_ATTRIBUTE, animateListChange } from './sidebarListMotion'
-import { SidebarProjects } from './SidebarProjects'
+import { RailProjects, SidebarProjects } from './SidebarProjects'
 import { SidebarSearch } from './SidebarSearch'
 import {
   SIDEBAR_FADE_ATTRIBUTE,
@@ -243,7 +243,6 @@ export function ChatSidebar({
   }
 
   const newChatLabel = t('chat.newChat', 'New chat')
-  const searchLabel = t('sidebar.chatSidebar.search', 'Search conversations')
 
   return (
     <>
@@ -273,6 +272,8 @@ export function ChatSidebar({
             >
               {t('sidebar.chatSidebar.title', 'YOLO')}
             </span>
+            {/* 窄轨里没有搜索：搜索的结果在展开的列表里，展开了再搜（「打开
+                聊天历史」命令也是先展开） */}
             {isRail ? null : (
               <SidebarSearch
                 open={searchOpen}
@@ -344,19 +345,18 @@ export function ChatSidebar({
               }}
             />
             {isRail ? (
-              <>
-                <hr className="yolo-chat-sidebar-rail-divider" />
-                <button
-                  type="button"
-                  className="yolo-chat-sidebar-rail-button"
-                  aria-label={searchLabel}
-                  onClick={openSearch}
-                  // 和展开时的搜索隔得远，中间还有新对话，不滑过去，各自淡入
-                  {...{ [SIDEBAR_ITEM_ATTRIBUTE]: 'rail-search' }}
-                >
-                  <Search size={16} />
-                </button>
-              </>
+              <RailProjects
+                projects={projects ?? []}
+                chatList={chatList}
+                currentProjectId={currentProjectId}
+                runSummariesByConversationId={runSummariesByConversationId}
+                onOpenProject={(project) => {
+                  // 和项目行尾的新对话一样：接下来的新对话列在这个项目里，
+                  // 展开侧边栏时看得见
+                  setProjectExpanded(project.id, true)
+                  onOpenProject(project)
+                }}
+              />
             ) : null}
           </div>
           <div
@@ -381,6 +381,7 @@ export function ChatSidebar({
                 onDeleteProject={onDeleteProject}
                 onCreateProject={() => onOpenProjectSettings()}
                 conversationActions={animatedActions}
+                isRail={isRail}
                 onSelectConversation={(conversationId) => {
                   closeIfDrawer()
                   if (conversationId === currentConversationId) return

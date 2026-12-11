@@ -25,6 +25,7 @@ import {
 } from '../useConversationMenu'
 
 import { DROP_PROJECT_ATTRIBUTE, PROJECT_PEEK_CLASS } from './sidebarListMotion'
+import { SIDEBAR_ITEM_ATTRIBUTE } from './sidebarToggleMotion'
 import { useProjectCardDisclosure } from './useProjectCardDisclosure'
 import {
   SORT_CAPPED_ATTRIBUTE,
@@ -49,6 +50,23 @@ const getRunState = (
   if (!summary?.isActive) return null
   return summary.isWaitingApproval ? 'waiting' : 'running'
 }
+
+/** 项目里有对话在等你确认就是等待，否则有在运行的就是运行 */
+const getProjectRunState = (
+  conversations: readonly ChatConversationMetadata[],
+  runSummariesByConversationId: Map<string, AgentConversationRunSummary>,
+): RunState => {
+  const states = conversations.map((chat) =>
+    getRunState(runSummariesByConversationId.get(chat.id)),
+  )
+  if (states.includes('waiting')) return 'waiting'
+  return states.includes('running') ? 'running' : null
+}
+
+/** 项目图标在常驻列和窄轨里是同一个东西，收起、展开时滑过去 */
+const projectItemAttribute = (projectId: string) => ({
+  [SIDEBAR_ITEM_ATTRIBUTE]: `project:${projectId}`,
+})
 
 function RunDot({ state }: { state: RunState }) {
   const { t } = useLanguage()
@@ -81,6 +99,8 @@ type SidebarProjectsProps = {
   onCreateProject: () => void
   onSelectConversation: (conversationId: string) => void
   conversationActions: ConversationActions
+  /** 窄轨里项目区藏着，图标由 RailProjects 显示 */
+  isRail: boolean
 }
 
 /**
@@ -105,6 +125,7 @@ export function SidebarProjects({
   onCreateProject,
   onSelectConversation,
   conversationActions,
+  isRail,
 }: SidebarProjectsProps) {
   const { t } = useLanguage()
   /** 打开着的项目 ⋯ 菜单 */
@@ -194,6 +215,7 @@ export function SidebarProjects({
             }}
             onOpenProject={onOpenProject}
             onSelectConversation={onSelectConversation}
+            isRail={isRail}
             menuOpen={projectMenu?.project.id === project.id}
             onOpenMenu={(anchor) => setProjectMenu({ project, anchor })}
             onCloseMenu={closeProjectMenu}
@@ -245,6 +267,7 @@ function SidebarProjectItem({
   onSetExpanded,
   onOpenProject,
   onSelectConversation,
+  isRail,
   menuOpen,
   onOpenMenu,
   onCloseMenu,
@@ -264,6 +287,7 @@ function SidebarProjectItem({
   onSetExpanded: (expanded: boolean) => void
   onOpenProject: (project: ChatProject) => void
   onSelectConversation: (conversationId: string) => void
+  isRail: boolean
   /** 这个项目的菜单开着：指针不在行上，行尾按钮仍要留着 */
   menuOpen: boolean
   onOpenMenu: (anchor: ContextMenuAnchor) => void
@@ -288,14 +312,10 @@ function SidebarProjectItem({
    * shownCount 算，不等动画：这一行贴着底边走，文字点下去就换
    */
   const hidden = conversations.length - shownCount
-  const runStates = conversations.map((chat) =>
-    getRunState(runSummariesByConversationId.get(chat.id)),
+  const projectRunState = getProjectRunState(
+    conversations,
+    runSummariesByConversationId,
   )
-  const projectRunState: RunState = runStates.includes('waiting')
-    ? 'waiting'
-    : runStates.includes('running')
-      ? 'running'
-      : null
 
   return (
     // 展开的项目连同它的对话是一张项目色的淡色卡片；拖着别处的对话悬停时
@@ -327,7 +347,10 @@ function SidebarProjectItem({
           aria-expanded={expanded}
           onClick={() => onSetExpanded(!expanded)}
         >
-          <span className="yolo-chat-sidebar-project-icon">
+          <span
+            className="yolo-chat-sidebar-project-icon"
+            {...(isRail ? undefined : projectItemAttribute(project.id))}
+          >
             <ObsidianIcon name={project.icon ?? PROJECT_ICONS[0]} />
           </span>
           <span className="yolo-chat-sidebar-project-name">{project.name}</span>
@@ -416,6 +439,67 @@ function SidebarProjectItem({
         </ul>
       ) : null}
     </li>
+  )
+}
+
+/**
+ * 窄轨里的项目：只剩图标，点一下进入项目主页。当前对话所在的项目底色高亮，
+ * 有对话在运行或等你确认时图标角上挂状态点。项目多了在自己这一段里滚动。
+ */
+export function RailProjects({
+  projects,
+  chatList,
+  currentProjectId,
+  runSummariesByConversationId,
+  onOpenProject,
+}: {
+  projects: readonly ChatProject[]
+  chatList: readonly ChatConversationMetadata[]
+  currentProjectId: string | undefined
+  runSummariesByConversationId: Map<string, AgentConversationRunSummary>
+  onOpenProject: (project: ChatProject) => void
+}) {
+  const runStates = useMemo(
+    () =>
+      new Map(
+        projects.map((project) => [
+          project.id,
+          getProjectRunState(
+            selectProjectConversations(chatList, project.id),
+            runSummariesByConversationId,
+          ),
+        ]),
+      ),
+    [chatList, projects, runSummariesByConversationId],
+  )
+  if (projects.length === 0) return null
+  return (
+    <>
+      <hr className="yolo-chat-sidebar-rail-divider" />
+      <ul className="yolo-chat-sidebar-rail-projects">
+        {projects.map((project) => (
+          <li key={project.id}>
+            <button
+              type="button"
+              className={`yolo-chat-sidebar-rail-project${
+                project.id === currentProjectId ? ' is-active' : ''
+              }`}
+              aria-label={project.name}
+              style={projectColorStyle(project.color)}
+              onClick={() => onOpenProject(project)}
+            >
+              <span
+                className="yolo-chat-sidebar-project-icon"
+                {...projectItemAttribute(project.id)}
+              >
+                <ObsidianIcon name={project.icon ?? PROJECT_ICONS[0]} />
+              </span>
+              <RunDot state={runStates.get(project.id) ?? null} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 

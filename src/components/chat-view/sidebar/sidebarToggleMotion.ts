@@ -10,7 +10,8 @@ import {
  *
  * - 侧边栏的面板始终是常驻列那么宽，窄轨只露出左边一条（clip-path），右边缘
  *   的位置就是露出多少，收起是把右边缘推过去；
- * - 开关、搜索、钉住的 Agent 在两种形态里都有，从旧位置滑到新位置；
+ * - 开关、钉住的 Agent、项目图标在两种形态里都有，从旧位置滑到新位置，项目
+ *   图标大小不同，同时缩放；
  * - 标题和对话列表淡入淡出；
  * - 对话区和原生标题栏里的东西跟着挪。
  */
@@ -37,6 +38,22 @@ type SidebarSnapshot = {
 const centerOf = (element: Element) => {
   const rect = element.getBoundingClientRect()
   return rect.left + rect.width / 2
+}
+
+/** 侧边栏里自己滚动的区域：常驻列的列表、窄轨的项目 */
+const SCROLLER_SELECTOR =
+  '.yolo-chat-sidebar-scroll, .yolo-chat-sidebar-rail-projects'
+
+/**
+ * 看得见时的位置。滚出视野的不算：从看不见的地方滑出来，像是从别的东西底下
+ * 钻出来，不如在新位置淡入
+ */
+function visibleRect(element: Element): DOMRect | null {
+  const rect = element.getBoundingClientRect()
+  const scroller = element.closest(SCROLLER_SELECTOR)
+  if (!scroller) return rect
+  const bounds = scroller.getBoundingClientRect()
+  return rect.bottom > bounds.top && rect.top < bounds.bottom ? rect : null
 }
 
 const partsOf = (sidebar: HTMLElement) => {
@@ -79,10 +96,12 @@ export function captureSidebar(sidebar: HTMLElement): SidebarSnapshot {
         ? (panel?.offsetWidth ?? 0) - sidebar.offsetWidth
         : parseFloat(right),
     items: new Map(
-      items.map((element) => [
-        element.getAttribute(SIDEBAR_ITEM_ATTRIBUTE) ?? '',
-        element.getBoundingClientRect(),
-      ]),
+      items.flatMap((element) => {
+        const rect = visibleRect(element)
+        return rect
+          ? [[element.getAttribute(SIDEBAR_ITEM_ATTRIBUTE) ?? '', rect]]
+          : []
+      }),
     ),
     fades: new Map(
       fades.map((element) => {
@@ -127,24 +146,33 @@ export function playSidebarToggle(
   // 先量完再统一动，见 sidebarListMotion
   const inset = panel.offsetWidth - sidebar.offsetWidth
   const newChatWidth = newChat?.getBoundingClientRect().width ?? 0
-  const moves: [HTMLElement, number, number][] = []
+  /** 元素、位移、缩放（以中心为原点） */
+  const moves: [HTMLElement, number, number, number][] = []
   const entering: HTMLElement[] = []
   for (const element of items) {
     const from = before.items.get(
       element.getAttribute(SIDEBAR_ITEM_ATTRIBUTE) ?? '',
     )
     const to = element.getBoundingClientRect()
-    if (from) moves.push([element, from.left - to.left, from.top - to.top])
-    else entering.push(element)
+    if (!from || to.width === 0) {
+      entering.push(element)
+      continue
+    }
+    moves.push([
+      element,
+      from.left + from.width / 2 - (to.left + to.width / 2),
+      from.top + from.height / 2 - (to.top + to.height / 2),
+      from.width / to.width,
+    ])
   }
   if (chat && before.chatCenter !== null) {
     // 正文居中：对话区少了或多了一截，正文只挪它的一半
-    moves.push([chat, before.chatCenter - centerOf(chat), 0])
+    moves.push([chat, before.chatCenter - centerOf(chat), 0, 1])
   }
   for (const element of headerParts) {
     const from = before.headerLefts.get(element)
     if (from === undefined) continue
-    moves.push([element, from - element.getBoundingClientRect().left, 0])
+    moves.push([element, from - element.getBoundingClientRect().left, 0, 1])
   }
   const faded = fades.map((element) => {
     const from = before.fades.get(
@@ -182,11 +210,15 @@ export function playSidebarToggle(
       { ...timing, pseudoElement: '::after' },
     ),
   )
-  for (const [element, dx, dy] of moves) {
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue
+  for (const [element, dx, dy, scale] of moves) {
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(scale - 1) < 0.01)
+      continue
     animations.push(
       element.animate(
-        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+        [
+          { transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+          { transform: 'none' },
+        ],
         timing,
       ),
     )
