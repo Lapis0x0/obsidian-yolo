@@ -15,6 +15,10 @@ export async function loadLocale(language: Language): Promise<void> {
     translations.it = (await import('./locales/it')).it
     return
   }
+  if (language === 'ar') {
+    translations.ar = (await import('./locales/ar')).ar
+    return
+  }
   translations.en = (await import('./locales/en')).en
 }
 
@@ -49,6 +53,7 @@ export function resolveLanguageFromLocale(
   const normalized = (locale ?? '').trim().toLowerCase()
   if (normalized.startsWith('zh')) return 'zh'
   if (normalized.startsWith('it')) return 'it'
+  if (normalized.startsWith('ar')) return 'ar'
   return 'en'
 }
 
