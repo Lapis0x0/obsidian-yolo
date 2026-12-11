@@ -104,6 +104,7 @@
 /* 自绘的栏 -------------------------------------------------------------- */
 
 .yolo-chat-topbar {
+  container: yolo-chat-topbar / inline-size;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -368,16 +369,30 @@ svg.yolo-context-usage-ring__svg {
   line-height: 1;
 }
 
-/* 侧边栏摆放：宽度只有一两百像素，只留最要紧的 ------------------------ */
+/* 窄（侧边栏摆放、手机）：只留最要紧的。项目只剩图标，上下文占用只剩圆环；
+ * 对话开始后宽度先给标题，Agent 只剩头像（开始前正要选 Agent，名字留着） -- */
+
+@container yolo-chat-topbar (max-width: 480px) {
+  .yolo-chat-topbar-project-name,
+  .yolo-agent-switcher-meta,
+  .yolo-context-usage-ring__value {
+    display: none;
+  }
+
+  .yolo-chat-container:not(.yolo-chat-container--empty-state)
+    .yolo-agent-switcher-name {
+    display: none;
+  }
+
+  .yolo-chat-container:not(.yolo-chat-container--empty-state)
+    button.yolo-chat-topbar-agent {
+    gap: 4px;
+    padding-inline-end: 6px;
+  }
+}
 
 .yolo-chat-topbar--compact {
   height: 40px;
-}
-
-.yolo-chat-topbar--compact .yolo-chat-topbar-project-name,
-.yolo-chat-topbar--compact .yolo-agent-switcher-meta,
-.yolo-chat-topbar--compact .yolo-context-usage-ring__value {
-  display: none;
 }
 
 .yolo-chat-topbar--compact button.yolo-chat-topbar-agent {
