@@ -7,6 +7,7 @@ import {
   describePathDenial,
   findPathOutsideScope,
   isPathAllowedByScope,
+  isVisibleForTraversal,
   isWorkspaceScopeActive,
   resolvePathVisibility,
 } from './workspaceScope'
@@ -58,6 +59,43 @@ describe('isPathAllowedByScope', () => {
     const s = scope({ include: ['/Projects/'] })
     expect(isPathAllowedByScope('/Projects/a.md', s)).toBe(true)
     expect(isPathAllowedByScope('Projects', s)).toBe(true)
+  })
+})
+
+describe('grantedPaths', () => {
+  const granted = {
+    ...scope({ include: ['Thesis'], exclude: ['Archive/Locked'] }),
+    grantedPaths: ['Templates/Outline.md', 'Archive'],
+  }
+
+  it('admits a granted file exactly and a granted folder with its subtree', () => {
+    expect(isPathAllowedByScope('Templates/Outline.md', granted)).toBe(true)
+    expect(isPathAllowedByScope('Templates/Other.md', granted)).toBe(false)
+    expect(isPathAllowedByScope('Archive', granted)).toBe(true)
+    expect(isPathAllowedByScope('Archive/2025/a.md', granted)).toBe(true)
+    expect(isPathAllowedByScope('Notes/a.md', granted)).toBe(false)
+  })
+
+  it('still lets exclude win over a grant', () => {
+    expect(isPathAllowedByScope('Archive/Locked/a.md', granted)).toBe(false)
+  })
+
+  it('makes ancestors of a granted path traversable', () => {
+    expect(isVisibleForTraversal('Templates', granted)).toBe(true)
+    expect(isVisibleForTraversal('Notes', granted)).toBe(false)
+  })
+
+  it('passes writes to granted paths through the tool pre-check', () => {
+    expect(
+      findPathOutsideScope(
+        'fs_edit',
+        { path: 'Templates/Outline.md' },
+        granted,
+      ),
+    ).toBeNull()
+    expect(
+      findPathOutsideScope('fs_edit', { path: 'Notes/a.md' }, granted),
+    ).toBe('Notes/a.md')
   })
 })
 
@@ -349,6 +387,24 @@ describe('buildRagScopeForWorkspace', () => {
         files: ['Notes'],
         folders: ['Notes'],
         exclude: ['Notes/Private', hiddenRoot],
+      },
+    })
+  })
+
+  it('searches granted paths as part of workspace.include', () => {
+    expect(
+      buildRagScopeForWorkspace({
+        workspace: {
+          ...scope({ include: ['Notes'] }),
+          grantedPaths: ['Archive'],
+        },
+        settings,
+      }),
+    ).toEqual({
+      scope: {
+        files: ['Notes', 'Archive'],
+        folders: ['Notes', 'Archive'],
+        exclude: [hiddenRoot],
       },
     })
   })

@@ -2312,6 +2312,7 @@ ${entries}
 - Included paths: ${include.join(', ')}
 - All file paths must be vault-relative.
 - Each listed folder includes itself and all descendants.
+- Files and folders the user @-mentions in this conversation are also in scope.
 - Do not attempt to access paths outside this scope. If the task requires an out-of-scope path, tell the user about the workspace restriction.
 </workspace_scope>`
   }

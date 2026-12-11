@@ -740,6 +740,7 @@ export function useChatStreamManager({
             : resolveWorkspaceScopeForRuntimeInput(
                 selectedAssistant,
                 conversationProject,
+                chatMessages,
               ),
           allowedSkillPaths,
           bashReadOnly: chatModeRuntime.bashReadOnly,

@@ -414,6 +414,7 @@ export function useChatDomainActions({
                 ? resolveWorkspaceScopeForRuntimeInput(
                     selectedAssistant,
                     conversationProject,
+                    runningMessages,
                   )
                 : undefined,
               subagentParentContext: isDelegateSubagentToolName(request.name)
