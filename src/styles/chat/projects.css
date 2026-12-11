@@ -593,6 +593,7 @@ button.yolo-chat-sidebar-project-empty:hover {
 /* 不留行距：折到下一行的只有输入框右上角的 Agent 选择器，它属于输入框，
  * 不该和标题隔出一段（见 .yolo-project-home-agent-row） */
 .yolo-project-home-header {
+  container: yolo-project-home-header / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -686,6 +687,30 @@ button.yolo-project-home-agent:hover,
 button.yolo-project-home-agent[data-state='open'] {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
+}
+
+/* 窄（手机、右侧栏）：第一行图标和标题，按钮不再和标题挤一行，与 Agent 选择器
+ * 合成第二行，左右分开，下面接着输入框 */
+@container yolo-project-home-header (max-width: 480px) {
+  .yolo-project-home-heading {
+    flex-basis: calc(100% - 52px - 18px);
+  }
+
+  .yolo-project-home-actions,
+  .yolo-project-home-agent-row {
+    margin-block: 16px var(--size-2-2);
+  }
+
+  .yolo-project-home-agent-row {
+    flex: 1 1 auto;
+    align-items: center;
+    align-self: stretch;
+  }
+
+  /* 和按钮同一行，剩下的宽度都给它 */
+  button.yolo-project-home-agent {
+    max-width: 100%;
+  }
 }
 
 button.yolo-project-home-button {
