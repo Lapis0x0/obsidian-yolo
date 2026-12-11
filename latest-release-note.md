@@ -1,67 +1,45 @@
-## 1.7.0 Projects & Intelligence UI ✨
-
-> YOLO has left the official Obsidian plugin directory. Your installation keeps working; see the end of these notes for how to keep updating.
+## 1.7.1 OpenCode & Project Polish 🧩
 
 ### Projects and interface
 
-- Introduced the all-new Projects system and sidebar design, improving the UI/UX.
-- Added the visual, interactive Intelligence UI, making AI answers richer.
-- Unified the global font and font-size design.
-- Reply statistics are now hidden by default.
+- Improved the UI and interaction design of the sidebar and project settings.
+- Improved the mobile chat UI/UX.
+- Project instructions now support `![[note]]` embeds, so reference material can be maintained separately and injected in full into every conversation. (#672)
+- Agents can now read and write files or folders outside the workspace that you @ in a project workspace conversation.
+- Added Arabic interface translation. (#678)
 
-### Agents and connections
+### Agents and models
 
-- Added Antigravity CLI as an Agent runtime. (#671)
-- Mobile now supports connecting to remote HTTP MCP servers. (#669)
+- Added OpenCode CLI support.
+- Upgraded the underlying ACP runtime; Antigravity's skills and commands can now be picked from the / menu.
+- The OpenAI default model is now GPT-6, and the built-in models OpenAI is about to retire have been removed. (#673)
+- The conversation naming model can now follow the default chat model, and a new switch turns automatic conversation naming on or off. (#676)
 
 ### Fixes
 
-- Fixed the "Quote" button not appearing when a drag selection starts from the blank area outside the reply body. (#667)
-- Fixed replies that were fully received being treated as failed when the connection dropped abnormally. (#661)
-- Fixed the reading position jumping back after switching away from a chat opened in a tab and back. (#658)
-- Fixed clicking "Apply" doing nothing in reading view. (#659)
-- Fixed no skills in a skill directory showing up when it contains a single broken link. (#654)
-
-### About leaving the official plugin directory
-
-Because the main plugin's auto-updater and on-demand module downloads don't fit Obsidian's new review rules, YOLO was removed from the official plugin directory in late November 2026. Development continues as usual.
-
-- Desktop: we recommend BRAT, or setting "Settings → YOLO → Other → Updates" to "Update automatically".
-- Mobile: the main plugin can't update itself, so install BRAT and enter Lapis0x0/obsidian-yolo under "Add beta plugin".
-
-The full story is in the README of the GitHub repository.
+- Fixed CLI conversations (Claude Code / Codex, etc.) not carrying the global system prompt. (#677)
+- Fixed UI lag while subagents are running.
 
 ---
 
-## 1.7.0 项目系统与 Intelligence UI ✨
-
-> YOLO 已离开 Obsidian 官方插件目录。已安装的插件照常可用，如何继续更新详见文末说明。
+## 1.7.1 OpenCode 支持与项目体验打磨 🧩
 
 ### 项目与界面
 
-- 引入全新的「项目」系统与侧边栏设计，优化 UIUX 交互。
-- 新增可视化交互 Intelligence UI，提高 AI 回答的内容丰富度。
-- 统一全局字体字号设计。
-- 回复统计现在将会默认隐藏。
+- 优化侧边栏和项目设置的界面交互设计。
+- 优化手机端对话 UIUX 设计。
+- 项目指令支持 `![[笔记]]` 嵌入，设定资料可独立维护并在每次对话中全量注入。（#672）
+- Agent 现在可以读写项目工作区对话里 @ 的工作区外的文件或文件夹。
+- 新增阿拉伯语界面翻译。（#678）
 
-### Agent 与连接
+### Agent 与模型
 
-- 新增 Antigravity CLI 作为 Agent 运行时。（#671）
-- 移动端支持连接远程 HTTP 的 MCP 服务。（#669）
+- 新增 OpenCode CLI 支持。
+- 升级底层 ACP 运行时，Antigravity 支持在 / 菜单中选用其技能与命令。
+- OpenAI 默认模型换成 GPT-6，移除 OpenAI 即将停用的内置模型。（#673）
+- 对话命名模型可跟随默认聊天模型，新增启用自动对话命名的开关。（#676）
 
 ### 问题修复
 
-- 修复从回复正文外侧空白处开始拖选时不出现「引用」按钮的问题。（#667）
-- 修复回复已完整收到、但连接异常断开时被误判为失败的问题。（#661）
-- 修复聊天开在标签页时，切走再切回后阅读位置往回跳跃的问题。（#658）
-- 修复阅读视图下点「应用」没有反应的问题。（#659）
-- 修复技能目录里有一条断链时，整个目录的技能都不显示的问题。（#654）
-
-### 关于离开官方插件目录
-
-由于主插件的自动更新和模块的按需下载不符合 Obsidian 新的审核规则，YOLO 于 2026 年 11 月底被移出官方插件目录，项目照常开发和维护。
-
-- 桌面端：建议使用 BRAT，或在「设置 → YOLO → 其他 → 更新方式」中选择「自动更新」。
-- 移动端：主插件无法自行更新，需要安装 BRAT，在「Add beta plugin」中填入 Lapis0x0/obsidian-yolo。
-
-完整说明见 GitHub 仓库的 README。
+- 修复 CLI 对话（Claude Code / Codex 等）不携带全局系统提示词的问题。（#677）
+- 修复运行子 Agent 时界面卡顿的性能问题。
