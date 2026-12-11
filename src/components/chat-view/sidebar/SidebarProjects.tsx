@@ -443,19 +443,18 @@ function SidebarProjectItem({
 }
 
 /**
- * 窄轨里的项目：只剩图标，点一下进入项目主页。当前对话所在的项目底色高亮，
- * 有对话在运行或等你确认时图标角上挂状态点。项目多了在自己这一段里滚动。
+ * 窄轨里的项目：只剩图标，点一下进入项目主页。和钉住的 Agent 一样是开新对话
+ * 的入口，不标当前在哪个项目（原生标题栏的面包屑里有）。有对话在运行或等你
+ * 确认时图标角上挂状态点。项目多了在自己这一段里滚动。
  */
 export function RailProjects({
   projects,
   chatList,
-  currentProjectId,
   runSummariesByConversationId,
   onOpenProject,
 }: {
   projects: readonly ChatProject[]
   chatList: readonly ChatConversationMetadata[]
-  currentProjectId: string | undefined
   runSummariesByConversationId: Map<string, AgentConversationRunSummary>
   onOpenProject: (project: ChatProject) => void
 }) {
@@ -481,9 +480,7 @@ export function RailProjects({
           <li key={project.id}>
             <button
               type="button"
-              className={`yolo-chat-sidebar-rail-project${
-                project.id === currentProjectId ? ' is-active' : ''
-              }`}
+              className="yolo-chat-sidebar-rail-project"
               aria-label={project.name}
               style={projectColorStyle(project.color)}
               onClick={() => onOpenProject(project)}

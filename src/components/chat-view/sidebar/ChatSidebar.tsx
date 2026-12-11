@@ -348,7 +348,6 @@ export function ChatSidebar({
               <RailProjects
                 projects={projects ?? []}
                 chatList={chatList}
-                currentProjectId={currentProjectId}
                 runSummariesByConversationId={runSummariesByConversationId}
                 onOpenProject={(project) => {
                   // 和项目行尾的新对话一样：接下来的新对话列在这个项目里，

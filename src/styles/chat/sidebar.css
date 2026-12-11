@@ -266,10 +266,6 @@ button.yolo-chat-sidebar-rail-project:hover {
   background: var(--background-modifier-hover);
 }
 
-button.yolo-chat-sidebar-rail-project.is-active {
-  background: color-mix(in srgb, var(--yolo-project-color) 14%, transparent);
-}
-
 /* 和钉住的 Agent 一样大；展开时缩回项目行里的大小（见 sidebarToggleMotion） */
 .yolo-chat-sidebar-rail-project > .yolo-chat-sidebar-project-icon {
   width: 28px;
