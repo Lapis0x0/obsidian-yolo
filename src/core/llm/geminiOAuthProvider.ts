@@ -192,7 +192,7 @@ export class GeminiOAuthProvider extends BaseLLMProvider<LLMProvider> {
           request: fetchRequest,
           model: request.model,
           signal,
-          parse: GeminiProvider.parseStreamingResponseChunk,
+          parse: GeminiProvider.createStreamingChunkParser(),
           context: this.transportContext,
         }),
       createObsidianStream: (signal) =>
@@ -201,7 +201,7 @@ export class GeminiOAuthProvider extends BaseLLMProvider<LLMProvider> {
           request: fetchRequest,
           model: request.model,
           signal,
-          parse: GeminiProvider.parseStreamingResponseChunk,
+          parse: GeminiProvider.createStreamingChunkParser(),
           context: this.transportContext,
         }),
       createNodeStream: (signal) =>
@@ -210,7 +210,7 @@ export class GeminiOAuthProvider extends BaseLLMProvider<LLMProvider> {
           request: fetchRequest,
           model: request.model,
           signal,
-          parse: GeminiProvider.parseStreamingResponseChunk,
+          parse: GeminiProvider.createStreamingChunkParser(),
           context: this.transportContext,
         }),
     })

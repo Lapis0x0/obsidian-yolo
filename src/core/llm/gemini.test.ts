@@ -383,7 +383,7 @@ describe('GeminiProvider response parsing', () => {
   })
 
   it('extracts stream tool calls with their thought signature from parts', () => {
-    const parsed = GeminiProvider.parseStreamingResponseChunk(
+    const parsed = GeminiProvider.createStreamingChunkParser()(
       {
         candidates: [
           {
@@ -414,6 +414,51 @@ describe('GeminiProvider response parsing', () => {
     expect(
       parsed.choices[0]?.delta.tool_calls?.[0]?.metadata?.thoughtSignature,
     ).toBe('sig-stream-1')
+  })
+
+  it('numbers tool calls across the chunks of one stream', () => {
+    const parse = GeminiProvider.createStreamingChunkParser()
+    const chunkWithCalls = (
+      ...calls: { name: string; args: Record<string, unknown> }[]
+    ) => ({
+      candidates: [
+        {
+          content: {
+            parts: calls.map((functionCall) => ({ functionCall })),
+          },
+        },
+      ],
+    })
+
+    const first = parse(
+      chunkWithCalls({ name: 'fs_read', args: { path: 'a.md' } }),
+      'gemini-2.5-flash',
+      'msg-3',
+    )
+    const second = parse(
+      chunkWithCalls(
+        { name: 'fs_read', args: { path: 'b.md' } },
+        { name: 'terminal_command', args: { command: 'ls' } },
+      ),
+      'gemini-2.5-flash',
+      'msg-3',
+    )
+
+    expect(
+      first.choices[0]?.delta.tool_calls?.map((call) => call.index),
+    ).toEqual([0])
+    expect(
+      second.choices[0]?.delta.tool_calls?.map((call) => call.index),
+    ).toEqual([1, 2])
+
+    const nextStream = GeminiProvider.createStreamingChunkParser()(
+      chunkWithCalls({ name: 'fs_read', args: { path: 'c.md' } }),
+      'gemini-2.5-flash',
+      'msg-4',
+    )
+    expect(
+      nextStream.choices[0]?.delta.tool_calls?.map((call) => call.index),
+    ).toEqual([0])
   })
 
   it('attaches thought signature metadata to non-stream tool calls', () => {

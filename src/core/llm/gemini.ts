@@ -365,7 +365,7 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
             request: fetchRequest,
             model: request.model,
             signal,
-            parse: GeminiProvider.parseStreamingResponseChunk,
+            parse: GeminiProvider.createStreamingChunkParser(),
             context: this.transportContext,
           }),
         createObsidianStream: (signal) =>
@@ -374,7 +374,7 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
             request: fetchRequest,
             model: request.model,
             signal,
-            parse: GeminiProvider.parseStreamingResponseChunk,
+            parse: GeminiProvider.createStreamingChunkParser(),
             context: this.transportContext,
           }),
         createNodeStream: (signal) =>
@@ -383,7 +383,7 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
             request: fetchRequest,
             model: request.model,
             signal,
-            parse: GeminiProvider.parseStreamingResponseChunk,
+            parse: GeminiProvider.createStreamingChunkParser(),
             context: this.transportContext,
           }),
       })
@@ -761,23 +761,6 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
     }
   }
 
-  private static mapFunctionCallDelta(
-    call: GeminiFunctionCallWithMetadata | undefined,
-    index: number,
-  ): ToolCallDelta | null {
-    const base = this.mapFunctionCall(call)
-    if (!base) {
-      return null
-    }
-    return {
-      index,
-      id: base.id,
-      type: base.type,
-      metadata: base.metadata,
-      function: base.function,
-    }
-  }
-
   private static getErrorMessage(error: unknown): string | null {
     if (typeof error === 'string') {
       return error
@@ -810,11 +793,41 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
     }
   }
 
-  static parseStreamingResponseChunk = (
+  /**
+   * Creates the chunk parser for one stream; call it once per request.
+   *
+   * Gemini sends every `functionCall` whole, and the calls of one reply can
+   * arrive spread over several chunks. Downstream merges tool call deltas by
+   * `index`, so each call needs an index unique across the whole stream — an
+   * index local to its chunk would make the first call of every chunk `0` and
+   * splice unrelated calls together. The parser therefore counts the calls it
+   * has already emitted.
+   */
+  static createStreamingChunkParser = (): ((
     chunk: GeminiStreamChunk,
     model: string,
     messageId: string,
-  ): LLMResponseStreaming => {
+  ) => LLMResponseStreaming) => {
+    let emittedToolCallCount = 0
+    return (chunk, model, messageId) => {
+      const toolCallIndexOffset = emittedToolCallCount
+      const parsed = GeminiProvider.parseStreamingResponseChunk(
+        chunk,
+        model,
+        messageId,
+        toolCallIndexOffset,
+      )
+      emittedToolCallCount += parsed.choices[0]?.delta.tool_calls?.length ?? 0
+      return parsed
+    }
+  }
+
+  private static parseStreamingResponseChunk(
+    chunk: GeminiStreamChunk,
+    model: string,
+    messageId: string,
+    toolCallIndexOffset: number,
+  ): LLMResponseStreaming {
     const parts = chunk.candidates?.[0]?.content?.parts ?? []
     const { contentText: contentPiece, reasoningText: reasoningPiece } =
       GeminiProvider.extractTextSegments(parts)
@@ -824,8 +837,14 @@ export class GeminiProvider extends BaseLLMProvider<LLMProvider> {
 
     const toolCallDeltaRaw =
       functionCalls
-        ?.map((call, index) => GeminiProvider.mapFunctionCallDelta(call, index))
-        .filter((call): call is ToolCallDelta => call !== null) ?? []
+        ?.map((call) => GeminiProvider.mapFunctionCall(call))
+        .filter((call): call is ToolCall => call !== null)
+        .map(
+          (call, index): ToolCallDelta => ({
+            ...call,
+            index: toolCallIndexOffset + index,
+          }),
+        ) ?? []
     const toolCallDeltas =
       toolCallDeltaRaw.length > 0 ? toolCallDeltaRaw : undefined
 
