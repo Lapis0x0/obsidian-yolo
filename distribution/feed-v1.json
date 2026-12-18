@@ -1,36 +1,36 @@
 {
   "schemaVersion": 1,
-  "revision": 57,
+  "revision": 58,
   "keyId": "yolo-distribution-2026-01",
   "core": {
-    "version": "1.7.1",
+    "version": "1.7.1.1",
     "minAppVersion": "1.8.7",
-    "releaseUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/tag/1.7.1",
+    "releaseUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/tag/1.7.1.1",
     "releaseNotes": {
-      "en": "## 1.7.1 OpenCode & Project Polish 🧩\n\n### Projects and interface\n\n- Improved the UI and interaction design of the sidebar and project settings.\n- Improved the mobile chat UI/UX.\n- Project instructions now support `![[note]]` embeds, so reference material can be maintained separately and injected in full into every conversation. (#672)\n- Agents can now read and write files or folders outside the workspace that you @ in a project workspace conversation.\n- Added Arabic interface translation. (#678)\n\n### Agents and models\n\n- Added OpenCode CLI support.\n- Upgraded the underlying ACP runtime; Antigravity's skills and commands can now be picked from the / menu.\n- The OpenAI default model is now GPT-6, and the built-in models OpenAI is about to retire have been removed. (#673)\n- The conversation naming model can now follow the default chat model, and a new switch turns automatic conversation naming on or off. (#676)\n\n### Fixes\n\n- Fixed CLI conversations (Claude Code / Codex, etc.) not carrying the global system prompt. (#677)\n- Fixed UI lag while subagents are running.",
-      "zh": "## 1.7.1 OpenCode 支持与项目体验打磨 🧩\n\n### 项目与界面\n\n- 优化侧边栏和项目设置的界面交互设计。\n- 优化手机端对话 UIUX 设计。\n- 项目指令支持 `![[笔记]]` 嵌入，设定资料可独立维护并在每次对话中全量注入。（#672）\n- Agent 现在可以读写项目工作区对话里 @ 的工作区外的文件或文件夹。\n- 新增阿拉伯语界面翻译。（#678）\n\n### Agent 与模型\n\n- 新增 OpenCode CLI 支持。\n- 升级底层 ACP 运行时，Antigravity 支持在 / 菜单中选用其技能与命令。\n- OpenAI 默认模型换成 GPT-6，移除 OpenAI 即将停用的内置模型。（#673）\n- 对话命名模型可跟随默认聊天模型，新增启用自动对话命名的开关。（#676）\n\n### 问题修复\n\n- 修复 CLI 对话（Claude Code / Codex 等）不携带全局系统提示词的问题。（#677）\n- 修复运行子 Agent 时界面卡顿的性能问题。"
+      "en": "## 1.7.1.1 Quick Ask & Tool Call Fixes 🔧\n\n- Fixed the Quick Ask panel disappearing without notice while a reply is being generated. (#682)\n- Fixed arguments being concatenated and tool names getting mixed up when Gemini makes multiple tool calls at once in a streaming reply. (#679)\n- Fixed the chat input in the mobile sidebar being covered by the keyboard when \"Native interface\" is turned on in the new Obsidian beta.",
+      "zh": "## 1.7.1.1 Quick Ask 与工具调用修复 🔧\n\n- 修复 Quick Ask 浮窗在生成过程中无提示消失的问题。（#682）\n- 修复 Gemini 流式回复中同时发起多个工具调用时参数被拼接、工具名串台的问题。（#679）\n- 修复 Obsidian 新内测版本在打开「原生界面」后手机侧边栏中聊天输入框被键盘遮挡的问题。"
     },
     "assets": {
       "mainJs": {
         "name": "main.js",
-        "mirrorPath": "core/1.7.1/main.js",
-        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1/main.js",
-        "byteSize": 6266160,
-        "sha256": "5f0a33a37e19bd2004ba8d7b05332ad98ec383aa5fc3feeabbbf36112d09fb4c"
+        "mirrorPath": "core/1.7.1.1/main.js",
+        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.1/main.js",
+        "byteSize": 6270304,
+        "sha256": "e624f0610a115622ad8daae8ef2d61edfeec933a1f18ca5fc8d8da2a66b088b6"
       },
       "manifestJson": {
         "name": "manifest.json",
-        "mirrorPath": "core/1.7.1/manifest.json",
-        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1/manifest.json",
-        "byteSize": 411,
-        "sha256": "23dce07283b35d9064b4f854a54c6eb6b85eadf5f01acf5a8391ffea4392b4bf"
+        "mirrorPath": "core/1.7.1.1/manifest.json",
+        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.1/manifest.json",
+        "byteSize": 413,
+        "sha256": "38d3cb537a1c6cdc03ad5091338f79a94f3f1fa975d7dfeec924619b2701c22b"
       },
       "stylesCss": {
         "name": "styles.css",
-        "mirrorPath": "core/1.7.1/styles.css",
-        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1/styles.css",
-        "byteSize": 521349,
-        "sha256": "57503eaf77f20252c36bb4491edff07ac70376036da0ebe23814bf80bd1356f1"
+        "mirrorPath": "core/1.7.1.1/styles.css",
+        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.1/styles.css",
+        "byteSize": 521978,
+        "sha256": "a3e6423064d93e62d342d1106324cdb1e4d2e0cc43c507eaf7418493d82a72b2"
       }
     }
   },
