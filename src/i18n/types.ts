@@ -2284,6 +2284,10 @@ export type TranslationKeys = {
     statusRequesting?: string
     statusThinking?: string
     statusGenerating?: string
+    renderErrorTitle?: string
+    renderErrorHint?: string
+    copyErrorDetails?: string
+    closedWhileGenerating?: string
   }
 
   // Sparkle sidebar page

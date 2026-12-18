@@ -134,7 +134,7 @@ const quickAskOverlayPlugin = ViewPlugin.fromClass(
     }
 
     destroy() {
-      this.overlay?.destroy()
+      this.overlay?.destroyWithHost()
       this.overlay = null
       this.pos = null
       this.selectionAnchor = null
@@ -479,7 +479,7 @@ export class QuickAskController {
     if (!instance) return
     if (!openLeaves.has(instance.leaf)) {
       this.readOnlyQuickAskInstance = null
-      instance.overlay.destroy()
+      instance.overlay.destroyWithHost()
     }
   }
 

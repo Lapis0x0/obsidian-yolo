@@ -2502,6 +2502,10 @@ export const zh: TranslationKeys = {
     statusRequesting: '请求中...',
     statusThinking: '思考中...',
     statusGenerating: '生成中...',
+    renderErrorTitle: 'Quick Ask 显示出错',
+    renderErrorHint: '已发送的对话会保留在聊天历史中。',
+    copyErrorDetails: '复制错误详情',
+    closedWhileGenerating: 'Quick Ask 已随笔记关闭，回复会保存到聊天历史。',
   },
 
   sparkle: {

@@ -2624,6 +2624,11 @@ export const ar: DeepPartial<TranslationKeys> = {
     statusRequesting: 'جارٍ الطلب...',
     statusThinking: 'جارٍ التفكير...',
     statusGenerating: 'جارٍ الإنشاء...',
+    renderErrorTitle: 'تعذّر عرض Quick Ask',
+    renderErrorHint: 'تبقى الرسائل التي أرسلتها محفوظة في سجل الدردشة.',
+    copyErrorDetails: 'نسخ تفاصيل الخطأ',
+    closedWhileGenerating:
+      'أُغلق Quick Ask مع الملاحظة. سيُحفظ الرد في سجل الدردشة.',
   },
   sparkle: {
     title: 'Sparkle',

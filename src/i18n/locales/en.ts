@@ -2654,6 +2654,11 @@ export const en: TranslationKeys = {
     statusRequesting: 'Requesting...',
     statusThinking: 'Thinking...',
     statusGenerating: 'Generating...',
+    renderErrorTitle: 'Quick Ask failed to display',
+    renderErrorHint: 'Messages you have sent are kept in chat history.',
+    copyErrorDetails: 'Copy error details',
+    closedWhileGenerating:
+      'Quick Ask closed with its note. The reply will be saved to chat history.',
   },
 
   sparkle: {

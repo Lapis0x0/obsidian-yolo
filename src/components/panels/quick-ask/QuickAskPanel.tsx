@@ -194,6 +194,8 @@ type QuickAskPanelPropsBase = {
   messageInputRef?: React.RefObject<MessageInputCoreRef>
   containerRef?: React.RefObject<HTMLDivElement>
   onOverlayStateChange?: (isOverlayActive: boolean) => void
+  /** Filled by the panel while it is generating; see QuickAskActiveGeneration. */
+  activeGenerationRef?: React.MutableRefObject<QuickAskActiveGeneration | null>
   onDragOffset?: (offsetX: number, offsetY: number) => void
   onResize?: (width: number, height: number) => void
   onDockToTopRight?: () => void
@@ -207,6 +209,12 @@ type QuickAskPanelPropsBase = {
    */
   popoverPortalHost?: HTMLElement | null
 }
+
+/**
+ * The reply being generated right now. The overlay owns Escape and knows when
+ * its host goes away, so it is the one that needs to see and stop it.
+ */
+export type QuickAskActiveGeneration = { abort: () => void }
 
 type QuickAskPanelProps =
   | (QuickAskPanelPropsBase & {
@@ -241,6 +249,7 @@ export function QuickAskPanel({
   messageInputRef: externalMessageInputRef,
   containerRef,
   onOverlayStateChange,
+  activeGenerationRef,
   onDragOffset,
   onResize,
   onDockToTopRight,
@@ -887,6 +896,14 @@ export function QuickAskPanel({
     plugin.getAgentService().abortConversation(conversationId)
     setIsStreaming(false)
   }, [conversationId, plugin])
+
+  useLayoutEffect(() => {
+    if (!activeGenerationRef || !isStreaming) return
+    activeGenerationRef.current = { abort: abortStream }
+    return () => {
+      activeGenerationRef.current = null
+    }
+  }, [abortStream, activeGenerationRef, isStreaming])
 
   // Submit message
   const submitMessage = useCallback(
@@ -1620,40 +1637,6 @@ export function QuickAskPanel({
 
     return null
   }, [stableQuickAskTimelineItems])
-  // Global key handling to match palette UX (Esc closes, even when dropdown is open)
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      if (isAssistantMenuOpen) {
-        event.preventDefault()
-        setMenuOpen('assistant', false)
-        return
-      }
-      if (isModelMenuOpen || isReasoningMenuOpen || isModeMenuOpen) {
-        // 交给下拉自身处理关闭，避免误关闭面板
-        return
-      }
-      if (isStreaming) {
-        event.preventDefault()
-        abortStream()
-        return
-      }
-      event.preventDefault()
-      onClose()
-    }
-
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [
-    abortStream,
-    isAssistantMenuOpen,
-    isModelMenuOpen,
-    isReasoningMenuOpen,
-    isModeMenuOpen,
-    isStreaming,
-    onClose,
-    setMenuOpen,
-  ])
 
   // Drag handling
   useEffect(() => {

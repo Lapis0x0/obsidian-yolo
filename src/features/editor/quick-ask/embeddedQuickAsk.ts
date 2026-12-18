@@ -121,7 +121,7 @@ export function createEmbeddedQuickAskAttacher(
         disposed = true
         const current = overlay
         overlay = null
-        current?.destroy()
+        current?.destroyWithHost()
       },
     }
   }

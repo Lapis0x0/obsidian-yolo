@@ -2526,6 +2526,11 @@ export const it: DeepPartial<TranslationKeys> = {
     statusRequesting: 'Richiesta in corso...',
     statusThinking: 'Sto pensando...',
     statusGenerating: 'Sto generando...',
+    renderErrorTitle: 'Impossibile visualizzare Quick Ask',
+    renderErrorHint: 'I messaggi inviati restano nella cronologia chat.',
+    copyErrorDetails: 'Copia dettagli errore',
+    closedWhileGenerating:
+      'Quick Ask è stato chiuso insieme alla nota. La risposta verrà salvata nella cronologia chat.',
   },
 
   chatMode: {

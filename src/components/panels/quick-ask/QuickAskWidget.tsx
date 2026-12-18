@@ -1,5 +1,5 @@
 import { EditorView } from '@codemirror/view'
-import { Editor } from 'obsidian'
+import { Editor, Notice } from 'obsidian'
 import React from 'react'
 import { Root, createRoot } from 'react-dom/client'
 
@@ -24,7 +24,8 @@ import {
 import { getNodeWindow } from '../../../utils/dom/window-context'
 import type { MessageInputCoreRef } from '../../chat-view/chat-input/MessageInputCore'
 
-import { QuickAskPanel } from './QuickAskPanel'
+import { QuickAskErrorBoundary } from './QuickAskErrorBoundary'
+import { type QuickAskActiveGeneration, QuickAskPanel } from './QuickAskPanel'
 
 /**
  * Capabilities discriminated union.
@@ -79,6 +80,8 @@ export class QuickAskOverlay {
     React.createRef<HTMLDivElement>()
   private messageInputRef: React.RefObject<MessageInputCoreRef> =
     React.createRef<MessageInputCoreRef>()
+  private activeGenerationRef: React.MutableRefObject<QuickAskActiveGeneration | null> =
+    { current: null }
   private hasBlockingOverlay = false
   private hasUserDragged = false
   private isDockedTopRight = false
@@ -129,6 +132,23 @@ export class QuickAskOverlay {
     this.mountOverlay()
     this.setupGlobalListeners()
     this.schedulePositionUpdate()
+  }
+
+  /**
+   * Teardown for when the surface under the panel goes away — another note
+   * opened in the same tab, the tab closed — rather than the user closing it.
+   * The run outlives the panel, so say where its reply will be.
+   */
+  destroyWithHost(): void {
+    if (this.activeGenerationRef.current && !this.isClosing) {
+      new Notice(
+        this.options.plugin.t(
+          'quickAsk.closedWhileGenerating',
+          'Quick Ask closed with its note. The reply will be saved to chat history.',
+        ),
+      )
+    }
+    this.destroy()
   }
 
   destroy(): void {
@@ -302,65 +322,73 @@ export class QuickAskOverlay {
             }
           >
             <LanguageProvider>
-              <AppProvider app={this.options.plugin.app}>
-                <McpProvider
-                  getMcpManager={() => this.options.plugin.getMcpManager()}
-                >
-                  {capabilities.edit ? (
-                    <QuickAskPanel
-                      plugin={this.options.plugin}
-                      capabilities={{ edit: true }}
-                      editor={capabilities.editor}
-                      view={capabilities.view}
-                      contextText={this.options.contextText}
-                      fileTitle={this.options.fileTitle}
-                      sourceFilePath={this.options.sourceFilePath}
-                      getSurfaceContext={this.options.getSurfaceContext}
-                      initialPrompt={this.options.initialPrompt}
-                      initialMentionables={this.options.initialMentionables}
-                      initialMode={this.options.initialMode}
-                      initialInput={this.options.initialInput}
-                      selectionScope={this.options.selectionScope}
-                      isRewriteEntry={this.options.isRewriteEntry}
-                      autoSend={this.options.autoSend}
-                      initialAssistantId={this.options.initialAssistantId}
-                      onClose={this.closeWithAnimation}
-                      messageInputRef={this.messageInputRef}
-                      containerRef={this.containerRef}
-                      onOverlayStateChange={this.handleOverlayStateChange}
-                      onDragOffset={this.handleDragOffset}
-                      onResize={this.handleResize}
-                      onDockToTopRight={this.handleDockToTopRight}
-                      popoverPortalHost={popoverPortalHost}
-                    />
-                  ) : (
-                    <QuickAskPanel
-                      plugin={this.options.plugin}
-                      capabilities={{ edit: false }}
-                      editor={null}
-                      view={null}
-                      contextText={this.options.contextText}
-                      fileTitle={this.options.fileTitle}
-                      sourceFilePath={this.options.sourceFilePath}
-                      getSurfaceContext={this.options.getSurfaceContext}
-                      initialPrompt={this.options.initialPrompt}
-                      initialMentionables={this.options.initialMentionables}
-                      initialMode={this.options.initialMode}
-                      initialInput={this.options.initialInput}
-                      autoSend={this.options.autoSend}
-                      initialAssistantId={this.options.initialAssistantId}
-                      onClose={this.closeWithAnimation}
-                      messageInputRef={this.messageInputRef}
-                      containerRef={this.containerRef}
-                      onOverlayStateChange={this.handleOverlayStateChange}
-                      onDragOffset={this.handleDragOffset}
-                      onResize={this.handleResize}
-                      onDockToTopRight={this.handleDockToTopRight}
-                      popoverPortalHost={popoverPortalHost}
-                    />
-                  )}
-                </McpProvider>
-              </AppProvider>
+              <QuickAskErrorBoundary
+                containerRef={this.containerRef}
+                onClose={this.closeWithAnimation}
+                onRenderError={this.handleRenderError}
+              >
+                <AppProvider app={this.options.plugin.app}>
+                  <McpProvider
+                    getMcpManager={() => this.options.plugin.getMcpManager()}
+                  >
+                    {capabilities.edit ? (
+                      <QuickAskPanel
+                        plugin={this.options.plugin}
+                        capabilities={{ edit: true }}
+                        editor={capabilities.editor}
+                        view={capabilities.view}
+                        contextText={this.options.contextText}
+                        fileTitle={this.options.fileTitle}
+                        sourceFilePath={this.options.sourceFilePath}
+                        getSurfaceContext={this.options.getSurfaceContext}
+                        initialPrompt={this.options.initialPrompt}
+                        initialMentionables={this.options.initialMentionables}
+                        initialMode={this.options.initialMode}
+                        initialInput={this.options.initialInput}
+                        selectionScope={this.options.selectionScope}
+                        isRewriteEntry={this.options.isRewriteEntry}
+                        autoSend={this.options.autoSend}
+                        initialAssistantId={this.options.initialAssistantId}
+                        onClose={this.closeWithAnimation}
+                        messageInputRef={this.messageInputRef}
+                        containerRef={this.containerRef}
+                        onOverlayStateChange={this.handleOverlayStateChange}
+                        activeGenerationRef={this.activeGenerationRef}
+                        onDragOffset={this.handleDragOffset}
+                        onResize={this.handleResize}
+                        onDockToTopRight={this.handleDockToTopRight}
+                        popoverPortalHost={popoverPortalHost}
+                      />
+                    ) : (
+                      <QuickAskPanel
+                        plugin={this.options.plugin}
+                        capabilities={{ edit: false }}
+                        editor={null}
+                        view={null}
+                        contextText={this.options.contextText}
+                        fileTitle={this.options.fileTitle}
+                        sourceFilePath={this.options.sourceFilePath}
+                        getSurfaceContext={this.options.getSurfaceContext}
+                        initialPrompt={this.options.initialPrompt}
+                        initialMentionables={this.options.initialMentionables}
+                        initialMode={this.options.initialMode}
+                        initialInput={this.options.initialInput}
+                        autoSend={this.options.autoSend}
+                        initialAssistantId={this.options.initialAssistantId}
+                        onClose={this.closeWithAnimation}
+                        messageInputRef={this.messageInputRef}
+                        containerRef={this.containerRef}
+                        onOverlayStateChange={this.handleOverlayStateChange}
+                        activeGenerationRef={this.activeGenerationRef}
+                        onDragOffset={this.handleDragOffset}
+                        onResize={this.handleResize}
+                        onDockToTopRight={this.handleDockToTopRight}
+                        popoverPortalHost={popoverPortalHost}
+                      />
+                    )}
+                  </McpProvider>
+                </AppProvider>
+              </QuickAskErrorBoundary>
             </LanguageProvider>
           </SettingsProvider>
         </PluginProvider>
@@ -424,6 +452,12 @@ export class QuickAskOverlay {
       }
       event.preventDefault()
       event.stopPropagation()
+      // The first Escape only stops a reply in progress; the next one closes.
+      const activeGeneration = this.activeGenerationRef.current
+      if (activeGeneration) {
+        activeGeneration.abort()
+        return
+      }
       this.closeWithAnimation()
     }
 
@@ -586,6 +620,12 @@ export class QuickAskOverlay {
 
   private handleOverlayStateChange = (isActive: boolean) => {
     this.hasBlockingOverlay = isActive
+  }
+
+  private handleRenderError = () => {
+    // A menu that was open went down with the panel and can no longer report
+    // itself closed, which would leave Escape blocked.
+    this.hasBlockingOverlay = false
   }
 
   private handleDockToTopRight = () => {
