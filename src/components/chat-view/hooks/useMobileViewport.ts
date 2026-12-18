@@ -34,34 +34,24 @@ export function useMobileKeyboardViewportHeight(
       return
     }
 
-    // 键盘信号由 Obsidian 发在主窗口上：原生层把高度写进主 document 的
-    // --keyboard-height，主窗口的可视区随键盘变矮。手机开启原生界面
-    // （1.16+）后，侧边栏运行在独立的 web view 里（body.is-sidebar-web-view），
-    // 那里收不到这些信号，所以容器所在窗口和主窗口都要读、都要听；两者是同一个
-    // 窗口时就只有一份
-    const keyboardWindows = Array.from(new Set([ownerWindow, window]))
-
-    const readKeyboardInset = (keyboardWindow: Window) => {
-      const keyboardHeight = parseCssPixelValue(
-        keyboardWindow
-          .getComputedStyle(keyboardWindow.document.documentElement)
-          .getPropertyValue('--keyboard-height'),
-      )
-      const keyboardViewport = keyboardWindow.visualViewport
-      const visualViewportInset = keyboardViewport
-        ? keyboardWindow.innerHeight -
-          keyboardViewport.height -
-          keyboardViewport.offsetTop
-        : 0
-      return Math.max(0, keyboardHeight, visualViewportInset)
-    }
-
     let animationFrameId: number | null = null
 
     const publishHeight = () => {
       animationFrameId = null
 
-      const keyboardInset = Math.max(...keyboardWindows.map(readKeyboardInset))
+      const rootElement = containerElement.ownerDocument.documentElement
+      const rootStyle = ownerWindow.getComputedStyle(rootElement)
+      // 用布局视口的高度，和 getBoundingClientRect 同一坐标系。不能用 innerHeight：
+      // iOS 上它是未被遮挡的高度，可能已经扣过键盘，再减键盘高度就扣重了
+      const layoutHeight = rootElement.clientHeight
+      const keyboardHeight = parseCssPixelValue(
+        rootStyle.getPropertyValue('--keyboard-height'),
+      )
+      const visualViewportInset = Math.max(
+        0,
+        layoutHeight - visualViewport.height - visualViewport.offsetTop,
+      )
+      const keyboardInset = Math.max(keyboardHeight, visualViewportInset)
 
       if (keyboardInset < MOBILE_KEYBOARD_MIN_INSET_PX) {
         setViewportHeight(null)
@@ -70,7 +60,7 @@ export function useMobileKeyboardViewportHeight(
 
       const viewportBottom = Math.min(
         visualViewport.offsetTop + visualViewport.height,
-        ownerWindow.innerHeight - keyboardInset,
+        layoutHeight - keyboardInset,
       )
       const nextHeight = Math.floor(
         viewportBottom - containerElement.getBoundingClientRect().top,
@@ -95,44 +85,27 @@ export function useMobileKeyboardViewportHeight(
 
     schedulePublish()
 
-    const windowEvents = [
-      'resize',
-      'orientationchange',
-      'focusin',
-      'focusout',
-      // Obsidian 移动端在键盘起落时派发的事件
-      'keyboardWillShow',
-      'keyboardWillHide',
-    ]
-    const rootObservers = keyboardWindows.map((keyboardWindow) => {
-      keyboardWindow.visualViewport?.addEventListener('resize', schedulePublish)
-      keyboardWindow.visualViewport?.addEventListener('scroll', schedulePublish)
-      for (const eventName of windowEvents) {
-        keyboardWindow.addEventListener(eventName, schedulePublish)
-      }
-      const rootObserver = new MutationObserver(schedulePublish)
-      rootObserver.observe(keyboardWindow.document.documentElement, {
-        attributeFilter: ['style'],
-        attributes: true,
-      })
-      return rootObserver
+    visualViewport.addEventListener('resize', schedulePublish)
+    visualViewport.addEventListener('scroll', schedulePublish)
+    ownerWindow.addEventListener('resize', schedulePublish)
+    ownerWindow.addEventListener('orientationchange', schedulePublish)
+    ownerWindow.addEventListener('focusin', schedulePublish)
+    ownerWindow.addEventListener('focusout', schedulePublish)
+
+    const rootObserver = new MutationObserver(schedulePublish)
+    rootObserver.observe(containerElement.ownerDocument.documentElement, {
+      attributeFilter: ['style'],
+      attributes: true,
     })
 
     return () => {
-      rootObservers.forEach((rootObserver) => rootObserver.disconnect())
-      for (const keyboardWindow of keyboardWindows) {
-        keyboardWindow.visualViewport?.removeEventListener(
-          'resize',
-          schedulePublish,
-        )
-        keyboardWindow.visualViewport?.removeEventListener(
-          'scroll',
-          schedulePublish,
-        )
-        for (const eventName of windowEvents) {
-          keyboardWindow.removeEventListener(eventName, schedulePublish)
-        }
-      }
+      rootObserver.disconnect()
+      visualViewport.removeEventListener('resize', schedulePublish)
+      visualViewport.removeEventListener('scroll', schedulePublish)
+      ownerWindow.removeEventListener('resize', schedulePublish)
+      ownerWindow.removeEventListener('orientationchange', schedulePublish)
+      ownerWindow.removeEventListener('focusin', schedulePublish)
+      ownerWindow.removeEventListener('focusout', schedulePublish)
       if (animationFrameId !== null) {
         ownerWindow.cancelAnimationFrame(animationFrameId)
       }
