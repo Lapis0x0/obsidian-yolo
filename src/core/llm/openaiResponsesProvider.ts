@@ -5,6 +5,7 @@ import type {
   ResponseStreamEvent,
 } from 'openai/resources/responses/responses'
 
+import { PROVIDER_PRESET_INFO } from '../../constants'
 import { ChatModel } from '../../types/chat-model.types'
 import {
   LLMOptions,
@@ -133,6 +134,13 @@ export class OpenAIResponsesProvider extends BaseLLMProvider<LLMProvider> {
     this.nodeClient = clients.nodeClient
   }
 
+  // Keyless presets (OpenAI Compatible, Ollama, LM Studio) may point the
+  // Responses API type at a local server that needs no API key; the chat
+  // completions path already sends those requests without one.
+  private requiresApiKey(): boolean {
+    return PROVIDER_PRESET_INFO[this.provider.presetType]?.requireApiKey ?? true
+  }
+
   private mergeBuiltinProviderTools(
     model: ChatModel,
     body: ResponseCreateParamsStreaming,
@@ -174,7 +182,7 @@ export class OpenAIResponsesProvider extends BaseLLMProvider<LLMProvider> {
     request: LLMRequestNonStreaming,
     options?: LLMOptions,
   ): Promise<LLMResponseNonStreaming> {
-    if (!this.browserClient.apiKey) {
+    if (this.requiresApiKey() && !this.browserClient.apiKey) {
       throw new LLMAPIKeyNotSetException(
         `Provider ${this.provider.id} API key is missing. Please set it in settings menu.`,
       )
@@ -225,7 +233,7 @@ export class OpenAIResponsesProvider extends BaseLLMProvider<LLMProvider> {
     request: LLMRequestStreaming,
     options?: LLMOptions,
   ): Promise<AsyncIterable<LLMResponseStreaming>> {
-    if (!this.browserClient.apiKey) {
+    if (this.requiresApiKey() && !this.browserClient.apiKey) {
       throw new LLMAPIKeyNotSetException(
         `Provider ${this.provider.id} API key is missing. Please set it in settings menu.`,
       )
@@ -273,7 +281,7 @@ export class OpenAIResponsesProvider extends BaseLLMProvider<LLMProvider> {
     text: string,
     options?: { dimensions?: number },
   ): Promise<number[]> {
-    if (!this.browserClient.apiKey) {
+    if (this.requiresApiKey() && !this.browserClient.apiKey) {
       throw new LLMAPIKeyNotSetException(
         `Provider ${this.provider.id} API key is missing. Please set it in settings menu.`,
       )
