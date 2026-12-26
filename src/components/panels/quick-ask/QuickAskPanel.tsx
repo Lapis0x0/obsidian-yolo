@@ -29,6 +29,10 @@ import { resolveChatModeRuntime } from '../../../core/agent/chat-runtime-profile
 import { resolveAssistantOrDefault } from '../../../core/agent/default-assistant'
 import { CHAT_RUN } from '../../../core/agent/run-kind'
 import { getEnabledAssistantToolNames } from '../../../core/agent/tool-preferences'
+import {
+  type YoloConversationRef,
+  createYoloChatRuntimeActions,
+} from '../../../core/cli-runtime'
 import { materializeTextEditPlan } from '../../../core/edits/textEditEngine'
 import { parseTextEditPlan } from '../../../core/edits/textEditPlan'
 import { LLMModelNotFoundException } from '../../../core/llm/exception'
@@ -96,6 +100,7 @@ import {
 } from '../../chat-view/chat-input/ReasoningSelect'
 import { SubmitButton } from '../../chat-view/chat-input/SubmitButton'
 import { editorStateToPlainText } from '../../chat-view/chat-input/utils/editor-state-to-plain-text'
+import { ChatRuntimeActionsProvider } from '../../chat-view/chat-runtime-actions-context'
 import { getChatSurfacePreset } from '../../chat-view/chat-surface-presets'
 import { LiveEdgeFollowProvider } from '../../chat-view/live-edge-follow-context'
 import { SharedConversationSurface } from '../../chat-view/SharedConversationSurface'
@@ -298,10 +303,48 @@ export function QuickAskPanel({
       resolveAssistantOrDefault(assistants, currentAssistantId),
   )
   const [conversationId] = useState(() => uuidv4())
+  const agentService = plugin.getAgentService()
+  const runtimeActions = useMemo(
+    () => createYoloChatRuntimeActions(agentService),
+    [agentService],
+  )
+  const currentConversationRef = useMemo<YoloConversationRef>(
+    () => ({ runtimeId: 'yolo', conversationId }),
+    [conversationId],
+  )
+  const resolveRuntimeActionConversation = useCallback(
+    (scopeId: string): YoloConversationRef => ({
+      runtimeId: 'yolo',
+      conversationId: scopeId,
+    }),
+    [],
+  )
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
+  const hasMessages = chatMessages.length > 0
   const [inputText, setInputText] = useState('')
   const [selectedSkills, setSelectedSkills] = useState<ChatSelectedSkill[]>([])
-  const [isStreaming, setIsStreaming] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isAgentRunning, setIsAgentRunning] = useState(false)
+  const isStreaming = isSubmitting || isAgentRunning
+
+  // Keep subscribed once a conversation starts (not only inside submitMessage)
+  // so tool approvals, rejections, aborts, and ask_user_question continuations
+  // triggered via ChatRuntimeActionsProvider continue updating Quick Ask after
+  // an initial run pauses for user input.
+  useEffect(() => {
+    if (!hasMessages) return
+    return agentService.subscribe(
+      conversationId,
+      (state) => {
+        if (state.messages.length === 0 && state.status === 'idle') {
+          return
+        }
+        setChatMessages(state.messages)
+        setIsAgentRunning(state.status === 'running')
+      },
+      { emitCurrent: true },
+    )
+  }, [agentService, conversationId, hasMessages])
   // While the LLM is streaming, flip the QuickAsk-owned selection highlight
   // into a "pending" shimmer so users get visible feedback that AI is working
   // on the selected text. The highlight itself is created/cleared by
@@ -893,9 +936,10 @@ export function QuickAskPanel({
       abortControllerRef.current.abort()
       abortControllerRef.current = null
     }
-    plugin.getAgentService().abortConversation(conversationId)
-    setIsStreaming(false)
-  }, [conversationId, plugin])
+    agentService.abortConversation(conversationId)
+    setIsSubmitting(false)
+    setIsAgentRunning(false)
+  }, [agentService, conversationId])
 
   useLayoutEffect(() => {
     if (!activeGenerationRef || !isStreaming) return
@@ -942,7 +986,7 @@ export function QuickAskPanel({
         return
       }
 
-      setIsStreaming(true)
+      setIsSubmitting(true)
       setInputText('')
       forceScrollToBottom()
 
@@ -977,7 +1021,6 @@ export function QuickAskPanel({
       // works while we're still compiling mentionables.
       const abortController = new AbortController()
       abortControllerRef.current = abortController
-      let unsubscribeRunner: (() => void) | null = null
 
       // Compile mentionables into promptContent up front so the title model
       // and the chat model see the same expanded context. Mirrors Chat.tsx.
@@ -1006,7 +1049,7 @@ export function QuickAskPanel({
         // Only clear shared state if we still own it — a follow-up submit may
         // have already replaced the controller while we were compiling.
         if (abortControllerRef.current === abortController) {
-          setIsStreaming(false)
+          setIsSubmitting(false)
           abortControllerRef.current = null
         }
         return
@@ -1057,15 +1100,6 @@ export function QuickAskPanel({
           }),
         )
         const allowedSkillPaths = enabledSkillEntries.map((skill) => skill.path)
-
-        const agentService = plugin.getAgentService()
-        unsubscribeRunner = agentService.subscribe(
-          conversationId,
-          (state) => {
-            setChatMessages(state.messages)
-          },
-          { emitCurrent: false },
-        )
 
         await agentService.run({
           conversationId,
@@ -1118,14 +1152,12 @@ export function QuickAskPanel({
         console.error('Quick ask failed:', error)
         new Notice(t('quickAsk.error', 'Failed to generate response'))
       } finally {
-        if (unsubscribeRunner) {
-          unsubscribeRunner()
-        }
-        setIsStreaming(false)
+        setIsSubmitting(false)
         abortControllerRef.current = null
       }
     },
     [
+      agentService,
       chatMessages,
       conversationId,
       createOrUpdateConversationImmediately,
@@ -1137,17 +1169,29 @@ export function QuickAskPanel({
       mode,
       forceScrollToBottom,
       model,
-      plugin,
+      moduleToolSetEnablement,
       requestContextBuilder,
       providerClient,
       app,
       selectedAssistant,
       settings,
       t,
-      yoloEnabled,
       reasoningLevel,
       contextualInjections,
     ],
+  )
+
+  const handleRecoverAnswerUserQuestion = useCallback(
+    ({ resolvedMessages }: { resolvedMessages: ChatMessage[] }) => {
+      setChatMessages(resolvedMessages)
+      void createOrUpdateConversationImmediately(
+        conversationId,
+        resolvedMessages,
+      ).catch((error) => {
+        console.error('Failed to save quick ask question recovery', error)
+      })
+    },
+    [conversationId, createOrUpdateConversationImmediately],
   )
 
   const handleToolMessageUpdate = useCallback(
@@ -1577,7 +1621,6 @@ export function QuickAskPanel({
   }, [isRewriteIntent, mode, submitContinue, submitRewrite, submitMessage])
 
   // Open in sidebar
-  const hasMessages = chatMessages.length > 0
   const isResizedEmptyState = !hasMessages && !!panelSize?.height
   const chatTimelineReadModel = useChatTimelineReadModel({
     messages: chatMessages,
@@ -1851,6 +1894,7 @@ export function QuickAskPanel({
             onApply={handleApply}
             onToolMessageUpdate={handleToolMessageUpdate}
             onToolCallResponseUpdate={handleToolCallResponseUpdate}
+            onRecoverAnswerUserQuestion={handleRecoverAnswerUserQuestion}
             onEditStart={noop}
             onEditCancel={noop}
             onEditSave={noop}
@@ -2013,6 +2057,8 @@ export function QuickAskPanel({
       handleApply,
       handleDeleteGroup,
       handleOpenEditSummaryFile,
+      handleRecoverAnswerUserQuestion,
+      handleToolCallResponseUpdate,
       handleToolMessageUpdate,
       isStreaming,
       isApplying,
@@ -2084,7 +2130,7 @@ export function QuickAskPanel({
   return (
     // 流式正文不再随会话快照到达：正文/思考走展示流，跟随由播放器在可见帧
     // commit 后直接触发。
-    <AssistantRenderStreamProvider access={plugin.getAgentService()}>
+    <AssistantRenderStreamProvider access={agentService}>
       <LiveEdgeFollowProvider onFollowLiveEdge={autoScrollToBottom}>
         <div
           className={`yolo-quick-ask-panel ${hasMessages ? 'has-messages' : ''} ${isResizedEmptyState ? 'is-resized-empty' : ''} ${isDragging ? 'is-dragging' : ''} ${isResizing ? 'is-resizing' : ''}`}
@@ -2126,23 +2172,29 @@ export function QuickAskPanel({
 
           {/* Chat area - only shown when there are messages */}
           {hasMessages && (
-            <SharedConversationSurface
-              items={stableQuickAskTimelineItems}
-              conversationId={conversationId}
-              scrollContainerRef={chatAreaRef}
-              onScrollContainerChange={setChatAreaElement}
-              onBottomSentinelChange={setChatBottomSentinelElement}
-              containerClassName={quickAskChatShellClassName}
-              renderItem={renderQuickAskTimelineItem}
-              renderVersion={quickAskTimelineRenderVersion}
-              forceRenderItemIds={['bottom-anchor']}
-              virtualizationThreshold={
-                focusedUserMessageId
-                  ? stableQuickAskTimelineItems.length
-                  : undefined
-              }
-              scrollContainerClassName={quickAskChatAreaClassName}
-            />
+            <ChatRuntimeActionsProvider
+              actions={runtimeActions}
+              conversation={currentConversationRef}
+              resolveConversationScope={resolveRuntimeActionConversation}
+            >
+              <SharedConversationSurface
+                items={stableQuickAskTimelineItems}
+                conversationId={conversationId}
+                scrollContainerRef={chatAreaRef}
+                onScrollContainerChange={setChatAreaElement}
+                onBottomSentinelChange={setChatBottomSentinelElement}
+                containerClassName={quickAskChatShellClassName}
+                renderItem={renderQuickAskTimelineItem}
+                renderVersion={quickAskTimelineRenderVersion}
+                forceRenderItemIds={['bottom-anchor']}
+                virtualizationThreshold={
+                  focusedUserMessageId
+                    ? stableQuickAskTimelineItems.length
+                    : undefined
+                }
+                scrollContainerClassName={quickAskChatAreaClassName}
+              />
+            </ChatRuntimeActionsProvider>
           )}
 
           {/* Composer: input + toolbar stay glued together in both empty and chat layouts.
