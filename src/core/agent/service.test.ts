@@ -2037,6 +2037,96 @@ describe('AgentSessionService continuation input', () => {
     firstRuntime.resolveRun()
     await runPromise
   })
+
+  it('carries the turn on when the user answers after the run has settled', async () => {
+    const service = new AgentSessionService()
+    const userMessage = makeUserMessage('u1', 'ask then continue')
+    const conversationId = 'conv-answer-settled'
+    const compaction: ChatConversationCompactionState = [
+      {
+        anchorMessageId: 'assistant-1',
+        summary: 'compacted during the paused run',
+        compactedAt: 1,
+      },
+    ]
+
+    const runPromise = service.run({
+      conversationId,
+      loopConfig: { maxAutoIterations: 7 },
+      input: {
+        runKind: CHAT_RUN,
+        conversationId,
+        messages: [userMessage],
+        model: { id: 'model-1' },
+      } as unknown as AgentRuntimeRunInput,
+    })
+    runtimeInstances[0].emitSnapshot(
+      makeAssistantToolMessages({
+        userMessage,
+        responseStatus: ToolCallResponseStatus.AwaitingUserInput,
+        toolName: 'yolo_local__ask_user_question',
+      }),
+      compaction,
+    )
+    // The real runtime ends its run when it pauses for the user.
+    runtimeInstances[0].resolveRun()
+    await runPromise
+
+    const answerPromise = service.answerUserQuestion({
+      conversationId,
+      toolCallId: 'call-1',
+      payload: { type: 'user_answers', answers: [] },
+    })
+    await waitForRuntimeCount(2)
+
+    const continuationInput = runtimeInstances[1].getRunInput()
+    expect(continuationInput?.model.id).toBe('model-1')
+    expect(continuationInput?.compaction).toEqual(compaction)
+    expect(continuationInput?.messages.at(-1)).toMatchObject({
+      role: 'tool',
+      toolCalls: [{ response: { status: ToolCallResponseStatus.Success } }],
+    })
+
+    runtimeInstances[1].resolveRun()
+    expect(await answerPromise).toEqual({ kind: 'continued' })
+  })
+
+  it('hands a settled multi-model branch question back to the caller', async () => {
+    const service = new AgentSessionService()
+    const userMessage = makeUserMessage('u1', 'ask on a branch')
+    const conversationId = 'conv-answer-branch'
+
+    const runPromise = service.run({
+      conversationId,
+      loopConfig: { maxAutoIterations: 7 },
+      input: {
+        runKind: CHAT_RUN,
+        conversationId,
+        branchId: 'u1:model-1',
+        sourceUserMessageId: 'u1',
+        messages: [userMessage],
+        model: { id: 'model-1' },
+      } as unknown as AgentRuntimeRunInput,
+    })
+    runtimeInstances[0].emitSnapshot(
+      makeAssistantToolMessages({
+        userMessage,
+        responseStatus: ToolCallResponseStatus.AwaitingUserInput,
+        toolName: 'yolo_local__ask_user_question',
+      }),
+    )
+    runtimeInstances[0].resolveRun()
+    await runPromise
+
+    await expect(
+      service.answerUserQuestion({
+        conversationId,
+        toolCallId: 'call-1',
+        payload: { type: 'user_answers', answers: [] },
+      }),
+    ).resolves.toMatchObject({ kind: 'needs_recovery' })
+    expect(runtimeInstances).toHaveLength(1)
+  })
 })
 
 describe('AgentSessionService mid-run user message queue', () => {
