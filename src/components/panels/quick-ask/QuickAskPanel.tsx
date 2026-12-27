@@ -28,6 +28,7 @@ import type {
 import { resolveChatModeRuntime } from '../../../core/agent/chat-runtime-profiles'
 import { resolveAssistantOrDefault } from '../../../core/agent/default-assistant'
 import { CHAT_RUN } from '../../../core/agent/run-kind'
+import { buildAgentConversationRunSummary } from '../../../core/agent/service'
 import { getEnabledAssistantToolNames } from '../../../core/agent/tool-preferences'
 import {
   type YoloConversationRef,
@@ -324,27 +325,25 @@ export function QuickAskPanel({
   const [inputText, setInputText] = useState('')
   const [selectedSkills, setSelectedSkills] = useState<ChatSelectedSkill[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isAgentRunning, setIsAgentRunning] = useState(false)
-  const isStreaming = isSubmitting || isAgentRunning
+  // Same meaning as in the sidebar: a turn that waits for the user or runs an
+  // approved tool is still in progress, even though no model run is alive.
+  const [isRunActive, setIsRunActive] = useState(false)
+  const isStreaming = isSubmitting || isRunActive
 
-  // Keep subscribed once a conversation starts (not only inside submitMessage)
-  // so tool approvals, rejections, aborts, and ask_user_question continuations
-  // triggered via ChatRuntimeActionsProvider continue updating Quick Ask after
-  // an initial run pauses for user input.
-  useEffect(() => {
-    if (!hasMessages) return
-    return agentService.subscribe(
-      conversationId,
-      (state) => {
-        if (state.messages.length === 0 && state.status === 'idle') {
-          return
-        }
-        setChatMessages(state.messages)
-        setIsAgentRunning(state.status === 'running')
-      },
-      { emitCurrent: true },
-    )
-  }, [agentService, conversationId, hasMessages])
+  // Subscribed for the panel's lifetime, not per submit: approvals, answers and
+  // background results carry the turn on after the submitted run has settled.
+  useEffect(
+    () =>
+      agentService.subscribe(
+        conversationId,
+        (state) => {
+          setChatMessages(state.messages)
+          setIsRunActive(buildAgentConversationRunSummary(state).isActive)
+        },
+        { emitCurrent: false },
+      ),
+    [agentService, conversationId],
+  )
   // While the LLM is streaming, flip the QuickAsk-owned selection highlight
   // into a "pending" shimmer so users get visible feedback that AI is working
   // on the selected text. The highlight itself is created/cleared by
@@ -938,7 +937,6 @@ export function QuickAskPanel({
     }
     agentService.abortConversation(conversationId)
     setIsSubmitting(false)
-    setIsAgentRunning(false)
   }, [agentService, conversationId])
 
   useLayoutEffect(() => {
@@ -1181,19 +1179,6 @@ export function QuickAskPanel({
     ],
   )
 
-  const handleRecoverAnswerUserQuestion = useCallback(
-    ({ resolvedMessages }: { resolvedMessages: ChatMessage[] }) => {
-      setChatMessages(resolvedMessages)
-      void createOrUpdateConversationImmediately(
-        conversationId,
-        resolvedMessages,
-      ).catch((error) => {
-        console.error('Failed to save quick ask question recovery', error)
-      })
-    },
-    [conversationId, createOrUpdateConversationImmediately],
-  )
-
   const handleToolMessageUpdate = useCallback(
     (toolMessage: ChatToolMessage) => {
       setChatMessages((prev) =>
@@ -1285,28 +1270,18 @@ export function QuickAskPanel({
 
   const handleDeleteGroup = useCallback(
     (messageIds: string[]) => {
-      setChatMessages((prev) => {
-        const nextMessages = prev.filter(
-          (message) => !messageIds.includes(message.id),
-        )
-
-        void createOrUpdateConversationImmediately(
-          conversationId,
-          nextMessages,
-        ).catch((error) => {
-          console.error(
-            'Failed to persist quick ask conversation deletion',
-            error,
-          )
-        })
-
-        return nextMessages
-      })
+      const nextMessages = chatMessages.filter(
+        (message) => !messageIds.includes(message.id),
+      )
+      setChatMessages(nextMessages)
+      // The service persists this too; without it, its next publish would bring
+      // the deleted messages back.
+      agentService.replaceConversationMessages(conversationId, nextMessages)
       setFocusedUserMessageId((prev) =>
         prev && messageIds.includes(prev) ? null : prev,
       )
     },
-    [conversationId, createOrUpdateConversationImmediately],
+    [agentService, chatMessages, conversationId],
   )
 
   const handleApply = useCallback(
@@ -1894,7 +1869,9 @@ export function QuickAskPanel({
             onApply={handleApply}
             onToolMessageUpdate={handleToolMessageUpdate}
             onToolCallResponseUpdate={handleToolCallResponseUpdate}
-            onRecoverAnswerUserQuestion={handleRecoverAnswerUserQuestion}
+            // Every Quick Ask conversation starts in this panel, so the agent
+            // service always holds the run context to carry the turn on itself.
+            onRecoverAnswerUserQuestion={noop}
             onEditStart={noop}
             onEditCancel={noop}
             onEditSave={noop}
@@ -2057,7 +2034,6 @@ export function QuickAskPanel({
       handleApply,
       handleDeleteGroup,
       handleOpenEditSummaryFile,
-      handleRecoverAnswerUserQuestion,
       handleToolCallResponseUpdate,
       handleToolMessageUpdate,
       isStreaming,

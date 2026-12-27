@@ -97,6 +97,11 @@ jest.mock('uuid', () => ({
   v4: () => 'quick-ask-conv-1',
 }))
 
+jest.mock('lodash.isequal', () => ({
+  __esModule: true,
+  default: jest.requireActual('lodash.isequal'),
+}))
+
 jest.mock('clsx', () => ({
   __esModule: true,
   default: (...args: unknown[]) => args.filter(Boolean).join(' '),
@@ -451,7 +456,7 @@ describe('QuickAskPanel', () => {
     }
   })
 
-  it('does not subscribe to agentService before a conversation has messages', () => {
+  it('subscribes to its conversation once for the lifetime of the panel', () => {
     const agentService = createMockAgentService()
     const plugin = createMockPlugin(agentService)
 
@@ -468,7 +473,12 @@ describe('QuickAskPanel', () => {
     )
     flushRecordedEffects()
 
-    expect(agentService.subscribe).not.toHaveBeenCalled()
+    expect(agentService.subscribe).toHaveBeenCalledTimes(1)
+    expect(agentService.subscribe).toHaveBeenCalledWith(
+      'quick-ask-conv-1',
+      expect.any(Function),
+      { emitCurrent: false },
+    )
   })
 
   it('wraps the conversation timeline in ChatRuntimeActionsProvider and renders reasoning + ToolMessage without tripping QuickAskErrorBoundary', async () => {
@@ -515,14 +525,10 @@ describe('QuickAskPanel', () => {
     flushRecordedEffects()
     await flushMicrotasks()
 
-    // Second render mounts SharedConversationSurface and subscribes to agentService
+    // Second render mounts SharedConversationSurface
     renderPanel(element)
     flushRecordedEffects()
-    expect(agentService.subscribe).toHaveBeenCalledWith(
-      'quick-ask-conv-1',
-      expect.any(Function),
-      { emitCurrent: true },
-    )
+    expect(agentService.subscribe).toHaveBeenCalledTimes(1)
 
     const assistantWithReasoning: ChatAssistantMessage = {
       role: 'assistant',
@@ -606,7 +612,7 @@ describe('QuickAskPanel', () => {
     })
   })
 
-  it('wires onRecoverAnswerUserQuestion and keeps subscribing to post-pause agentService updates', async () => {
+  it('keeps the turn in progress while a question waits and shows the reply that follows', async () => {
     const agentService = createMockAgentService()
     const plugin = createMockPlugin(agentService)
 
@@ -678,7 +684,7 @@ describe('QuickAskPanel', () => {
     const pausedHtml = renderPanel(element)
     expect(pausedHtml).toContain('Which tone do you prefer?')
     expect(pausedHtml).not.toContain('Quick Ask failed to display')
-    expect(pausedHtml).toContain('data-generating="false"')
+    expect(pausedHtml).toContain('data-generating="true"')
 
     // Resumed continuation turn emitted after submitMessage already returned
     const resumedReply: ChatAssistantMessage = {
@@ -696,5 +702,15 @@ describe('QuickAskPanel', () => {
     const resumedHtml = renderPanel(element)
     expect(resumedHtml).toContain('data-generating="true"')
     expect(resumedHtml).not.toContain('Quick Ask failed to display')
+
+    agentService.emit({
+      conversationId: 'quick-ask-conv-1',
+      status: 'completed',
+      messages: [
+        sampleUserMessage,
+        { ...resumedReply, metadata: { generationState: 'completed' } },
+      ],
+    })
+    expect(renderPanel(element)).toContain('data-generating="false"')
   })
 })

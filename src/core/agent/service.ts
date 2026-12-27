@@ -1522,7 +1522,11 @@ export class AgentSessionService {
         await this.run({
           conversationId,
           loopConfig: lastLoopConfig,
-          input: this.buildContinuationInput(lastRunInput, nextMessages),
+          input: this.buildContinuationInput(
+            conversationId,
+            lastRunInput,
+            nextMessages,
+          ),
         })
       }
 
@@ -1625,7 +1629,11 @@ export class AgentSessionService {
       await this.run({
         conversationId,
         loopConfig: lastLoopConfig,
-        input: this.buildContinuationInput(lastRunInput, nextMessages),
+        input: this.buildContinuationInput(
+          conversationId,
+          lastRunInput,
+          nextMessages,
+        ),
       })
     }
 
@@ -1635,10 +1643,11 @@ export class AgentSessionService {
   /**
    * Submit user-provided answers to an in-flight `ask_user_question` tool
    * call. Mirrors `approveToolCall` but skips the MCP execution path: the
-   * answers themselves are the tool's "result". When the current run still
-   * has a live `runEntry` (active run path), we continue the loop directly.
-   * When the run has already finalized (recovery path), we hand control back
-   * to the UI via the same callback used by `handleRecoverPendingToolCall`.
+   * answers themselves are the tool's "result". A run ends when it pauses for
+   * the user, so the turn normally carries on from the conversation's last run
+   * context, as an approval does. Only when no such context can carry it on —
+   * the conversation was reloaded from disk, or the question belongs to a
+   * multi-model branch — is the caller asked to start the run.
    */
   async answerUserQuestion({
     conversationId,
@@ -1687,12 +1696,26 @@ export class AgentSessionService {
       }
 
       const { runEntry } = located
-      if (runEntry?.lastRunInput && runEntry.lastLoopConfig) {
+      const settledContext =
+        this.conversationEntries.get(conversationId)?.lastRunContext
+      // One settled context is kept per conversation, so it can only speak for
+      // the default branch: a multi-model branch ran with its own model.
+      const canUseSettledContext =
+        !located.toolMessage.metadata?.branchId &&
+        !settledContext?.lastRunInput.branchId
+      const lastRunInput =
+        runEntry?.lastRunInput ??
+        (canUseSettledContext ? settledContext?.lastRunInput : undefined)
+      const lastLoopConfig =
+        runEntry?.lastLoopConfig ??
+        (canUseSettledContext ? settledContext?.lastLoopConfig : undefined)
+      if (lastRunInput && lastLoopConfig) {
         await this.run({
           conversationId,
-          loopConfig: runEntry.lastLoopConfig,
+          loopConfig: lastLoopConfig,
           input: this.buildContinuationInput(
-            runEntry.lastRunInput,
+            conversationId,
+            lastRunInput,
             nextMessages,
           ),
         })
@@ -1953,12 +1976,17 @@ export class AgentSessionService {
   }
 
   private buildContinuationInput(
+    conversationId: string,
     input: AgentRuntimeRunInput,
     messages: ChatMessage[],
   ): AgentRuntimeRunInput {
     return {
       ...input,
       messages,
+      // The paused run may have compacted the context since it started.
+      compaction:
+        this.conversationEntries.get(conversationId)?.state.compaction ??
+        input.compaction,
       requestMessages: undefined,
     }
   }
