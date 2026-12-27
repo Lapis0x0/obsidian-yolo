@@ -1,36 +1,36 @@
 {
   "schemaVersion": 1,
-  "revision": 58,
+  "revision": 59,
   "keyId": "yolo-distribution-2026-01",
   "core": {
-    "version": "1.7.1.1",
+    "version": "1.7.1.2",
     "minAppVersion": "1.8.7",
-    "releaseUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/tag/1.7.1.1",
+    "releaseUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/tag/1.7.1.2",
     "releaseNotes": {
-      "en": "## 1.7.1.1 Quick Ask & Tool Call Fixes 🔧\n\n- Fixed the Quick Ask panel disappearing without notice while a reply is being generated. (#682)\n- Fixed arguments being concatenated and tool names getting mixed up when Gemini makes multiple tool calls at once in a streaming reply. (#679)\n- Fixed the chat input in the mobile sidebar being covered by the keyboard when \"Native interface\" is turned on in the new Obsidian beta.",
-      "zh": "## 1.7.1.1 Quick Ask 与工具调用修复 🔧\n\n- 修复 Quick Ask 浮窗在生成过程中无提示消失的问题。（#682）\n- 修复 Gemini 流式回复中同时发起多个工具调用时参数被拼接、工具名串台的问题。（#679）\n- 修复 Obsidian 新内测版本在打开「原生界面」后手机侧边栏中聊天输入框被键盘遮挡的问题。"
+      "en": "## 1.7.1.2 Quick Ask & Mobile Keyboard Fixes 🔧\n\n- Fixed the Quick Ask panel showing an error when expanding thinking or tool steps. (#685)\n- Fixed the conversation not continuing after a question from the AI is answered in Quick Ask. (#685)\n- Fixed abnormal keyboard avoidance of the chat input in the mobile sidebar, introduced in 1.7.1.1.",
+      "zh": "## 1.7.1.2 Quick Ask 与手机键盘修复 🔧\n\n- 修复 Quick Ask 展开思考或工具步骤时面板报错的问题。（#685）\n- 修复在 Quick Ask 中回答 AI 的提问后对话不继续的问题。（#685）\n- 修复 1.7.1.1 引入的手机端侧边栏聊天输入框键盘避让异常的问题。"
     },
     "assets": {
       "mainJs": {
         "name": "main.js",
-        "mirrorPath": "core/1.7.1.1/main.js",
-        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.1/main.js",
-        "byteSize": 6270304,
-        "sha256": "e624f0610a115622ad8daae8ef2d61edfeec933a1f18ca5fc8d8da2a66b088b6"
+        "mirrorPath": "core/1.7.1.2/main.js",
+        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.2/main.js",
+        "byteSize": 6270747,
+        "sha256": "3bd74751c5263fe20b45cc6a4838028a80ea1ffa19aed1cc4b1d1fcd1301bd21"
       },
       "manifestJson": {
         "name": "manifest.json",
-        "mirrorPath": "core/1.7.1.1/manifest.json",
-        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.1/manifest.json",
+        "mirrorPath": "core/1.7.1.2/manifest.json",
+        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.2/manifest.json",
         "byteSize": 413,
-        "sha256": "38d3cb537a1c6cdc03ad5091338f79a94f3f1fa975d7dfeec924619b2701c22b"
+        "sha256": "6fb2f6ca868992dfee0eed1559fd88738363c0e7b2f19d4a2a4e127d2184953e"
       },
       "stylesCss": {
         "name": "styles.css",
-        "mirrorPath": "core/1.7.1.1/styles.css",
-        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.1/styles.css",
-        "byteSize": 521978,
-        "sha256": "a3e6423064d93e62d342d1106324cdb1e4d2e0cc43c507eaf7418493d82a72b2"
+        "mirrorPath": "core/1.7.1.2/styles.css",
+        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.2/styles.css",
+        "byteSize": 521960,
+        "sha256": "02625bab4a9ceae2fae549a8047119aced850b3e6d770918835ff6c70231ef1d"
       }
     }
   },
