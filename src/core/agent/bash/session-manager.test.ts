@@ -107,7 +107,7 @@ describe('terminal command session-manager', () => {
 
   it('polls a running session immediately with tail lines', async () => {
     const started = await runBash({
-      command: `sh -c 'i=0; while [ $i -lt 20 ]; do i=$((i+1)); echo "line-$i"; sleep 0.05; done; sleep 5'`,
+      command: `sh -c 'i=0; while [ $i -lt 20 ]; do i=$((i+1)); echo "line-$i"; done; sleep 5'`,
       cwd: '/tmp',
       background: true,
       timeoutSeconds: 10,
