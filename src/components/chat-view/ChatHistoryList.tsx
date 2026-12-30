@@ -1383,8 +1383,15 @@ export function ChatHistoryList({
     },
   })
 
-  // 菜单要压在它上面；焦点进菜单时它才出现，所以是 state（见 ContextMenu）
-  const [panelScope, setPanelScope] = useState<Scope | null>(null)
+  // 列表里持有焦点的按钮随渲染被卸载时（行内删除、进出任务对话），React 不派发
+  // onBlur，列表的快捷键会一直占着全局按键，所以每次渲染后按真实焦点核对。
+  useEffect(() => {
+    if (!isFocusWithin) return
+    const root = rootRef.current
+    if (root && !root.contains(root.ownerDocument.activeElement)) {
+      setIsFocusWithin(false)
+    }
+  })
 
   // 焦点在列表里期间把快捷键挂到 Obsidian keymap scope 上，而不是搜索框的
   // React onKeyDown。popout 窗口里宿主会在捕获层消费 Ctrl/Cmd 组合键，
@@ -1404,11 +1411,7 @@ export function ChatHistoryList({
       onRename: () => panelKeyHandlersRef.current.onRename(),
     })
     app.keymap.pushScope(scope)
-    setPanelScope(scope)
-    return () => {
-      app.keymap.popScope(scope)
-      setPanelScope(null)
-    }
+    return () => app.keymap.popScope(scope)
   }, [app, isFocusWithin, panelKeyHandlersRef, searchFocused])
 
   const groupLabels: Record<ChatHistoryTimeGroup, string> = {
@@ -1639,7 +1642,6 @@ export function ChatHistoryList({
           key={activeMenuChat.id}
           conversation={activeMenuChat}
           anchor={menu.anchor}
-          parentScope={panelScope}
           onClose={(reason) => {
             setMenu(null)
             // 焦点回到搜索框或列表根，而不是右键那一行。焦点停在行上的话，

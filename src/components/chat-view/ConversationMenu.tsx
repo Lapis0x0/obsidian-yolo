@@ -9,7 +9,6 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react'
-import type { Scope } from 'obsidian'
 
 import { useLanguage } from '../../contexts/language-context'
 import type { ChatConversationMetadata } from '../../database/json/chat/types'
@@ -68,7 +67,6 @@ export function ProjectMenuItems({
 export function ConversationMenu({
   conversation,
   anchor,
-  parentScope,
   onClose,
   onTogglePinned,
   onStartSelection,
@@ -83,7 +81,6 @@ export function ConversationMenu({
 }: {
   conversation: ChatConversationMetadata
   anchor: ContextMenuAnchor
-  parentScope?: Scope | null
   onClose: (reason: ContextMenuCloseReason | 'picked') => void
   /** 不传则没有置顶这一项（项目里、任务对话不分置顶） */
   onTogglePinned?: () => void
@@ -110,7 +107,6 @@ export function ConversationMenu({
   return (
     <ContextMenu
       anchor={anchor}
-      parentScope={parentScope}
       onClose={onClose}
       label={t('sidebar.chatList.moreActions', 'More actions')}
     >

@@ -197,14 +197,11 @@ const anchorPosition = ({ element, pointer }: ContextMenuAnchor) => {
 export function ContextMenu({
   anchor,
   label,
-  parentScope,
   onClose,
   children,
 }: {
   anchor: ContextMenuAnchor
   label: string
-  /** 菜单所在面板自己的 scope；它出现得比菜单晚时，菜单会重新压到它上面 */
-  parentScope?: Scope | null
   onClose: (reason: ContextMenuCloseReason) => void
   children: ReactNode
 }) {
@@ -276,7 +273,7 @@ export function ContextMenu({
   useEffect(() => () => submenuTimerRef.current?.(), [])
 
   useEffect(() => {
-    const scope = new Scope(parentScope ?? app.keymap.scope)
+    const scope = new Scope(app.keymap.scope)
     registerContextMenuKeys(scope, {
       onEscape: () => onCloseRef.current('escape'),
       // 焦点在二级菜单里就在二级菜单里移动
@@ -313,7 +310,7 @@ export function ContextMenu({
     })
     app.keymap.pushScope(scope)
     return () => app.keymap.popScope(scope)
-  }, [app, parentScope])
+  }, [app])
 
   useEffect(() => {
     const ownerDocument = getNodeDocument(anchor.element)
@@ -348,8 +345,11 @@ export function ContextMenu({
   return createPortal(
     <div
       ref={setLayer}
-      // React 事件会沿组件树冒泡出 Portal，不能让菜单里的点击落到列表行上
+      // React 事件会沿组件树冒泡出 Portal：菜单里的点击不能落到列表行上，菜单里的
+      // 焦点也不能让所在列表以为焦点还在自己这里
       onClick={(event) => event.stopPropagation()}
+      onFocus={(event) => event.stopPropagation()}
+      onBlur={(event) => event.stopPropagation()}
       onContextMenu={(event) => {
         event.preventDefault()
         event.stopPropagation()
