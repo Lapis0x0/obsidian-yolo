@@ -1,36 +1,36 @@
 {
   "schemaVersion": 1,
-  "revision": 59,
+  "revision": 60,
   "keyId": "yolo-distribution-2026-01",
   "core": {
-    "version": "1.7.1.2",
+    "version": "1.7.1.3",
     "minAppVersion": "1.8.7",
-    "releaseUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/tag/1.7.1.2",
+    "releaseUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/tag/1.7.1.3",
     "releaseNotes": {
-      "en": "## 1.7.1.2 Quick Ask & Mobile Keyboard Fixes 🔧\n\n- Fixed the Quick Ask panel showing an error when expanding thinking or tool steps. (#685)\n- Fixed the conversation not continuing after a question from the AI is answered in Quick Ask. (#685)\n- Fixed abnormal keyboard avoidance of the chat input in the mobile sidebar, introduced in 1.7.1.1.",
-      "zh": "## 1.7.1.2 Quick Ask 与手机键盘修复 🔧\n\n- 修复 Quick Ask 展开思考或工具步骤时面板报错的问题。（#685）\n- 修复在 Quick Ask 中回答 AI 的提问后对话不继续的问题。（#685）\n- 修复 1.7.1.1 引入的手机端侧边栏聊天输入框键盘避让异常的问题。"
+      "en": "## 1.7.1.3 Keyboard & Local Model Fixes 🔧\n\n- Fixed Enter being hijacked after choosing an action such as Delete or Pin from a conversation's menu in the history sidebar, which opened a past conversation instead of inserting a line break or sending the message.\n- Fixed Obsidian shortcuts such as the command palette not working in newer Obsidian versions while the conversation history sidebar has focus.\n- Fixed local services without an API key, such as Ollama and LM Studio, reporting a missing key when using the OpenAI Responses API type. (#684)",
+      "zh": "## 1.7.1.3 键盘与本地模型修复 🔧\n\n- 修复在历史侧边栏的对话菜单中选择删除、置顶等操作后，回车键被占用的问题：此前按回车会打开历史对话，无法换行或发送消息。\n- 修复在新版 Obsidian 中，焦点位于历史侧边栏时命令面板等 Obsidian 快捷键失效的问题。\n- 修复 Ollama、LM Studio 等无需 API key 的本地服务使用 OpenAI Responses 接口时提示缺少 key 的问题。（#684）"
     },
     "assets": {
       "mainJs": {
         "name": "main.js",
-        "mirrorPath": "core/1.7.1.2/main.js",
-        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.2/main.js",
-        "byteSize": 6270747,
-        "sha256": "3bd74751c5263fe20b45cc6a4838028a80ea1ffa19aed1cc4b1d1fcd1301bd21"
+        "mirrorPath": "core/1.7.1.3/main.js",
+        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.3/main.js",
+        "byteSize": 6270900,
+        "sha256": "a21b997de6bff7823102f1b3a956d22f43409f4266f328c96fda2290b2afa6fb"
       },
       "manifestJson": {
         "name": "manifest.json",
-        "mirrorPath": "core/1.7.1.2/manifest.json",
-        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.2/manifest.json",
+        "mirrorPath": "core/1.7.1.3/manifest.json",
+        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.3/manifest.json",
         "byteSize": 413,
-        "sha256": "6fb2f6ca868992dfee0eed1559fd88738363c0e7b2f19d4a2a4e127d2184953e"
+        "sha256": "6ff70127a386dc7828a5dc21c32a2517e3dcfdc9a7cd0aef94b320c5b0ade2ba"
       },
       "stylesCss": {
         "name": "styles.css",
-        "mirrorPath": "core/1.7.1.2/styles.css",
-        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.2/styles.css",
+        "mirrorPath": "core/1.7.1.3/styles.css",
+        "canonicalUrl": "https://github.com/Lapis0x0/obsidian-yolo/releases/download/1.7.1.3/styles.css",
         "byteSize": 521960,
-        "sha256": "02625bab4a9ceae2fae549a8047119aced850b3e6d770918835ff6c70231ef1d"
+        "sha256": "21f1d2eabf3c76c1a493267e75208f6aec0881661bd791032963be5ce2c09419"
       }
     }
   },
