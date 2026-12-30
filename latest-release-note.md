@@ -1,13 +1,13 @@
-## 1.7.1.2 Quick Ask & Mobile Keyboard Fixes 🔧
+## 1.7.1.3 Keyboard & Local Model Fixes 🔧
 
-- Fixed the Quick Ask panel showing an error when expanding thinking or tool steps. (#685)
-- Fixed the conversation not continuing after a question from the AI is answered in Quick Ask. (#685)
-- Fixed abnormal keyboard avoidance of the chat input in the mobile sidebar, introduced in 1.7.1.1.
+- Fixed Enter being hijacked after choosing an action such as Delete or Pin from a conversation's menu in the history sidebar, which opened a past conversation instead of inserting a line break or sending the message.
+- Fixed Obsidian shortcuts such as the command palette not working in newer Obsidian versions while the conversation history sidebar has focus.
+- Fixed local services without an API key, such as Ollama and LM Studio, reporting a missing key when using the OpenAI Responses API type. (#684)
 
 ---
 
-## 1.7.1.2 Quick Ask 与手机键盘修复 🔧
+## 1.7.1.3 键盘与本地模型修复 🔧
 
-- 修复 Quick Ask 展开思考或工具步骤时面板报错的问题。（#685）
-- 修复在 Quick Ask 中回答 AI 的提问后对话不继续的问题。（#685）
-- 修复 1.7.1.1 引入的手机端侧边栏聊天输入框键盘避让异常的问题。
+- 修复在历史侧边栏的对话菜单中选择删除、置顶等操作后，回车键被占用的问题：此前按回车会打开历史对话，无法换行或发送消息。
+- 修复在新版 Obsidian 中，焦点位于历史侧边栏时命令面板等 Obsidian 快捷键失效的问题。
+- 修复 Ollama、LM Studio 等无需 API key 的本地服务使用 OpenAI Responses 接口时提示缺少 key 的问题。（#684）
