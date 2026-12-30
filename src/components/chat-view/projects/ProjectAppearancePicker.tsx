@@ -41,7 +41,7 @@ export function ProjectAppearancePicker({
   // Esc 走 keymap 并到此为止：只收起面板，不落到下面把整个项目设定关掉
   useEffect(() => {
     if (!open) return
-    const scope = new Scope(app.keymap.scope)
+    const scope = new Scope(app.scope)
     scope.register([], 'Escape', () => {
       setOpen(false)
       return false

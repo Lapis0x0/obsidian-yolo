@@ -172,7 +172,7 @@ export function ChatSidebar({
   // 先处理改名取消、收起搜索，无事可做时同样回调到这里。
   useEffect(() => {
     if (!isDrawer || !drawerOpen) return
-    const scope = new Scope(app.keymap.scope)
+    const scope = new Scope(app.scope)
     scope.register([], 'Escape', () => {
       onCloseDrawer()
       return false

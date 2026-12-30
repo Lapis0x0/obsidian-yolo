@@ -31,7 +31,7 @@ export function TitleEditor({
 
   // Esc 走 keymap：popout 里 React 事件不一定收得到它，抽屉里也要先于关抽屉
   useEffect(() => {
-    const scope = new Scope(app.keymap.scope)
+    const scope = new Scope(app.scope)
     scope.register([], 'Escape', () => {
       finishRef.current(null)
       return false

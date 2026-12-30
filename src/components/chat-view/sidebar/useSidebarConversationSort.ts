@@ -780,7 +780,7 @@ export function useSidebarConversationSort({
       const source = lists.find((list) => list.fromIndex !== -1)
       if (!source) return
 
-      const scope = new Scope(app.keymap.scope)
+      const scope = new Scope(app.scope)
       scope.register([], 'Escape', () => {
         land(null)
         // 取消后手还按着，之后松开时浏览器照样会在行上派发 click，把这条

@@ -273,7 +273,7 @@ export function ContextMenu({
   useEffect(() => () => submenuTimerRef.current?.(), [])
 
   useEffect(() => {
-    const scope = new Scope(app.keymap.scope)
+    const scope = new Scope(app.scope)
     registerContextMenuKeys(scope, {
       onEscape: () => onCloseRef.current('escape'),
       // 焦点在二级菜单里就在二级菜单里移动

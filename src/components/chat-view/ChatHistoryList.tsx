@@ -1398,7 +1398,7 @@ export function ChatHistoryList({
   // DOM 监听根本收不到；scope 跨窗口有效（issue #567，pjeby）。
   useEffect(() => {
     if (!isFocusWithin && !searchFocused) return
-    const scope = new Scope(app.keymap.scope)
+    const scope = new Scope(app.scope)
     registerChatListPanelKeys(scope, {
       onEscape: () => panelKeyHandlersRef.current.onEscape(),
       shouldIgnoreListKeys: () =>

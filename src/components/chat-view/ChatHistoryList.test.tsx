@@ -36,8 +36,8 @@ jest.mock('../../hooks/useChatHistory', () => ({
 
 jest.mock('../../contexts/app-context', () => ({
   useApp: () => ({
+    scope: {},
     keymap: {
-      scope: {},
       pushScope: jest.fn(),
       popScope: jest.fn(),
     },

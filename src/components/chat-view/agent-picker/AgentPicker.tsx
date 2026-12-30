@@ -93,7 +93,7 @@ export function AgentPicker({
   // Esc 走 keymap 并到此为止：只收起菜单，不落到下面关掉所在的弹窗、抽屉
   useEffect(() => {
     if (!open) return
-    const scope = new Scope(app.keymap.scope)
+    const scope = new Scope(app.scope)
     scope.register([], 'Escape', () => {
       setOpen(false)
       return false

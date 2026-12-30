@@ -139,7 +139,7 @@ export function useConversationSelection({
   // Esc 不受影响
   useEffect(() => {
     if (!active && !dragging) return
-    const scope = new Scope(app.keymap.scope)
+    const scope = new Scope(app.scope)
     scope.register([], 'Escape', () => {
       if (marqueeRef.current?.cancel()) return false
       const list = listRef.current
